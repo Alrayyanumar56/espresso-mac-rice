@@ -15,18 +15,26 @@ LOCAL = os.environ["LOCALAPPDATA"]
 CACHE = os.path.join(LOCAL, "Espresso", "studio-cache")
 NO_WINDOW = 0x08000000
 
-APP_VERSION = "1.1.4"
+APP_VERSION = "1.2.0"
 
 def skill_dir():
     if getattr(sys, "frozen", False):
         app = os.path.join(LOCAL, "Espresso", "app")
         stamp = os.path.join(app, "VERSION")
-        if not os.path.exists(stamp) or open(stamp).read().strip() != APP_VERSION:
-            src = os.path.join(sys._MEIPASS, "espresso")
-            if os.path.isdir(app):
-                shutil.rmtree(app, ignore_errors=True)
-            shutil.copytree(src, app)
-            open(stamp, "w").write(APP_VERSION)
+        current = lambda: os.path.exists(stamp) and open(stamp).read().strip() == APP_VERSION
+        if not current():
+            # helpers start together at login: let one unpack at a time (a named mutex), the rest reuse it
+            k32 = ctypes.windll.kernel32
+            mutex = k32.CreateMutexW(None, False, "Local\\EspressoUnpack")
+            k32.WaitForSingleObject(mutex, 120000)
+            try:
+                if not current():
+                    if os.path.isdir(app):
+                        shutil.rmtree(app, ignore_errors=True)
+                    shutil.copytree(os.path.join(sys._MEIPASS, "espresso"), app, dirs_exist_ok=True)
+                    open(stamp, "w").write(APP_VERSION)
+            finally:
+                k32.ReleaseMutex(mutex); k32.CloseHandle(mutex)
         return app
     cands = [os.environ.get("ESPRESSO_SKILL"),
              os.path.dirname(os.path.dirname(os.path.abspath(__file__))) if not getattr(sys, "frozen", False) else None,
@@ -255,6 +263,9 @@ def main():
         return daemon("espresso_rgb.py")
     if args[:1] == ["--topbar"]:
         return daemon("topbar_toggle.py")
+    if args[:1] == ["--media"]:
+        import media
+        return media.main()
     if args[:1] == ["--theme"]:
         key = (args[1] if len(args) > 1 else "list").lower().replace("é", "e")
         if key == "list":

@@ -85,6 +85,9 @@ Before or after install:
   from inside Windhawk's UI. Warn about anti-cheat (Riot Vanguard etc.) with process-injection tools.
 - Startup clean-up (step below).
 
+### 9a. Now Playing & lyrics
+`Espresso.exe --media` (scripts/media.py): Windows media session API (pywinrt) for state/seek/skip; UI Automation finds Seelen's dock media chip (wide Button with a Text inside a 'Dock/Taskbar' window; WindowFromPoint is useless there because the dock is click-through); a pywebview popup opens on hover (350 ms) or click/tap. Lyrics: lrclib.net -> Rainmeter `Espresso\Lyrics` via WM_COPYDATA bangs (never launches Rainmeter). Enabled by ~/.config/espresso/media.on + Run key EspressoMedia.
+
 ### 9b. RGB sync (optional, ask first)
 Corsair: `powershell -File scripts/install-rgb.ps1` (add `-Static` for no drift). Uses the official
 iCUE SDK (`pip install --user cuesdk`); colours only show while the background pythonw process stays

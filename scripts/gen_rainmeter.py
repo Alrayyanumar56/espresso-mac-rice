@@ -268,6 +268,40 @@ MinValue=0
 MaxValue=100
 """, title_block("System"), bar(0, "CPU", "mCPU", 60), bar(1, "MEMORY", "mRAM", 98), bar(2, "GPU", "mGPUv", 136)]), 196
 
+def lyrics(w=1000):
+    """Synced lyrics, driven by `Espresso.exe --media` (it sets Song/Prev/Cur/Next with bangs)."""
+    line = lambda name, y, size, color, weight=400: f"""[{name}]
+Meter=String
+Text=#{name}#
+DynamicVariables=1
+X={w // 2}
+Y={y}
+W={w - 40}
+StringAlign=Center
+ClipString=1
+FontFace=#Font#
+FontWeight={weight}
+FontSize={size}
+FontColor={color}
+StringEffect=Shadow
+FontEffectColor=0,0,0,150
+AntiAlias=1
+"""
+    return header("Lyrics").replace("Update=1000", "Update=-1") + f"""
+[Variables]
+Song=
+Prev=
+Cur=
+Next=
+
+[Hit]
+Meter=Image
+W={w}
+H=176
+SolidColor=0,0,0,1
+
+""" + line("Song", 0, 11, "#Latte#", 600) + line("Prev", 34, 15, "#Cream#,120") +         line("Cur", 64, 28, "#CreamHi#", 600) + line("Next", 122, 15, "#Cream#,120")
+
 def write(rel, text):
     p = os.path.join(SKINS, rel)
     os.makedirs(os.path.dirname(p), exist_ok=True)
@@ -285,8 +319,10 @@ def main():
     cw = CARD_W
     write("@Resources/Variables.inc", VARIABLES)
     write("Clock/Clock.ini", clock(cfg.get("name", "")))
+    write("Lyrics/Lyrics.ini", lyrics(max(480, min(1000, sw - 2 * (M + cw + GAP)))))  # fits between the side panels
     cols = {"L": TOP, "R": TOP}
-    layout = {"Espresso\\Clock": dict(WindowX="50%", WindowY="96", AnchorX="50%")}
+    layout = {"Espresso\\Clock": dict(WindowX="50%", WindowY="96", AnchorX="50%"),
+              "Espresso\\Lyrics": dict(WindowX="50%", WindowY="64%", AnchorX="50%")}
     for n, g in enumerate(cfg["groups"]):
         for it in g["items"]:
             if not os.path.exists(os.path.join(SKINS, "@Resources", "icons", it["icon"])):

@@ -28,6 +28,7 @@ Make Windows 11 look like a polished MacBook with frosted "liquid glass" and 11 
 | 🖱️ **Mac cursors & shortcuts** | macOS pointers, Spotlight search on **Alt + Space**, spacebar file preview |
 | 💻 **Matching apps** | Windows Terminal, PowerShell, VS Code, Flow Launcher, Chrome |
 | 🌈 **Keyboard & mouse lighting** | RGB devices follow the theme: any Dynamic Lighting device, plus Corsair iCUE |
+| 🎵 **Now Playing & lyrics** | Hover or tap the dock's music chip to seek, skip and pause; synced lyrics on the desktop |
 | 🔁 **Starts with Windows** | Widgets, launcher and helpers come back by themselves after a restart (no admin needed) |
 | ⚡ **Speed-up (optional)** | Turns off junk that slows startup, with an undo |
 
@@ -95,6 +96,14 @@ Included in Setup (**Double-click clear top bar**).
 
 ---
 
+## 🎵 Now Playing & lyrics
+
+Included in Setup (tick **Now Playing & lyrics**). Works with anything that shows in Windows' media controls: Spotify, YouTube in a browser, Apple Music and more.
+
+- **Hover or tap the music chip in the dock:** a glass card opens with the album art, a seek bar (click or drag to jump to any part of the song), and previous / play-pause / next. A hover closes it when you move away; a click or tap keeps it open until you click somewhere else.
+- **Lyrics on the desktop:** the current line, with the one before and after, in time with the song. Drag the widget anywhere you like.
+  Lyrics come from [LRCLIB](https://lrclib.net) (free, no account). Only the song's title, artist, album and length are sent.
+
 ## 🌈 Keyboard & mouse lighting
 
 Included in Setup (tick **Keyboard & mouse lighting**). It works out what you have by itself, and **never writes to your device's memory**.
@@ -133,6 +142,6 @@ Included in Setup (tick **Keyboard & mouse lighting**). It works out what you ha
 ## Credits & licences
 Seelen UI · ExplorerBlurMica (LGPL-3.0, Maplespe) · apple_cursor (GPL-3.0, ful1e5) ·
 Flow Launcher (MIT; Espresso theme derived from its "Darker" theme) · Rainmeter (GPL-2.0) ·
-Corsair iCUE SDK (`cuesdk`) · Redragon M601 protocol from so1der/m601 (GPL-3.0) ·
+Corsair iCUE SDK (`cuesdk`) · lyrics by LRCLIB · Windows media API via PyWinRT · Redragon M601 protocol from so1der/m601 (GPL-3.0) ·
 Oh My Posh · fastfetch. Third-party tools are downloaded from their official sources, not bundled.
 Theme files, scripts and wallpaper in this repo: MIT © Alrayyan Umar.

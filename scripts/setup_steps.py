@@ -10,6 +10,7 @@ LOCAL, APPDATA = os.environ["LOCALAPPDATA"], os.environ["APPDATA"]
 NO_WINDOW = 0x08000000
 ESP = os.path.join(LOCAL, "Espresso")
 DONE = os.path.join(HOME, ".config", "espresso", "installed.json")
+MEDIA_ON = os.path.join(HOME, ".config", "espresso", "media.on")
 
 def _theme():
     return sys.modules["theme"]
@@ -257,6 +258,19 @@ def step_topbar(opts):
     _theme().spawn(exe_cmd("--topbar"))
     print("    double-click the top bar to toggle clear glass")
 
+def step_media(opts):
+    th = _theme()
+    os.makedirs(os.path.dirname(MEDIA_ON), exist_ok=True)
+    open(MEDIA_ON, "w").write("1")
+    cfg = os.path.join(HOME, ".config", "espresso", "shelves.json")
+    if os.path.exists(cfg):          # (re)build the widgets so the Lyrics one exists, in the current theme colours
+        key = th.read(th.STATE).strip() if os.path.exists(th.STATE) else "espresso"
+        th.do_rainmeter(th.Tint(th.THEMES[key]), key, True)
+    run_key("EspressoMedia", exe_cmd("--media"))
+    sh("Get-CimInstance Win32_Process | ? { $_.CommandLine -match '--media' -and $_.ProcessId -ne $PID } | % { Stop-Process -Id $_.ProcessId -Force }", 60)
+    th.spawn(exe_cmd("--media"))
+    print("    hover or tap the music chip in the dock; lyrics appear on the desktop while a song plays")
+
 def step_shortcuts(opts):
     th = _theme()
     import contextlib, io
@@ -296,6 +310,7 @@ def autostart_entries():
     if os.path.exists(ql): e["QuickLook"] = f'"{ql}" /autorun'
     if os.path.exists(os.path.join(ESP, "topbar_toggle.py")): e["EspressoTopbar"] = exe_cmd("--topbar")
     if os.path.exists(os.path.join(ESP, "espresso_rgb.py")): e["EspressoRGB"] = exe_cmd("--rgb")
+    if os.path.exists(MEDIA_ON): e["EspressoMedia"] = exe_cmd("--media")
     return e
 
 def ensure_autostart(force=False):
@@ -341,6 +356,7 @@ STEPS = [
     ("widgets",  "Desktop widgets & panels",    "Clock, system stats and glass panels with all your apps",                  True,  True,  step_widgets),
     ("rgb",      "Keyboard & mouse lighting",   "RGB keyboards and mice follow the theme (any brand with Windows Dynamic Lighting, plus Corsair iCUE)", True,  False, step_rgb),
     ("topbar",   "Double-click clear top bar",  "Double-click the top bar to make it clear",                               True,  False, step_topbar),
+    ("media",    "Now Playing & lyrics",        "Hover or tap the dock's music chip to seek, skip and pause; synced lyrics on the desktop", True, False, step_media),
     ("shortcut", "Shortcuts",                   "Espresso and theme entries in the Start menu",                             True,  False, step_shortcuts),
     ("autostart","Start with Windows",          "Widgets, launcher and helpers come back by themselves after a restart",   True,  False, step_autostart),
     ("optimize", "Light clean-up",             "Turn off Windows ads, tips and background game recording",                 False, False, step_optimize),
