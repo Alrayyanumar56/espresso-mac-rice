@@ -1,9 +1,80 @@
 {
   "_doc": "Each theme re-tints the coffee master palette. hue = target hue in degrees (null = original coffee), sat = saturation multiplier. Shades keep their lightness, so contrast stays identical.",
-  "espresso": { "title": "Espresso", "emoji": "☕", "hue": null, "sat": 1.0, "blurb": "warm coffee browns, latte accent" },
-  "matcha":   { "title": "Matcha",   "emoji": "🍵", "hue": 98,   "sat": 0.62, "blurb": "soft tea greens" },
-  "midnight": { "title": "Midnight", "emoji": "🌙", "hue": 218,  "sat": 0.85, "blurb": "deep navy with a steel-blue accent" },
-  "rose":     { "title": "Rosé",     "emoji": "🌸", "hue": 346,  "sat": 0.72, "blurb": "dusty rose and blush" },
-  "lavender": { "title": "Lavender", "emoji": "💜", "hue": 266,  "sat": 0.62, "blurb": "muted violets" },
-  "graphite": { "title": "Graphite", "emoji": "🩶", "hue": 215,  "sat": 0.10, "blurb": "near-neutral greys, minimal" }
+  "espresso": {
+    "title": "Espresso",
+    "emoji": "☕",
+    "hue": null,
+    "sat": 1.0,
+    "blurb": "warm coffee browns, latte accent"
+  },
+  "matcha": {
+    "title": "Matcha",
+    "emoji": "🍵",
+    "hue": 98,
+    "sat": 0.62,
+    "blurb": "soft tea greens"
+  },
+  "midnight": {
+    "title": "Midnight",
+    "emoji": "🌙",
+    "hue": 218,
+    "sat": 0.85,
+    "blurb": "deep navy with a steel-blue accent"
+  },
+  "rose": {
+    "title": "Rosé",
+    "emoji": "🌸",
+    "hue": 346,
+    "sat": 0.72,
+    "blurb": "dusty rose and blush"
+  },
+  "lavender": {
+    "title": "Lavender",
+    "emoji": "💜",
+    "hue": 266,
+    "sat": 0.62,
+    "blurb": "muted violets"
+  },
+  "graphite": {
+    "title": "Graphite",
+    "emoji": "🩶",
+    "hue": 215,
+    "sat": 0.1,
+    "blurb": "near-neutral greys, minimal"
+  },
+  "ocean": {
+    "title": "Ocean",
+    "emoji": "🌊",
+    "hue": 188,
+    "sat": 0.72,
+    "blurb": "deep teal and sea glass"
+  },
+  "ember": {
+    "title": "Ember",
+    "emoji": "🔥",
+    "hue": 12,
+    "sat": 1.15,
+    "blurb": "copper and terracotta"
+  },
+  "crimson": {
+    "title": "Crimson",
+    "emoji": "🍷",
+    "hue": 354,
+    "sat": 0.95,
+    "blurb": "wine reds"
+  },
+  "forest": {
+    "title": "Forest",
+    "emoji": "🌲",
+    "hue": 140,
+    "sat": 0.55,
+    "blurb": "pine and moss"
+  },
+  "frost": {
+    "title": "Frost",
+    "emoji": "❄️",
+    "hue": 202,
+    "sat": 0.42,
+    "blurb": "icy, desaturated blue-grey"
+  }
 }

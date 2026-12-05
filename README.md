@@ -2,10 +2,18 @@
 
 Created by **Alrayyan Umar**, built with Claude Code.
 
-Make Windows 11 look like a polished MacBook with warm coffee colours and frosted
-"liquid glass", and let **Claude do all the work for you**.
+Make Windows 11 look like a polished MacBook with frosted "liquid glass", 11 colour themes,
+and let **Claude do all the work for you**.
 
-![Espresso desktop](assets/wallpaper/coffee-waves.jpg)
+<p align="center">
+  <a href="https://github.com/Alrayyanumar56/espresso-mac-rice/releases/latest/download/EspressoSetup.exe"><img alt="Download Espresso Setup" src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Download-Espresso%20Setup-C8A27A?style=for-the-badge&labelColor=1A120E"></a>
+  &nbsp;
+  <a href="#-option-b-one-line-install"><img alt="One-line install" src="https://img.shields.io/badge/%E2%9A%A1%20One--line-install-A47B55?style=for-the-badge&labelColor=1A120E"></a>
+  &nbsp;
+  <a href="https://github.com/Alrayyanumar56/espresso-mac-rice/releases/latest/download/Espresso.Studio.exe"><img alt="Espresso Studio" src="https://img.shields.io/badge/%F0%9F%8E%A8%20Espresso-Studio%20app-6F4E37?style=for-the-badge&labelColor=1A120E"></a>
+</p>
+
+![All themes](assets/wallpaper/themes-preview.jpg)
 
 ## What you get
 
@@ -13,91 +21,85 @@ Make Windows 11 look like a polished MacBook with warm coffee colours and froste
 |---|---|
 | 🧭 **Mac-style top bar + dock** | Frosted dock that magnifies and bounces like macOS, hides when an app is full-screen |
 | 🪟 **Frosted File Explorer** | Real blurred glass behind Explorer |
-| 🎨 **Coffee colours everywhere** | Dark mode, latte accent, custom wave wallpaper + lock screen |
-| 🖱️ **Mac cursors & shortcuts** | macOS pointers, Spotlight search on **Alt + Space**, spacebar file preview |
+| 🎭 **11 themes, one click** | Espresso, Matcha, Midnight, Rosé, Lavender, Graphite, Ocean, Ember, Crimson, Forest, Frost |
+| 🖼️ **Wallpapers** | Waves, Aurora and Minimal styles in every theme's colours, or your own pictures |
+| 🎨 **Espresso Studio app** | Switch themes and wallpapers, and edit your desktop app panels, in one window |
 | 🧩 **Clean desktop with widgets** | Big clock, system stats, and glass panels holding *all* your apps (nothing gets lost) |
-| 💻 **Matching apps** | Windows Terminal, PowerShell, VS Code, Chrome themes |
-| 🎭 **6 themes, one click** | Espresso, Matcha, Midnight, Rosé, Lavender, Graphite: switch everything at once |
-| 🌈 **RGB sync (optional)** | Corsair keyboards glow in a slowly moving coffee gradient |
+| 🖱️ **Mac cursors & shortcuts** | macOS pointers, Spotlight search on **Alt + Space**, spacebar file preview |
+| 💻 **Matching apps** | Windows Terminal, PowerShell, VS Code, Flow Launcher, Chrome |
+| 🌈 **RGB sync** | Corsair keyboards and the Redragon M601 mouse follow the theme |
 | ⚡ **Speed-up (optional)** | Turns off junk that slows startup, with an undo |
 
 ---
 
-## 🚀 Install it (beginner friendly, about 15 minutes)
+## 🚀 Install
 
-### Step 1: Get Claude Code
-Claude Code is the AI assistant that does the setup for you.
-Install it from **https://claude.com/claude-code** and sign in.
+You need **Windows 11** and a **paid Claude plan** (Claude Code isn't included in the free plan).
+Claude does the actual setup; the installer just gets everything ready.
 
-### Step 2: Get the skill
-A *skill* is a recipe Claude can follow. Open **PowerShell** (press Start, type
-`PowerShell`, press Enter), paste this line and press Enter:
+### Option A: Download and double-click (easiest)
+1. Click the **Download Espresso Setup** button above.
+2. Open `EspressoSetup.exe`. Windows may say *"Windows protected your PC"* because the app
+   is new and unsigned: click **More info → Run anyway**.
+3. A window opens and installs Git, this skill and Claude Code (whatever is missing),
+   then starts Claude. Sign in if asked.
+4. Claude sets up your PC. When a blue **User Account Control** box appears, click **Yes**.
+   Can't see it? Press **Alt + Tab**.
+
+### Option B: One-line install
+Open **PowerShell** (Start → type `PowerShell` → Enter), paste this and press Enter:
 
 ```powershell
+irm https://raw.githubusercontent.com/Alrayyanumar56/espresso-mac-rice/main/install.ps1 | iex
+```
+
+It does exactly what the setup app does. You can [read the script](install.ps1) first.
+
+### Option C: Manual (if you already use Claude Code)
+```powershell
 git clone https://github.com/Alrayyanumar56/espresso-mac-rice "$HOME\.claude\skills\espresso-mac-rice"
+claude "apply the espresso mac rice"
 ```
 
-> **"git is not recognized"?** Install Git first: paste `winget install Git.Git`, press Enter,
-> close and reopen PowerShell, then run the line above again.
->
-> **Don't want Git?** Click the green **Code** button on this page → **Download ZIP**, unzip it,
-> rename the folder to `espresso-mac-rice` and move it into `C:\Users\<you>\.claude\skills\`.
-
-### Step 3: Ask Claude
-In PowerShell type `claude`, press Enter, and say:
-
-```
-apply the espresso mac rice
-```
-
-That's it. Claude installs the apps, applies the theme, builds your desktop panels from
-*your own* apps, and checks its work with screenshots.
-
-### Step 4: Click "Yes" a few times
-A few parts need Windows administrator permission, which Claude isn't allowed to grant
-itself. Claude tells you exactly when. You just:
-- double-click the file Claude names, or
-- click **Yes** on the blue Windows "User Account Control" pop-up.
-
-> **Can't see the pop-up?** The new dock replaces the old taskbar, where it normally flashes.
-> Press **Alt + Tab** and pick **User Account Control**.
+> **What's a "skill"?** A folder of instructions Claude Code can follow. Once it's in
+> `~/.claude/skills`, asking Claude for "the espresso mac rice" makes it follow this recipe
+> on *your* PC, with your apps and your screens.
 
 ---
 
-## 🎨 Themes: switch the whole look in one go
+## 🎨 Espresso Studio: change things without typing
 
-![All themes](assets/wallpaper/themes-preview.jpg)
+Open **Espresso Studio** from the Start menu (or press **Alt + Space** and type `studio`).
 
-Six themes ship with it: ☕ **Espresso**, 🍵 **Matcha**, 🌙 **Midnight**, 🌸 **Rosé**,
-💜 **Lavender**, 🩶 **Graphite**. Switching recolours *everything* at once: dock and top
-bar, Windows accent, wallpaper and lock screen, desktop widgets, Terminal, VS Code,
-Flow Launcher, Explorer glass and your RGB keyboard.
+- **Themes:** click a theme; everything recolours in about 20 seconds.
+- **Wallpapers:** pick Waves, Aurora or Minimal for your theme, or **Add a picture** of your own.
+- **Desktop:** the app panels on your desktop.
+  - **＋ Add** on a panel → search your installed apps, or paste the path of any `.exe`
+    (handy for games).
+  - Drag apps between panels, click a name to rename, **✕** to remove.
+  - **＋ New panel** for another group, then **Save & rebuild panels**.
 
-**Three ways to switch:**
-1. Press **Alt + Space**, type `theme`, pick one.
-2. In PowerShell: `theme matcha` (or `theme` alone to list them).
-3. Ask Claude: *"switch to the midnight theme"*.
-
-Want your own? Add a line to `themes/themes.json` with a `hue` (0-360) and a `sat`
-(saturation multiplier), then run `theme <yourname>`.
+Prefer typing? `theme midnight` in PowerShell, or ask Claude *"switch to the ocean theme"*.
+Make your own theme by adding a line to `themes/themes.json` with a `hue` (0-360) and a
+`sat` (colour strength), then pick it in the Studio.
 
 ---
 
-## 🌈 RGB sync (Corsair iCUE)
+## 🌈 RGB sync
 
-Ask Claude **"set up the espresso RGB sync"**, or do it yourself:
+Ask Claude **"set up the espresso RGB sync"**, or run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File "$HOME\.claude\skills\espresso-mac-rice\scripts\install-rgb.ps1"
 ```
 
-- Needs **iCUE** open. Your Corsair devices get a slowly drifting
-  roast → caramel → latte → cream gradient, and it starts with Windows.
-- Prefer it still? Add `-Static` at the end of the command.
-- **Other brands** (Redragon, Razer, Logitech…): open that brand's app and set a
-  static colour of **R 255 · G 150 · B 60** (warm latte), or a breathing effect
-  between **R 110 G 38 B 6** and **R 255 G 214 B 150**.
-- Turn it off: Task Manager → Startup apps → disable **EspressoRGB**.
+- **Corsair (iCUE):** a slowly drifting gradient in your theme's colours that starts with Windows.
+  Needs iCUE open. Add `-Static` for a still gradient.
+- **Redragon M601-RGB:** a 5-LED gradient saved into the mouse itself. Your DPI and buttons
+  are left untouched, and the original settings are backed up
+  (undo: `python %LOCALAPPDATA%\Espresso\redragon_m601.py --restore`).
+- **Other brands:** set a static colour of **R 255 · G 150 · B 60** in that brand's app.
+- Both follow the theme when you switch.
 
 ---
 
@@ -111,22 +113,20 @@ powershell -ExecutionPolicy Bypass -File "$HOME\.claude\skills\espresso-mac-rice
 | Service tweaks | Run `optimize-services-UNDO.cmd` as administrator |
 | Desktop icons | Right-click the desktop → View → Show desktop icons |
 | Dock / top bar | Quit **Seelen UI** from its tray icon |
+| Mouse lighting | `python %LOCALAPPDATA%\Espresso\redragon_m601.py --restore` |
 
 ## ❓ Common problems
 
 - **Close/minimize buttons slide under the top bar:** this happens after Explorer restarts.
-  Ask Claude to "fix the top bar" (it restarts Seelen UI), or quit and reopen Seelen UI yourself.
+  Quit and reopen Seelen UI, or ask Claude to "fix the top bar".
 - **Widgets don't appear:** make sure Rainmeter is running (Start → Rainmeter).
-- **Dock doesn't come back over a full-screen app:** push the mouse all the way to the bottom
-  edge of the screen and hold it there for a moment.
-
-## Requirements
-Windows 11, Claude Code and an internet connection. Claude installs everything else
-(Python, apps via winget) as needed.
+- **Dock doesn't come back over a full-screen app:** push the mouse to the very bottom edge and hold.
+- **"Windows protected your PC" on the .exe:** it's unsigned; use **More info → Run anyway**,
+  or use Option B instead.
 
 ## Credits & licences
 Seelen UI · ExplorerBlurMica (LGPL-3.0, Maplespe) · apple_cursor (GPL-3.0, ful1e5) ·
 Flow Launcher (MIT; Espresso theme derived from its "Darker" theme) · Rainmeter (GPL-2.0) ·
-Corsair iCUE SDK (`cuesdk`) · Oh My Posh · fastfetch. Third-party tools are downloaded from
-their official sources, not bundled.
+Corsair iCUE SDK (`cuesdk`) · Redragon M601 protocol from so1der/m601 (GPL-3.0) ·
+Oh My Posh · fastfetch. Third-party tools are downloaded from their official sources, not bundled.
 Theme files, scripts and wallpaper in this repo: MIT © Alrayyan Umar.

@@ -20,6 +20,8 @@ HOME = os.path.expanduser("~")
 APPDATA, LOCAL = os.environ["APPDATA"], os.environ["LOCALAPPDATA"]
 STATE = os.path.join(HOME, ".config", "espresso", "current-theme")
 NO_WINDOW = 0x08000000
+PY = (shutil.which("python") if getattr(sys, "frozen", False) else None) or sys.executable
+STYLE_STATE = os.path.join(HOME, ".config", "espresso", "wallpaper-style")
 
 # ---------------------------------------------------------------- colour maths
 class Tint:
@@ -137,30 +139,51 @@ def do_accent(T, key, restart):
     ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, "ImmersiveColorSet", 2, 3000, None)
     return "#" + accent
 
-def do_wallpaper(T, key, restart):
+def current_style():
+    return read(STYLE_STATE).strip() if os.path.exists(STYLE_STATE) else "waves"
+
+def wallpaper_path(key, style):
+    d = os.path.join(HOME, "Pictures", "Wallpapers")
+    if style == "waves":
+        legacy = os.path.join(d, "coffee-waves.jpg" if key == "espresso" else f"{key}-waves.jpg")
+        return legacy
+    return os.path.join(d, f"{key}-{style}.jpg")
+
+def render_wallpaper(key, style):
     import ctypes
-    out = os.path.join(HOME, "Pictures", "Wallpapers", f"{key}-waves.jpg")
-    if key == "espresso" and os.path.exists(os.path.join(HOME, "Pictures", "Wallpapers", "coffee-waves.jpg")):
-        out = os.path.join(HOME, "Pictures", "Wallpapers", "coffee-waves.jpg")
-    if not os.path.exists(out):
-        src = T.text(read(os.path.join(A, "wallpaper", "wall.py")))
-        w, h = ctypes.windll.user32.GetSystemMetrics(0), ctypes.windll.user32.GetSystemMetrics(1)
-        try:
-            ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
-            w, h = ctypes.windll.user32.GetSystemMetrics(0), ctypes.windll.user32.GetSystemMetrics(1)
-        except Exception:
-            pass
-        src = re.sub(r"W, H = \d+, \d+", f"W, H = {w}, {h}", src)
-        tmp = os.path.join(tempfile.mkdtemp(), "wall_theme.py"); write(tmp, src)
-        os.makedirs(os.path.dirname(out), exist_ok=True)
-        subprocess.run([sys.executable, tmp, out], check=True, capture_output=True, creationflags=NO_WINDOW)
-    ctypes.windll.user32.SystemParametersInfoW(20, 0, out, 3)
+    out = wallpaper_path(key, style)
+    if os.path.exists(out):
+        return out
+    T = Tint(THEMES[key])
+    src = T.text(read(os.path.join(A, "wallpaper", "wall.py" if style == "waves" else "wall_styles.py")))
+    try:
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    except Exception:
+        pass
+    w, h = ctypes.windll.user32.GetSystemMetrics(0), ctypes.windll.user32.GetSystemMetrics(1)
+    src = re.sub(r"W, H = \d+, \d+", f"W, H = {w}, {h}", src)
+    tmp = os.path.join(tempfile.mkdtemp(), "wall_theme.py"); write(tmp, src)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    args = [PY, tmp, out] + ([] if style == "waves" else [style])
+    subprocess.run(args, check=True, capture_output=True, creationflags=NO_WINDOW)
+    return out
+
+def set_wallpaper(path):
+    import ctypes
+    ctypes.windll.user32.SystemParametersInfoW(20, 0, path, 3)
     ps(f"""Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $t1=([System.WindowsRuntimeSystemExtensions].GetMethods() | ? {{ $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' }})[0]
 $t2=([System.WindowsRuntimeSystemExtensions].GetMethods() | ? {{ $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' }})[0]
 [Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]|Out-Null; [Windows.System.UserProfile.LockScreen,Windows.System.UserProfile,ContentType=WindowsRuntime]|Out-Null
-$f=$t1.MakeGenericMethod([Windows.Storage.StorageFile]).Invoke($null,@([Windows.Storage.StorageFile]::GetFileFromPathAsync('{out}'))); $f.Wait()
+$f=$t1.MakeGenericMethod([Windows.Storage.StorageFile]).Invoke($null,@([Windows.Storage.StorageFile]::GetFileFromPathAsync('{path}'))); $f.Wait()
 $t2.Invoke($null,@([Windows.System.UserProfile.LockScreen]::SetImageFileAsync($f.Result))).Wait()""")
+
+def do_wallpaper(T, key, restart):
+    style = current_style()
+    if style.startswith("custom:"):
+        return "kept your custom wallpaper"
+    out = render_wallpaper(key, style)
+    set_wallpaper(out)
     return os.path.basename(out) + " (+ lock screen)"
 
 def do_terminal(T, key, restart):
@@ -234,7 +257,7 @@ def do_rainmeter(T, key, restart):
     if not os.path.exists(cfg) or not os.path.isdir(skins):
         raise RuntimeError("no Rainmeter shelves set up")
     env = dict(os.environ, ESPRESSO_SKINS=skins)
-    subprocess.run([sys.executable, os.path.join(HERE, "gen_rainmeter.py"), cfg], env=env, capture_output=True, creationflags=NO_WINDOW, check=True)
+    subprocess.run([PY, os.path.join(HERE, "gen_rainmeter.py"), cfg], env=env, capture_output=True, creationflags=NO_WINDOW, check=True)
     for dp, _, fs in os.walk(skins):
         for f in fs:
             if f.endswith((".ini", ".inc")):
@@ -257,6 +280,16 @@ def do_rgb(T, key, restart):
             subprocess.Popen(cmd, creationflags=NO_WINDOW)
     return "keyboard"
 
+def do_mouse(T, key, restart):
+    dst = os.path.join(LOCAL, "Espresso", "redragon_m601.py")
+    if not os.path.exists(dst):
+        raise RuntimeError("Redragon M601 sync not installed")
+    write(dst, T.text(read(os.path.join(A, "rgb", "redragon_m601.py")), "py"))
+    r = subprocess.run([PY, dst], capture_output=True, text=True, creationflags=NO_WINDOW)
+    if r.returncode:
+        raise RuntimeError((r.stdout + r.stderr).strip().splitlines()[-1])
+    return "Redragon M601"
+
 def do_chrome(T, key, restart):
     d = os.path.join(documents(), "espresso-themes", f"chrome-{key}")
     m = json.load(open(os.path.join(A, "chrome", "manifest.json")))
@@ -272,7 +305,7 @@ def do_chrome(T, key, restart):
 TARGETS = [("Seelen top bar + dock", do_seelen), ("Windows accent", do_accent), ("Wallpaper", do_wallpaper),
            ("Windows Terminal", do_terminal), ("Prompt & fastfetch", do_shell), ("VS Code", do_vscode),
            ("Flow Launcher", do_flow), ("Explorer glass tint", do_explorer), ("Desktop widgets", do_rainmeter),
-           ("Keyboard RGB", do_rgb), ("Chrome theme", do_chrome)]
+           ("Keyboard RGB", do_rgb), ("Mouse RGB", do_mouse), ("Chrome theme", do_chrome)]
 
 def apply(key, restart=True):
     if key not in THEMES or key.startswith("_"):

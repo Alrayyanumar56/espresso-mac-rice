@@ -119,6 +119,23 @@ coffee assets, never the live files: the next switch overwrites live copies.
 - PowerShell's `$PROFILE` lives in the *real* Documents folder (often OneDrive) — never assume
   `%USERPROFILE%\Documents`.
 
+### 12. Espresso Studio + easy install
+- `scripts/studio.py` (packaged as `Espresso Studio.exe`, PyInstaller --onefile --windowed, icon
+  assets/studio.ico): local 127.0.0.1 server + Edge `--app` window. Tabs: Themes (theme.apply),
+  Wallpapers (styles waves/aurora/minimal via `theme.render_wallpaper`, or custom pictures stored in
+  Pictures\Wallpapers\custom, remembered as `custom:<path>` so theme switches keep them), Desktop
+  (edits ~/.config/espresso/shelves.json, extracts icons with scripts/icon-for.ps1, rebuilds
+  Rainmeter in the current theme). The exe loads theme.py from the skill folder at runtime, and
+  theme.py uses the system `python` for subprocesses when frozen.
+- `install.ps1` (repo root) = one-line installer: Git (winget) → clone/pull skill → Claude Code via the
+  official `irm https://claude.ai/install.ps1 | iex` → `claude "apply the espresso mac rice"`.
+  `EspressoSetup.exe` (scripts/setup_launcher.py) just runs it in a PowerShell window.
+- Redragon M601-RGB (258A:1007): `assets/rgb/redragon_m601.py` (hidapi). Windows splits the device:
+  report 5 (6-byte commands) and report 4 (520-byte data) live on *different* HID collections, so
+  pick paths by HidP_GetCaps FeatureReportByteLength. Windows returns 123 bytes; pad to 520.
+  Only bytes 53 (effect, 6 = Colorful Steady), 57-59 (steady colour) and 86-100 (5 LED colours)
+  change; button blocks are written back as read. Backup + `--restore` included. GPL-3.0 file.
+
 ## Gotchas (learned the hard way)
 - **Seelen widgets are separate transparent WebView2 windows.** `backdrop-filter` can't see the
   desktop, only burns GPU. Fake glass with tint + gradients + inset rims (see `shared.css`).
