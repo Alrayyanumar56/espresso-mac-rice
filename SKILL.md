@@ -90,7 +90,7 @@ Corsair: `powershell -File scripts/install-rgb.ps1` (add `-Static` for no drift)
 iCUE SDK (`pip install --user cuesdk`); colours only show while the background pythonw process stays
 connected, so it runs at login via `HKCU\...\Run\EspressoRGB`. The bindings crash on `disconnect()`
 and if the state callback is a lambda (GC'd) — the script avoids both. Run user-site Python
-**without** `-I` or `cuesdk` isn't importable. Other brands (e.g. Redragon M601 via its own
+**without** `-I` or `cuesdk` isn't importable. Any brand that supports Windows 11 Dynamic Lighting: `theme.enable_dynamic_lighting()` (HKCU\Software\Microsoft\Lighting, UseSystemAccentColor=1) makes it follow the accent; live control only. Helpers must be started with `theme.spawn()` (strips PyInstaller env) or they die when the app window closes. Other brands (e.g. Redragon M601 via its own
 OemDrv app) have no SDK: tell the user the colour to set (R255 G150 B60, or breathing
 R110 G38 B6 ↔ R255 G214 B150).
 

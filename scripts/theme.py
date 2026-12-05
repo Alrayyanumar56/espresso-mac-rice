@@ -289,29 +289,60 @@ def do_rainmeter(T, key, restart):
         subprocess.run([rm, "!RefreshApp"], creationflags=NO_WINDOW)
     return "widgets"
 
-def do_rgb(T, key, restart):
-    dst = os.path.join(LOCAL, "Espresso", "espresso_rgb.py")
-    if not os.path.exists(dst):
-        raise RuntimeError("RGB sync not installed")
-    write(dst, T.text(read(os.path.join(A, "rgb", "espresso_rgb.py")), "py"))
-    if restart:
-        ps("Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'espresso_rgb|--rgb' -and $_.ProcessId -ne $PID } | % { Stop-Process -Id $_.ProcessId -Force }")
-        cmd = ps("(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run').EspressoRGB")
-        if cmd:
-            subprocess.Popen(cmd, creationflags=NO_WINDOW)
-    return "keyboard"
+def spawn(cmd):
+    """Start a helper fully detached. A PyInstaller app that launches itself must not pass on its
+    unpack folder, or the helper dies when the Espresso window closes (and deletes that folder)."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("_MEI", "_PYI"))}
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return subprocess.Popen(cmd, env=env, close_fds=True, creationflags=NO_WINDOW | 0x00000200)  # + new process group
 
-def do_mouse(T, key, restart):
-    # DISABLED: writing the M601 on Windows corrupted its button mapping for a user (see SKILL.md).
-    raise RuntimeError("Redragon M601 sync is disabled (set the colour in Redragon's app)")
-    dst = os.path.join(LOCAL, "Espresso", "redragon_m601.py")
-    if not os.path.exists(dst):
-        raise RuntimeError("Redragon M601 sync not installed")
-    write(dst, T.text(read(os.path.join(A, "rgb", "redragon_m601.py")), "py"))
-    import contextlib, io
-    with contextlib.redirect_stdout(io.StringIO()):
-        run_inprocess(read(dst), [dst])
-    return "Redragon M601"
+LAMP_PS = r"""Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$null=[Windows.Devices.Lights.LampArray,Windows.Devices.Lights,ContentType=WindowsRuntime]
+$null=[Windows.Devices.Enumeration.DeviceInformation,Windows.Devices.Enumeration,ContentType=WindowsRuntime]
+$m=([System.WindowsRuntimeSystemExtensions].GetMethods()|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'})[0]
+$op=[Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync([Windows.Devices.Lights.LampArray]::GetDeviceSelector())
+$t=$m.MakeGenericMethod([Windows.Devices.Enumeration.DeviceInformationCollection]).Invoke($null,@($op)); $t.Wait()
+$t.Result | % { $_.Name }"""
+
+def lamp_devices():
+    """Names of keyboards/mice/etc. that Windows Dynamic Lighting can drive (any brand)."""
+    try:
+        return [l.strip() for l in ps(LAMP_PS).splitlines() if l.strip()]
+    except Exception:
+        return []
+
+def dynamic_lighting_on():
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Lighting") as k:
+            return winreg.QueryValueEx(k, "AmbientLightingEnabled")[0] == 1 and winreg.QueryValueEx(k, "UseSystemAccentColor")[0] == 1
+    except OSError:
+        return False
+
+def enable_dynamic_lighting():
+    """Windows 11 Dynamic Lighting, solid colour = Windows accent. Live control only: nothing is
+    written to device memory, so it is safe for every brand."""
+    import winreg
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Lighting") as k:
+        for name, val in (("AmbientLightingEnabled", 1), ("UseSystemAccentColor", 1), ("EffectType", 0), ("EffectMode", 0)):
+            winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, val)
+
+def do_rgb(T, key, restart):
+    """Keyboard & mouse lighting: Corsair (iCUE) gets the drifting gradient; any Dynamic Lighting
+    device follows the Windows accent that do_accent just set. Never writes to device memory."""
+    out = []
+    dst = os.path.join(LOCAL, "Espresso", "espresso_rgb.py")
+    if os.path.exists(dst):
+        write(dst, T.text(read(os.path.join(A, "rgb", "espresso_rgb.py")), "py"))
+        if restart:
+            ps("Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'espresso_rgb|--rgb' -and $_.ProcessId -ne $PID } | % { Stop-Process -Id $_.ProcessId -Force }")
+            cmd = ps(r"(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').EspressoRGB")
+            if cmd:
+                spawn(cmd)
+        out.append("Corsair")
+    if dynamic_lighting_on():
+        out.append("Dynamic Lighting (accent)")
+    return ", ".join(out) if out else "no lighting set up (skipped)"
 
 def do_chrome(T, key, restart):
     d = os.path.join(documents(), "espresso-themes", f"chrome-{key}")
@@ -328,7 +359,7 @@ def do_chrome(T, key, restart):
 TARGETS = [("Seelen top bar + dock", do_seelen), ("Windows accent", do_accent), ("Wallpaper", do_wallpaper),
            ("Windows Terminal", do_terminal), ("Prompt & fastfetch", do_shell), ("VS Code", do_vscode),
            ("Flow Launcher", do_flow), ("Explorer glass tint", do_explorer), ("Desktop widgets", do_rainmeter),
-           ("Keyboard RGB", do_rgb), ("Mouse RGB", do_mouse), ("Chrome theme", do_chrome)]
+           ("Keyboard & mouse lighting", do_rgb), ("Chrome theme", do_chrome)]
 
 def apply(key, restart=True):
     if key not in THEMES or key.startswith("_"):

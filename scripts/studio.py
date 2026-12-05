@@ -15,7 +15,7 @@ LOCAL = os.environ["LOCALAPPDATA"]
 CACHE = os.path.join(LOCAL, "Espresso", "studio-cache")
 NO_WINDOW = 0x08000000
 
-APP_VERSION = "1.1.3"
+APP_VERSION = "1.1.4"
 
 def skill_dir():
     if getattr(sys, "frozen", False):

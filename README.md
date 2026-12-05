@@ -27,7 +27,7 @@ Make Windows 11 look like a polished MacBook with frosted "liquid glass" and 11 
 | 🧩 **Clean desktop with widgets** | Big clock, system stats, and glass panels holding *all* your apps (nothing gets lost) |
 | 🖱️ **Mac cursors & shortcuts** | macOS pointers, Spotlight search on **Alt + Space**, spacebar file preview |
 | 💻 **Matching apps** | Windows Terminal, PowerShell, VS Code, Flow Launcher, Chrome |
-| 🌈 **RGB sync** | Corsair (iCUE) keyboards follow the theme |
+| 🌈 **Keyboard & mouse lighting** | RGB devices follow the theme: any Dynamic Lighting device, plus Corsair iCUE |
 | 🔁 **Starts with Windows** | Widgets, launcher and helpers come back by themselves after a restart (no admin needed) |
 | ⚡ **Speed-up (optional)** | Turns off junk that slows startup, with an undo |
 
@@ -95,17 +95,17 @@ Included in Setup (**Double-click clear top bar**).
 
 ---
 
-## 🌈 RGB sync
+## 🌈 Keyboard & mouse lighting
 
-Included in Setup (tick **RGB sync**). It detects your devices automatically.
+Included in Setup (tick **Keyboard & mouse lighting**). It works out what you have by itself, and **never writes to your device's memory**.
 
-- **Corsair (iCUE):** a slowly drifting gradient in your theme's colours that starts with Windows.
-  Needs iCUE open. Add `-Static` for a still gradient.
-- **Other brands (Redragon, Razer, Logitech…):** set the colour in that brand's own app.
-  A Redragon M601 experiment was removed after it scrambled a mouse's button settings;
-  if that happened to you, open Redragon's app → **Restore defaults** → **Apply** (for both modes).
-- Suggested colour: **R 255 · G 150 · B 60** (warm latte).
-- Corsair follows the theme when you switch.
+- **Any brand with Windows Dynamic Lighting** (many Razer, Logitech G, ASUS, HyperX, SteelSeries, Microsoft and newer Corsair devices):
+  turned on and set to follow the Windows accent colour, so your lights change with every theme. Check yours in
+  **Settings → Personalization → Dynamic Lighting**.
+- **Corsair (iCUE):** a slowly drifting gradient in your theme's colours that starts with Windows. Needs iCUE open.
+- **Everything else** (for example Redragon): set the colour in that brand's own app. Suggested: **R 255 · G 150 · B 60** (warm latte).
+  An older Redragon M601 feature was removed after it scrambled a mouse's button settings;
+  if that happened to you, open Redragon's app → **Restore defaults** → **Apply** (for both modes), or restart your PC.
 
 ---
 

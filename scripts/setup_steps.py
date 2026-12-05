@@ -228,17 +228,24 @@ def step_widgets(opts):
         print("    desktop icons hidden (right-click desktop > View > Show desktop icons to undo)")
 
 def step_rgb(opts):
+    """Keyboard & mouse lighting for any brand. Never writes to device memory (a Redragon write once
+    scrambled a mouse's buttons): only live-control APIs are used."""
     th = _theme()
     os.makedirs(ESP, exist_ok=True)
-    did = []
+    th.enable_dynamic_lighting()
+    lamps = th.lamp_devices()
+    if lamps:
+        print("    Dynamic Lighting: " + ", ".join(lamps) + " follow the theme colour")
     code, out = sh("Get-Process iCUE -ErrorAction SilentlyContinue | Select -First 1 -Expand Id", 30)
     if out.strip():
         shutil.copy2(os.path.join(th.A, "rgb", "espresso_rgb.py"), ESP)
         run_key("EspressoRGB", exe_cmd("--rgb"))
         sh("Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'espresso_rgb|--rgb' -and $_.ProcessId -ne $PID } | % { Stop-Process -Id $_.ProcessId -Force }", 60)
-        subprocess.Popen(exe_cmd("--rgb"), creationflags=NO_WINDOW); did.append("Corsair")
-    # Redragon M601 writes are disabled: they corrupted the button mapping on a real device.
-    print("    " + (", ".join(did) + " synced" if did else "no supported RGB devices found (Corsair needs iCUE open)"))
+        th.spawn(exe_cmd("--rgb"))
+        print("    Corsair (iCUE): theme gradient on")
+    elif not lamps:
+        print("    no compatible lights found. Devices that support Windows Dynamic Lighting will follow the theme")
+        print("    automatically; others: set the colour in your keyboard/mouse brand's own app")
 
 def step_topbar(opts):
     th = _theme()
@@ -247,7 +254,7 @@ def step_topbar(opts):
     shutil.copy2(os.path.join(th.A, "seelen", "theme", "topbar-clear.css"), ESP)
     run_key("EspressoTopbar", exe_cmd("--topbar"))
     sh("Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'topbar_toggle|--topbar' -and $_.ProcessId -ne $PID } | % { Stop-Process -Id $_.ProcessId -Force }", 60)
-    subprocess.Popen(exe_cmd("--topbar"), creationflags=NO_WINDOW)
+    _theme().spawn(exe_cmd("--topbar"))
     print("    double-click the top bar to toggle clear glass")
 
 def step_shortcuts(opts):
@@ -332,7 +339,7 @@ STEPS = [
     ("appsthm",  "Theme your apps",             "Windows Terminal, PowerShell prompt, VS Code, Flow Launcher",              True,  False, step_apps_theme),
     ("explorer", "Frosted Explorer",            "Real blurred glass in File Explorer",                                      True,  True,  step_explorer),
     ("widgets",  "Desktop widgets & panels",    "Clock, system stats and glass panels with all your apps",                  True,  True,  step_widgets),
-    ("rgb",      "RGB sync",                    "Corsair (iCUE) keyboards follow the theme",          True,  False, step_rgb),
+    ("rgb",      "Keyboard & mouse lighting",   "RGB keyboards and mice follow the theme (any brand with Windows Dynamic Lighting, plus Corsair iCUE)", True,  False, step_rgb),
     ("topbar",   "Double-click clear top bar",  "Double-click the top bar to make it clear",                               True,  False, step_topbar),
     ("shortcut", "Shortcuts",                   "Espresso and theme entries in the Start menu",                             True,  False, step_shortcuts),
     ("autostart","Start with Windows",          "Widgets, launcher and helpers come back by themselves after a restart",   True,  False, step_autostart),
