@@ -85,6 +85,15 @@ Before or after install:
   from inside Windhawk's UI. Warn about anti-cheat (Riot Vanguard etc.) with process-injection tools.
 - Startup clean-up (step below).
 
+### 9b. RGB sync (optional, ask first)
+Corsair: `powershell -File scripts/install-rgb.ps1` (add `-Static` for no drift). Uses the official
+iCUE SDK (`pip install --user cuesdk`); colours only show while the background pythonw process stays
+connected, so it runs at login via `HKCU\...\Run\EspressoRGB`. The bindings crash on `disconnect()`
+and if the state callback is a lambda (GC'd) — the script avoids both. Run user-site Python
+**without** `-I` or `cuesdk` isn't importable. Other brands (e.g. Redragon M601 via its own
+OemDrv app) have no SDK: tell the user the colour to set (R255 G150 B60, or breathing
+R110 G38 B6 ↔ R255 G214 B150).
+
 ### 10. Optimise (ask first)
 - Big win = startup apps. Disable via
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run`, value
@@ -131,6 +140,9 @@ Before or after install:
 - **Seelen preview window must fade :root to 0** on hide; parking it at 0.99 leaves an invisible
   window over the dock that breaks the dock's auto-hide reveal. (The dock itself is the opposite:
   it needs the 0.99 trick.) Keep dock `delayToHide` ≥ 200 ms.
+
+- **Restarting Explorer drops Seelen's reserved top-bar space** (work area top goes back to 0, caption
+  buttons slide under the bar). After any Explorer restart, restart Seelen UI.
 
 ## Undo
 `Documents\espresso-backup\*.reg` (double-click), `*.espresso-bak` next to merged configs,
