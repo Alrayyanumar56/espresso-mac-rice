@@ -40,7 +40,7 @@ def _shift(rgb, hue, sat=1.0):
 def palette(theme):
     """Main colours from the theme hue, plus a second hue ('hue2') for depth in multi-colour styles."""
     hue, sat = theme.get("hue"), theme.get("sat", 1.0)
-    hue2 = theme.get("hue2", (hue + 38) % 360 if hue is not None else 352)
+    hue2 = theme.get("hue2", (hue - 32) % 360 if hue is not None else 352)
     sat2 = theme.get("sat2", max(sat, 0.7))
     p = {k: _shift(_hex(v), hue, sat) for k, v in BASE.items()}
     p.update({k + "2": _shift(_hex(v), hue2, sat2) for k, v in BASE.items()})

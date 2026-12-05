@@ -10,7 +10,7 @@ The coffee assets in this skill are the master copy. Every coffee-family colour
 contrast and polish stay identical. Semantic colours (terminal ANSI red/green/...)
 are left alone.
 """
-import colorsys, json, os, re, shutil, subprocess, sys, tempfile, time
+import colorsys, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -155,7 +155,8 @@ def do_accent(T, key, restart):
         winreg.SetValueEx(k, "AccentColor", 0, winreg.REG_DWORD, abgr(accent))
         winreg.SetValueEx(k, "ColorizationColor", 0, winreg.REG_DWORD, argb(accent))
         winreg.SetValueEx(k, "ColorizationAfterglow", 0, winreg.REG_DWORD, argb(accent))
-    ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, "ImmersiveColorSet", 2, 3000, None)
+    # telling every window takes seconds (each one gets a turn): do it without holding up the switch
+    threading.Thread(target=lambda: ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, "ImmersiveColorSet", 2, 1500, None)).start()
     return "#" + accent
 
 def current_style():
@@ -207,9 +208,14 @@ def render_wallpaper(key, style):
         run_inprocess(src, ["wall_theme.py", out] + ([] if style == "waves" else [style]))
     return out
 
-def set_wallpaper(path):
+def set_wallpaper(path, lock=True):
     import ctypes
-    ctypes.windll.user32.SystemParametersInfoW(20, 0, path, 3)
+    ctypes.windll.user32.SystemParametersInfoW(20, 0, path, 1)      # change it now (no broadcast wait)
+    threading.Thread(target=lambda: ctypes.windll.user32.SystemParametersInfoW(20, 0, path, 3)).start()   # then tell apps
+    if lock:
+        set_lockscreen(path)
+
+def set_lockscreen(path):
     ps(f"""Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $t1=([System.WindowsRuntimeSystemExtensions].GetMethods() | ? {{ $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' }})[0]
 $t2=([System.WindowsRuntimeSystemExtensions].GetMethods() | ? {{ $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' }})[0]
@@ -222,8 +228,15 @@ def do_wallpaper(T, key, restart):
     if style.startswith("custom:"):
         return "kept your custom wallpaper"
     out = render_wallpaper(key, style_for(key))
-    set_wallpaper(out)
-    return os.path.basename(out) + " (+ lock screen)"
+    set_wallpaper(out, lock=False)          # the lock screen follows in the background (do_lockscreen)
+    return os.path.basename(out)
+
+def do_lockscreen(T, key, restart):
+    style = current_style()
+    if style.startswith("custom:"):
+        return "kept"
+    set_lockscreen(render_wallpaper(key, style_for(key)))
+    return "updated"
 
 def do_terminal(T, key, restart):
     import glob
@@ -260,7 +273,8 @@ def do_flow(T, key, restart):
         raise RuntimeError("Flow Launcher not set up")
     name = "Espresso" if key == "espresso" else f"Espresso{THEMES[key]['title'].replace('é', 'e')}"
     write(os.path.join(APPDATA, "FlowLauncher", "Themes", name + ".xaml"), T.text(read(os.path.join(A, "flow", "Espresso.xaml")), "xaml"))
-    running = bool(ps("Get-Process Flow.Launcher -ErrorAction SilentlyContinue | Select -First 1 -Expand Id"))
+    running = "Flow.Launcher.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq Flow.Launcher.exe", "/NH"],
+                                                    capture_output=True, text=True, creationflags=NO_WINDOW).stdout
     if running:
         subprocess.run(["taskkill", "/F", "/IM", "Flow.Launcher.exe"], capture_output=True, creationflags=NO_WINDOW); time.sleep(1.5)
     s = json.load(open(sp, encoding="utf-8-sig")); s["Theme"] = name
@@ -398,21 +412,35 @@ TARGETS = [("Seelen top bar + dock", do_seelen), ("Windows accent", do_accent), 
            ("Flow Launcher", do_flow), ("Explorer glass tint", do_explorer), ("Desktop widgets", do_rainmeter),
            ("Keyboard & mouse lighting", do_rgb), ("Chrome theme", do_chrome)]
 
-def apply(key, restart=True):
+SLOW = ("Flow Launcher", "Keyboard & mouse lighting", "Lock screen", "Chrome theme")   # nothing you see right away
+
+def apply(key, restart=True, background=False):
+    """Visible targets run side by side and count as 'done'; the slow, unseen ones (Flow restart, RGB helper,
+    lock screen, Chrome) follow. With background=True (the Studio app) they finish after this returns."""
     if key not in THEMES or key.startswith("_"):
         sys.exit(f"unknown theme '{key}'. Try: python theme.py list")
     t = THEMES[key]; T = Tint(t)
     print(f"Switching to {t['title']}…")
     write(STATE, key)
-    # independent targets run side by side; the widgets go last (they capture stdout while rebuilding)
     from concurrent.futures import ThreadPoolExecutor
-    later = [x for x in TARGETS if x[1] is do_rainmeter]
-    with ThreadPoolExecutor(6) as pool:
-        for f in [pool.submit(step, name, lambda fn=fn: fn(T, key, restart)) for name, fn in TARGETS if fn is not do_rainmeter]:
-            f.result()
-    for name, fn in later:
-        step(name, lambda fn=fn: fn(T, key, restart))
+    targets = TARGETS + [("Lock screen", do_lockscreen)]
+    fast = [(n, f) for n, f in targets if n not in SLOW and f is not do_rainmeter]
+    slow = [(n, f) for n, f in targets if n in SLOW]
+    run = lambda items: [x.result() for x in [pool.submit(step, n, lambda f=f: f(T, key, restart)) for n, f in items]]
+    with ThreadPoolExecutor(8) as pool:
+        run(fast)
+    step("Desktop widgets", lambda: do_rainmeter(T, key, restart))   # captures stdout, so not in the pool
     print(f"Done. {t['title']} is live.")
+    def finish():
+        with ThreadPoolExecutor(4) as p2:
+            for x in [p2.submit(lambda f=f: f(T, key, restart)) for n, f in slow]:
+                try: x.result()
+                except Exception: pass
+    if background:
+        threading.Thread(target=finish, daemon=True).start()
+    else:
+        with ThreadPoolExecutor(4) as pool:
+            run(slow)
 
 def install_shortcuts():
     pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")

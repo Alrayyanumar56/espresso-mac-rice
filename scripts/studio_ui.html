@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Espresso</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{
+ --bg:#0e0c0b;--side:#121010;--s1:#181513;--s2:#201c19;--s3:#2a2522;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);
+ --text:#efe9e3;--dim:#a39890;--faint:#6f665f;--accent:#c8a27a;--on:#16110d;--r:14px;
+ --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+ -webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:232px 1fr;height:100%}
+/* sidebar */
+aside{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:22px 14px 16px}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 10px 22px}
+.brand svg{width:26px;height:26px;color:var(--accent)}
+.brand b{font:650 16px "Segoe UI Variable Display";letter-spacing:.2px}
+.brand small{display:block;color:var(--faint);font-size:11px;margin-top:-2px;letter-spacing:.3px}
+nav{display:flex;flex-direction:column;gap:2px}
+nav button{all:unset;display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:9px;color:var(--dim);cursor:pointer;
+ transition:background .15s,color .15s}
+nav button svg{width:18px;height:18px;flex:none;opacity:.85}
+nav button:hover{background:rgba(255,255,255,.04);color:var(--text)}
+nav button.on{background:rgba(255,255,255,.07);color:var(--text)}
+nav button.on svg{color:var(--accent);opacity:1}
+.navsep{height:1px;background:var(--line);margin:12px 8px}
+.now{margin-top:auto;padding:12px;border-radius:12px;background:var(--s1);border:1px solid var(--line)}
+.now small{display:block;color:var(--faint);font-size:10.5px;text-transform:uppercase;letter-spacing:.8px}
+.now b{display:block;font-weight:600;margin:2px 0 8px}
+.sw{display:flex;gap:5px}.sw i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+/* main */
+main{overflow:auto;padding:34px 40px 60px;scroll-behavior:smooth}
+main::-webkit-scrollbar{width:10px}main::-webkit-scrollbar-thumb{background:var(--s3);border-radius:10px;border:3px solid var(--bg)}
+.page{display:none;max-width:1240px;animation:fade .25s var(--ease)}
+.page.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.ph{display:flex;align-items:flex-end;gap:16px;margin-bottom:22px}
+.ph div{flex:1}
+h1{font:650 26px/1.15 "Segoe UI Variable Display";margin:0;letter-spacing:-.2px}
+.sub{color:var(--dim);margin:6px 0 0;max-width:640px}
+h2{font:600 13px "Segoe UI Variable Text";color:var(--dim);text-transform:uppercase;letter-spacing:.9px;margin:30px 0 12px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.grid.sm{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+/* cards */
+.card{position:relative;background:var(--s1);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;cursor:pointer;
+ transition:transform .2s var(--ease),border-color .2s,box-shadow .2s}
+.card:hover{transform:translateY(-2px);border-color:var(--line2);box-shadow:0 12px 30px -16px rgba(0,0,0,.8)}
+.card.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.card .img{aspect-ratio:16/9;background:var(--s2) center/cover;position:relative}
+.card .meta{padding:12px 14px 13px}
+.card b{display:block;font-weight:600}
+.card p{margin:3px 0 0;color:var(--dim);font-size:12.5px;line-height:1.4}
+.check{position:absolute;top:10px;left:10px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--on);
+ display:grid;place-items:center;opacity:0;transform:scale(.6);transition:.2s var(--ease)}
+.check svg{width:13px;height:13px}
+.card.on .check{opacity:1;transform:none}
+.tag{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:.4px;padding:2px 7px;border-radius:99px;
+ background:rgba(255,255,255,.08);color:var(--dim);margin-left:6px;vertical-align:1px}
+.tag.acc{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--text)}
+.cardrow{display:flex;align-items:center;gap:8px}
+.cardrow b{flex:1}
+/* layout previews */
+.mini{position:absolute;inset:0}
+.mini .w{position:absolute;border-radius:3px;background:rgba(255,255,255,.16);backdrop-filter:blur(2px);
+ box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);display:grid;place-items:center;overflow:hidden}
+.mini .w span{font-size:9px;color:rgba(255,255,255,.85);letter-spacing:.4px;text-transform:uppercase;white-space:nowrap}
+.mini .w.clock{background:transparent;box-shadow:none}.mini .w.clock span{font:200 20px "Segoe UI Variable Display";text-transform:none;letter-spacing:0}
+.mini .w.lyrics{background:transparent;box-shadow:none;place-items:center start}
+.mini .w.lyrics.c{place-items:center}
+.mini .lines{display:flex;flex-direction:column;gap:3px;width:100%}
+.mini .lines i{display:block;height:3px;border-radius:2px;background:rgba(255,255,255,.35)}
+.mini .lines i.b{height:5px;background:#fff}
+.mini .bar{position:absolute;left:30%;right:30%;bottom:3%;height:6%;border-radius:4px;background:rgba(0,0,0,.35);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.mini .top{position:absolute;left:0;right:0;top:0;height:3.2%;background:rgba(0,0,0,.35)}
+/* buttons, inputs, switches */
+.btn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:10px;font-weight:600;
+ background:var(--accent);color:var(--on);transition:filter .15s,transform .1s;white-space:nowrap}
+.btn:hover{filter:brightness(1.08)}.btn:active{transform:scale(.97)}
+.btn.ghost{background:var(--s2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}
+.btn svg{width:16px;height:16px}
+.field{all:unset;box-sizing:border-box;padding:9px 12px;border-radius:10px;background:var(--s2);box-shadow:inset 0 0 0 1px var(--line2);min-width:220px;user-select:text}
+.field:focus{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer;color:var(--dim);font-size:13px}
+.switch input{display:none}
+.switch i{width:36px;height:21px;border-radius:99px;background:var(--s3);position:relative;transition:.2s var(--ease)}
+.switch i::after{content:"";position:absolute;left:3px;top:3px;width:15px;height:15px;border-radius:50%;background:#cfc6be;transition:.2s var(--ease)}
+.switch input:checked+i{background:var(--accent)}.switch input:checked+i::after{left:18px;background:var(--on)}
+/* widget sections */
+.wsec{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:18px 20px 20px;margin-bottom:16px}
+.wsec .hd{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.wsec .hd b{font:600 16px "Segoe UI Variable Display";flex:1}
+.wsec .hd small{color:var(--faint);font-size:12px}
+.vers{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.ver{background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:0;cursor:pointer;overflow:hidden;transition:.18s var(--ease)}
+.ver:hover{border-color:var(--line2);transform:translateY(-1px)}
+.ver.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.ver .pv{height:92px;background:linear-gradient(160deg,#2c2420,#14100e);display:grid;place-items:center;padding:12px;position:relative}
+.ver .t{padding:9px 12px 11px}.ver .t b{font-size:13.5px}.ver .t p{margin:2px 0 0;color:var(--dim);font-size:12px;line-height:1.35}
+.wsec.off .vers{opacity:.4;pointer-events:none}
+.layoutbar{display:flex;align-items:center;gap:12px;background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:18px}
+.layoutbar .lt{flex:1}.layoutbar .lt small{display:block;color:var(--faint);font-size:11px;text-transform:uppercase;letter-spacing:.8px}
+/* version mini art */
+.pv .clk{font:200 34px "Segoe UI Variable Display";color:#fff}
+.pv .clk.big{font-size:44px;font-weight:100}
+.pv .stk{font:800 24px/0.95 "Segoe UI Variable Display";color:#fff;text-align:left}.pv .stk em{color:var(--accent);font-style:normal}
+.pv .ln{font:600 12px "Segoe UI Variable Text";color:#ddd}
+.pv .g{display:block;font-size:9px;color:var(--accent);letter-spacing:1px;text-transform:uppercase;margin-bottom:-4px}
+.pv .dt{display:block;font-size:10px;color:#bbb}
+.pv .bars{width:84%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:9px;border-radius:8px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.pv .bars i{height:3px;border-radius:2px;background:linear-gradient(90deg,var(--accent) var(--v),rgba(255,255,255,.15) var(--v))}
+.pv .rings{display:flex;gap:10px}.pv .rings i{width:30px;height:30px;border-radius:50%;background:conic-gradient(var(--accent) var(--v),rgba(255,255,255,.12) 0);
+ -webkit-mask:radial-gradient(circle,transparent 11px,#000 12px)}
+.pv .lyr{display:flex;flex-direction:column;gap:3px;font:700 9px "Segoe UI Variable Display";color:rgba(255,255,255,.4);width:100%;
+ -webkit-mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent)}
+.pv .lyr b{font-size:13px;color:#fff;font-weight:800}
+.pv .lyr.c{text-align:center}
+.pv .cardl{width:78%;height:76px;border-radius:8px;background:linear-gradient(#8a5a3a,#6c452c);padding:8px;display:flex;flex-direction:column;gap:3px;
+ font:700 8px "Segoe UI Variable Display";color:rgba(0,0,0,.6)}.pv .cardl b{color:#fff;font-size:10px}.pv .cardl s{color:rgba(255,255,255,.7);text-decoration:none}
+.pv .apps{display:grid;grid-template-columns:repeat(6,14px);gap:6px}.pv .apps i{width:14px;height:14px;border-radius:4px;background:rgba(255,255,255,.22)}
+.pv .apps.lb{grid-template-columns:repeat(4,22px);gap:6px 10px}.pv .apps.lb i{width:22px;height:22px;position:relative}
+.pv .apps.lb i::after{content:"";position:absolute;left:2px;right:2px;bottom:-6px;height:2px;border-radius:2px;background:rgba(255,255,255,.3)}
+/* apps editor */
+.shelves{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}
+.shelf{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:14px}
+.shelf.drop{border-color:var(--accent)}
+.shelf .head{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.shelf .head input{all:unset;flex:1;font-weight:600;padding:4px 6px;border-radius:6px;user-select:text}.shelf .head input:focus{background:var(--s2)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}
+.it{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:10px;cursor:grab}
+.it:hover{background:var(--s2)}.it img{width:34px;height:34px;object-fit:contain}
+.it input{all:unset;width:100%;font-size:11px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim);user-select:text}
+.x{position:absolute;top:2px;right:4px;font-size:11px;color:var(--faint);cursor:pointer;opacity:0;padding:2px}
+.it:hover .x{opacity:1}.x:hover{color:var(--text)}
+.drawer{position:fixed;inset:0 0 0 auto;width:420px;background:var(--side);border-left:1px solid var(--line);box-shadow:-30px 0 60px rgba(0,0,0,.5);
+ transform:translateX(105%);transition:transform .3s var(--ease);padding:22px;display:flex;flex-direction:column;z-index:5}
+.drawer.on{transform:none}
+.drawer .field{width:100%;margin:8px 0}
+.list{overflow:auto;flex:1;margin-top:6px}
+.arow{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:9px;cursor:pointer}
+.arow:hover{background:var(--s2)}.arow img{width:24px;height:24px;object-fit:contain}
+/* setup */
+.steps{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+.step{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:12px;background:var(--s1);border:1px solid var(--line);cursor:pointer}
+.step:has(input:checked){border-color:color-mix(in srgb,var(--accent) 60%,transparent)}
+.step input{accent-color:var(--accent);width:17px;height:17px;margin-top:2px}
+.step b{font-weight:600}.step small{display:block;color:var(--dim);font-size:12.5px;margin-top:2px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.hint{color:var(--dim);font-size:12.5px}
+/* status pill */
+.pill{position:fixed;right:22px;bottom:20px;display:flex;align-items:center;gap:10px;padding:10px 16px 10px 12px;border-radius:12px;
+ background:var(--s2);border:1px solid var(--line2);box-shadow:0 16px 40px rgba(0,0,0,.55);transform:translateY(150%);opacity:0;
+ transition:transform .3s var(--ease),opacity .3s;z-index:9;max-width:420px;cursor:pointer}
+.pill.on{transform:none;opacity:1}
+.pill .ic{width:18px;height:18px;flex:none;display:grid;place-items:center}
+.pill .spin{width:14px;height:14px;border:2px solid var(--accent);border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
+.pill.done .spin{display:none}.pill .ok{display:none;color:var(--accent)}.pill.done .ok{display:block}
+.pill b{font-weight:600;font-size:13px}.pill small{display:block;color:var(--dim);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:330px}
+.pill pre{display:none}.pill.open{flex-direction:column;align-items:flex-start}.pill.open pre{display:block;margin:6px 0 0;font:11.5px/1.5 "Cascadia Mono",Consolas,monospace;color:var(--dim);max-height:200px;overflow:auto;white-space:pre-wrap}
+@keyframes sp{to{transform:rotate(360deg)}}
+.empty{color:var(--faint);padding:16px 0}
+</style></head>
+<body>
+<div class="app">
+<aside>
+ <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3.5c-.6.9.6 1.6 0 2.5M12 3.5c-.6.9.6 1.6 0 2.5"/></svg>
+  <div><b>Espresso</b><small>Desktop studio</small></div></div>
+ <nav id="nav">
+  <button data-p="layouts" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M10 9v11"/></svg>Layouts</button>
+  <button data-p="themes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.6-.9 1.2-1.8-.5-1.1.2-2.2 1.4-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg>Themes</button>
+  <button data-p="walls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg>Wallpapers</button>
+  <button data-p="widgets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg>Widgets</button>
+  <button data-p="apps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="6" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="12" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg>App panels</button>
+  <div class="navsep"></div>
+  <button data-p="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3.5"/></svg>Setup</button>
+ </nav>
+ <div class="now"><small>Current theme</small><b id="nowname">…</b><div class="sw" id="nowsw"></div></div>
+</aside>
+<main>
+ <!-- LAYOUTS -->
+ <section class="page on" id="layouts">
+  <div class="ph"><div><h1>Layouts</h1><p class="sub">A layout chooses a version of every widget and arranges them on your desktop. Pick one here, then fine-tune it in Widgets.</p></div></div>
+  <div class="grid" id="lgrid"></div>
+  <h2 id="customh" style="display:none">Your layouts</h2><div class="grid" id="cgridl"></div>
+ </section>
+ <!-- THEMES -->
+ <section class="page" id="themes">
+  <div class="ph"><div><h1>Themes</h1><p class="sub">Recolours everything at once: top bar, dock, accent, widgets, apps, keyboard lighting and the wallpaper.</p></div></div>
+  <div class="grid" id="tgrid"></div>
+ </section>
+ <!-- WALLPAPERS -->
+ <section class="page" id="walls">
+  <div class="ph"><div><h1>Wallpapers</h1><p class="sub">Original artwork generated in your theme's colours, sharp at any resolution. Pick a style, or let each theme use its own.</p></div>
+   <button class="btn ghost" id="k8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Save an 8K copy</button></div>
+  <div class="grid" id="wgrid"></div>
+  <h2>Your pictures</h2>
+  <div class="row"><label class="btn ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>Add a picture<input type="file" id="up" accept="image/*" hidden></label>
+   <span class="hint">Your own pictures stay put when you switch themes. Pick a style above to go back.</span></div>
+  <div class="grid sm" id="pgrid"></div>
+ </section>
+ <!-- WIDGETS -->
+ <section class="page" id="widgets">
+  <div class="ph"><div><h1>Widgets</h1><p class="sub">Choose a version of each widget, or hide it. Like what you made? Save it as your own layout.</p></div></div>
+  <div class="layoutbar"><div class="lt"><small>Layout</small><b id="lname">…</b></div>
+   <input class="field" id="lsave" placeholder="Name this layout"><button class="btn" id="lsavebtn">Save as layout</button></div>
+  <div id="wsecs"></div>
+ </section>
+ <!-- APPS -->
+ <section class="page" id="apps">
+  <div class="ph"><div><h1>App panels</h1><p class="sub">The app shortcuts on your desktop. Drag apps between panels, click a name to rename it. Removing an app here never uninstalls it.</p></div>
+   <button class="btn ghost" id="addg">New panel</button><button class="btn" id="save">Save panels</button></div>
+  <div class="shelves" id="shelves"></div>
+ </section>
+ <!-- SETUP -->
+ <section class="page" id="setup">
+  <div class="ph"><div><h1>Setup</h1><p class="sub">Pick what you want and press Install. Finished steps are skipped, so it's safe to run again. Windows may ask for permission twice (Explorer glass and widgets): choose Yes.</p></div>
+   <button class="btn" id="install">Install</button></div>
+  <div class="row"><input class="field" id="uname" placeholder="Your first name (for the greeting)">
+   <label class="switch"><input type="checkbox" id="hideicons" checked><i></i>Hide desktop icons (apps move into tidy panels)</label></div>
+  <div class="steps" id="steps"></div>
+  <p class="hint" id="setupnote"></p>
+ </section>
+</main>
+</div>
+<div class="drawer" id="drawer"><div class="row" style="margin:0"><b style="flex:1">Add apps to <span id="dtarget"></span></b><button class="btn ghost" id="dclose">Done</button></div>
+ <input class="field" id="q" placeholder="Search installed apps"><div class="list" id="alist"></div>
+ <div class="hint" style="margin-top:8px">Not listed? Paste the full path to an .exe, .lnk or .url:</div>
+ <input class="field" id="ppath" placeholder="C:\Games\MyGame\game.exe"><button class="btn" id="padd">Add by path</button></div>
+<div class="pill" id="pill"><div class="ic"><span class="spin"></span><svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
+ <div><b id="ptitle"></b><small id="pline"></small><pre id="plog"></pre></div></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==="style"||k==="html")continue;e[k]=a[k]}if(a.style)e.style.cssText=a.style;if(a.html)e.innerHTML=a.html;c.forEach(x=>x!=null&&e.append(x));return e};
+const api=(p,b)=>fetch(p,b?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}:{}).then(r=>r.json());
+const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+let S={},WG=null,shelves={groups:[]},apps=null,target=0;
+
+/* ---------- navigation ---------- */
+$$("#nav button").forEach(b=>b.onclick=()=>{$$("#nav button").forEach(x=>x.classList.toggle("on",x===b));
+ $$(".page").forEach(p=>p.classList.toggle("on",p.id===b.dataset.p));$("main").scrollTop=0;
+ if(b.dataset.p==="widgets"||b.dataset.p==="layouts")loadWidgets();if(b.dataset.p==="setup")loadSetup()});
+
+/* ---------- background jobs: instant UI, work queued behind it ---------- */
+let pending=null,polling=false,hideT=0;
+function pill(title,line,done){const p=$("#pill");$("#ptitle").textContent=title;$("#pline").textContent=line||"";p.classList.toggle("done",!!done);p.classList.add("on");
+ clearTimeout(hideT);if(done)hideT=setTimeout(()=>p.classList.remove("on","open"),2200)}
+$("#pill").onclick=()=>$("#pill").classList.toggle("open");
+async function run(path,body,after){pending={path,body,after};if(!polling)pump()}
+async function pump(){if(!pending)return;const {path,body,after}=pending;pending=null;polling=true;
+ const r=await api(path,body);if(r.started===false){pending=pending||{path,body,after};setTimeout(pump,350);return}
+ const tick=async()=>{const j=await api("/api/job");const last=(j.log||[]).filter(x=>x.trim()).slice(-1)[0]||"Working…";
+  $("#plog").textContent=(j.log||[]).join("\n");
+  if(j.busy){pill(j.title,last.replace(/^\s*[✓·]\s*/,""),false);return setTimeout(tick,250)}
+  polling=false;pill(j.title.replace("Switching to","Now using"),last.replace(/^\s*[✓·]\s*/,""),true);
+  if(after)after();if(pending)pump()};tick()}
+
+/* ---------- state ---------- */
+async function load(){S=await api("/api/state");shelves=JSON.parse(JSON.stringify(S.shelves));
+ document.documentElement.style.setProperty("--accent",S.accent);
+ const t=S.themes.find(x=>x.key===S.current)||S.themes[0];$("#nowname").textContent=t.title;
+ $("#nowsw").replaceChildren(...t.swatches.map(c=>el("i",{style:`background:${c}`})));
+ renderThemes();renderWalls();renderShelves()}
+
+/* ---------- themes ---------- */
+function renderThemes(){$("#tgrid").replaceChildren(...S.themes.map(t=>{
+ const c=el("div",{className:"card"+(t.key===S.current?" on":"")},
+  el("div",{className:"img",style:`background-image:url(/thumb?theme=${t.key}&style=auto)`}),
+  el("div",{className:"meta"},el("div",{className:"cardrow"},el("b",{textContent:t.title}),el("div",{className:"sw"},...t.swatches.map(s=>el("i",{style:`background:${s}`})))),
+   el("p",{textContent:t.blurb[0].toUpperCase()+t.blurb.slice(1)})),el("div",{className:"check",html:CHECK}));
+ c.onclick=()=>{$$("#tgrid .card").forEach(x=>x.classList.toggle("on",x===c));S.current=t.key;
+  document.documentElement.style.setProperty("--accent",t.accent);$("#nowname").textContent=t.title;
+  $("#nowsw").replaceChildren(...t.swatches.map(s=>el("i",{style:`background:${s}`})));
+  run("/api/theme",{key:t.key},load)};return c}))}
+
+/* ---------- wallpapers ---------- */
+function renderWalls(){const cur=S.current,th=S.themes.find(x=>x.key===cur);
+ const auto=el("div",{className:"card"+(S.style==="auto"?" on":"")},el("div",{className:"img",style:`background-image:url(/thumb?theme=${cur}&style=auto)`}),
+  el("div",{className:"meta"},el("b",{textContent:"Match the theme"}),el("p",{textContent:`Each theme uses its own style. ${th.title} uses ${(S.styles.find(s=>s.key===th.wall)||{}).title||th.wall}.`})),el("div",{className:"check",html:CHECK}));
+ auto.onclick=()=>pickStyle("auto",auto);
+ $("#wgrid").replaceChildren(auto,...S.styles.map(s=>{const c=el("div",{className:"card"+(S.style===s.key?" on":"")},
+  el("div",{className:"img",style:`background-image:url(/thumb?theme=${cur}&style=${s.key})`}),
+  el("div",{className:"meta"},el("b",{textContent:s.title}),el("p",{textContent:s.blurb})),el("div",{className:"check",html:CHECK}));
+  c.onclick=()=>pickStyle(s.key,c);return c}));
+ $("#pgrid").replaceChildren(...(S.customs.length?S.customs.map(p=>{const c=el("div",{className:"card"+(S.style==="custom:"+p?" on":"")},
+  el("div",{className:"img",style:`background-image:url("/custom?path=${encodeURIComponent(p)}")`}),el("div",{className:"check",html:CHECK}));
+  c.onclick=async()=>{$$("#wgrid .card,#pgrid .card").forEach(x=>x.classList.toggle("on",x===c));await api("/api/usecustom",{path:p});S.style="custom:"+p};return c}):[el("div",{className:"empty",textContent:"No pictures yet."})]))}
+function pickStyle(key,c){$$("#wgrid .card,#pgrid .card").forEach(x=>x.classList.toggle("on",x===c));S.style=key;run("/api/style",{style:key})}
+$("#up").onchange=async e=>{const f=e.target.files[0];if(!f)return;pill("Setting wallpaper","",false);
+ await fetch("/api/custom",{method:"POST",headers:{"X-Name":encodeURIComponent(f.name)},body:f});pill("Wallpaper set",f.name,true);load()};
+$("#k8").onclick=()=>run("/api/export8k",{});
+
+/* ---------- layouts ---------- */
+const LBL={clock:"",system:"Stats",lyrics:"",shelves:"Apps"};
+function mini(prev,wall){const m=el("div",{className:"mini"},el("div",{className:"top"}),el("div",{className:"bar"}));
+ prev.forEach(r=>{const w=el("div",{className:`w ${r.w}${r.v==="stage"||r.v==="line"?" c":""}`,style:`left:${r.x*100}%;top:${r.y*100}%;width:${r.W*100}%;height:${r.H*100}%`});
+  if(r.w==="clock")w.append(r.v==="line"?el("div",{className:"lines",style:"width:100%"},el("i",{style:"height:3px;width:80%"}))
+   :el("span",{textContent:"9:41",style:`font-size:${r.v==="hero"?26:r.v==="stack"?16:14}px`}));
+  else if(r.w==="lyrics"){const L=el("div",{className:"lines",style:r.v==="stage"||r.v==="line"?"align-items:center":""});
+   (r.v==="line"?[0,1]:[0,0,1,0,0]).forEach((b,i)=>L.append(el("i",{className:b?"b":"",style:`width:${b?70:50+((i*17)%35)}%`})));w.append(L)}
+  else w.append(el("span",{textContent:LBL[r.w]}));m.append(w)});return m}
+function renderLayouts(){const w=WG;const make=L=>{const on=L.key===w.layout;
+ const c=el("div",{className:"card"+(on?" on":"")},el("div",{className:"img",style:`background-image:url(/thumb?theme=${S.current}&style=${S.style&&!S.style.startsWith("custom")?S.style:"auto"})`},mini(L.preview)),
+  el("div",{className:"meta"},el("div",{className:"cardrow"},el("b",{textContent:L.title}),on&&w.modified?el("span",{className:"tag acc",textContent:"Edited"}):null,
+   L.custom?el("button",{className:"btn ghost",style:"padding:4px 10px;font-size:12px",textContent:"Delete",onclick:e=>{e.stopPropagation();run("/api/widgets",{action:"delete",name:L.key},loadWidgets)}}):null),
+   el("p",{textContent:L.blurb})),el("div",{className:"check",html:CHECK}));
+ c.onclick=()=>{$$("#lgrid .card,#cgridl .card").forEach(x=>x.classList.toggle("on",x===c));run("/api/widgets",{action:"layout",name:L.key},loadWidgets)};return c};
+ $("#lgrid").replaceChildren(...w.layouts.filter(l=>!l.custom).map(make));
+ const mine=w.layouts.filter(l=>l.custom);$("#customh").style.display=mine.length?"":"none";$("#cgridl").replaceChildren(...mine.map(make))}
+
+/* ---------- widgets ---------- */
+const NAMES={clock:["Clock","Time, date and a greeting"],system:["System","CPU, memory and graphics load"],lyrics:["Lyrics","Synced lyrics for whatever is playing"],shelves:["App panels","Your app shortcuts, grouped"]};
+const ART={
+ clock:{classic:'<div style="text-align:left"><span class="g">Good evening</span><span class="clk">9:41</span><span class="dt">Sunday, December 6</span></div>',
+  hero:'<div style="text-align:center"><span class="clk big">9:41</span><span class="dt">Sunday, December 6</span></div>',
+  stack:'<div class="stk">09<br><em>41</em></div>',line:'<span class="ln">Sunday, December 6&nbsp;&nbsp; 9:41 PM</span>'},
+ system:{strip:'<div class="bars"><i style="--v:40%"></i><i style="--v:72%"></i><i style="--v:25%"></i></div>',
+  rings:'<div class="rings"><i style="--v:40%"></i><i style="--v:72%"></i><i style="--v:25%"></i></div>',
+  text:'<span class="ln" style="color:#999">CPU <b style="color:#eee">23%</b>&nbsp; RAM <b style="color:#eee">71%</b>&nbsp; GPU <b style="color:#eee">39%</b></span>'},
+ lyrics:{float:'<div class="lyr"><span>Where you and I</span><span>had to say goodbye</span><b>But since I survived</b><span>Wherever you go</span><span>that\'s where I\'ll follow</span></div>',
+  stage:'<div class="lyr c"><span>had to say goodbye</span><b style="font-size:15px">But since I survived</b><span>Wherever you go</span></div>',
+  card:'<div class="cardl"><s>had to say goodbye</s><b>But since I survived</b><span>Wherever you go</span></div>',
+  line:'<div class="lyr c" style="-webkit-mask-image:none"><b style="font-size:14px">But since I survived</b><span>Wherever you go</span></div>'},
+ shelves:{compact:'<div class="apps">'+'<i></i>'.repeat(12)+'</div>',labeled:'<div class="apps lb">'+'<i></i>'.repeat(8)+'</div>'}};
+async function loadWidgets(){WG=await api("/api/widgets");renderLayouts();renderWidgets()}
+function renderWidgets(){const w=WG,e=w.effective,L=w.layouts.find(l=>l.key===w.layout);
+ $("#lname").textContent=(L?L.title:"Custom")+(w.modified?" (edited)":"");
+ $("#wsecs").replaceChildren(...Object.keys(w.versions).map(k=>{const on=e.show[k];
+  const sw=el("label",{className:"switch"},el("input",{type:"checkbox",checked:on,onchange:ev=>{sec.classList.toggle("off",!ev.target.checked);run("/api/widgets",{action:"show",widget:k,on:ev.target.checked},loadWidgets)}}),el("i"),document.createTextNode("Show"));
+  const vers=el("div",{className:"vers"},...w.versions[k].map(v=>{const c=el("div",{className:"ver"+(e[k]===v.key?" on":"")},el("div",{className:"pv",html:ART[k][v.key]||""}),
+   el("div",{className:"t"},el("b",{textContent:v.title}),el("p",{textContent:v.blurb})));
+   c.onclick=()=>{vers.querySelectorAll(".ver").forEach(x=>x.classList.toggle("on",x===c));run("/api/widgets",{action:"set",widget:k,style:v.key},loadWidgets)};return c}));
+  const extra=k==="lyrics"?el("div",{className:"row",style:"margin:14px 0 0"},el("label",{className:"switch"},el("input",{type:"checkbox",checked:e.header,onchange:ev=>run("/api/widgets",{action:"header",on:ev.target.checked},loadWidgets)}),el("i"),document.createTextNode("Show the song and artist"))):null;
+  const sec=el("div",{className:"wsec"+(on?"":" off")},el("div",{className:"hd"},el("b",{textContent:NAMES[k][0]}),el("small",{textContent:NAMES[k][1]}),sw),vers,extra);return sec}))}
+$("#lsavebtn").onclick=()=>{const n=$("#lsave").value.trim();if(!n){$("#lsave").focus();return}$("#lsave").value="";run("/api/widgets",{action:"save",name:n},loadWidgets)};
+
+/* ---------- app panels ---------- */
+function renderShelves(){$("#shelves").replaceChildren(...shelves.groups.map((g,gi)=>{
+ const head=el("div",{className:"head"},el("input",{value:g.title,oninput:e=>g.title=e.target.value}),
+  el("button",{className:"btn ghost",style:"padding:6px 12px",textContent:"Add apps",onclick:()=>openDrawer(gi)}),
+  el("button",{className:"btn ghost",style:"padding:6px 10px",textContent:"Delete",onclick:()=>{if(confirm(`Delete the "${g.title}" panel? Apps aren't uninstalled.`)){shelves.groups.splice(gi,1);renderShelves()}}}));
+ const items=el("div",{className:"items"},...g.items.map((it,ii)=>{const d=el("div",{className:"it",draggable:true},
+  el("img",{src:it.icon?`/shelficon?name=${encodeURIComponent(it.icon)}`:`/icon?path=${encodeURIComponent(it.path)}`}),
+  el("input",{value:it.label,oninput:e=>it.label=e.target.value}),
+  el("span",{className:"x",textContent:"✕",title:"Remove",onclick:()=>{g.items.splice(ii,1);renderShelves()}}));
+  d.ondragstart=e=>e.dataTransfer.setData("text",JSON.stringify([gi,ii]));return d}));
+ const s=el("div",{className:"shelf"},head,items);
+ s.ondragover=e=>{e.preventDefault();s.classList.add("drop")};s.ondragleave=()=>s.classList.remove("drop");
+ s.ondrop=e=>{e.preventDefault();s.classList.remove("drop");const[a,b]=JSON.parse(e.dataTransfer.getData("text"));const[it]=shelves.groups[a].items.splice(b,1);g.items.push(it);renderShelves()};return s}))}
+$("#addg").onclick=()=>{shelves.groups.push({title:"New panel",items:[]});renderShelves()};
+$("#save").onclick=()=>run("/api/shelves",shelves,load);
+async function openDrawer(gi){target=gi;$("#dtarget").textContent=shelves.groups[gi].title;$("#drawer").classList.add("on");if(!apps){$("#alist").textContent="Finding apps…";apps=await api("/api/apps")}listApps()}
+function listApps(){const q=$("#q").value.toLowerCase();$("#alist").replaceChildren(...apps.filter(a=>a.label.toLowerCase().includes(q)).slice(0,150).map(a=>{
+ const r=el("div",{className:"arow"},el("img",{src:"/icon?path="+encodeURIComponent(a.path),loading:"lazy"}),el("span",{textContent:a.label}));
+ r.onclick=()=>{shelves.groups[target].items.push({label:a.label,path:a.path});renderShelves();r.style.opacity=.4};return r}))}
+$("#q").oninput=listApps;$("#dclose").onclick=()=>$("#drawer").classList.remove("on");
+$("#padd").onclick=()=>{const p=$("#ppath").value.trim().replace(/^"|"$/g,"");if(!p)return;const n=p.split("\\").pop().replace(/\.(exe|lnk|url)$/i,"");
+ shelves.groups[target].items.push({label:n,path:p});$("#ppath").value="";renderShelves()};
+
+/* ---------- setup ---------- */
+async function loadSetup(first){const st=await api("/api/setup");
+ $("#steps").replaceChildren(...st.steps.map(x=>el("label",{className:"step"},el("input",{type:"checkbox",checked:x.default,value:x.id}),
+  el("div",{},el("b",{textContent:x.title}),x.done?el("span",{className:"tag acc",textContent:"Done"}):null,x.admin?el("span",{className:"tag",textContent:"Asks Windows"}):null,el("small",{textContent:x.desc})))));
+ $("#setupnote").textContent=st.installed?"Espresso is installed. Run any step again to repair it.":"";
+ if(first&&!st.installed)$('#nav button[data-p="setup"]').click()}
+$("#install").onclick=()=>{const sel=$$("#steps input:checked").map(i=>i.value);if(!sel.length)return;
+ run("/api/setup",{selected:sel,opts:{name:$("#uname").value,hide_icons:$("#hideicons").checked}},()=>setTimeout(()=>loadSetup(false),1500))};
+
+setInterval(()=>fetch("/api/ping"),5000);
+load().then(()=>loadWidgets());loadSetup(true);
+</script></body></html>
