@@ -207,7 +207,7 @@ class H(http.server.BaseHTTPRequestHandler):
             cur = current_theme(); T = theme.Tint(theme.THEMES[cur])
             sw = lambda t: ["#" + theme.Tint(t).hex6(h) for h in ("1A120E", "6F4E37", "C8A27A", "EADBC8")]
             themes = [{"key": k, "title": t["title"], "blurb": t["blurb"], "wall": t.get("wall", "dunes"), "swatches": sw(t),
-                       "hue": t.get("hue"), "sat": t.get("sat", 1.0),
+                       "hue": t.get("hue"), "sat": t.get("sat", 1.0), "hue2": t.get("hue2"), "mine": bool(t.get("mine")),
                        "accent": "#" + theme.Tint(t).hex6("C8A27A")} for k, t in theme.THEMES.items() if not k.startswith("_")]
             styles = [{"key": k, "title": a, "blurb": b} for k, (a, b) in walls_mod().STYLES.items()]
             customs = sorted(glob.glob(os.path.join(HOME, "Pictures", "Wallpapers", "custom", "*")))
@@ -233,6 +233,15 @@ class H(http.server.BaseHTTPRequestHandler):
         if u.path == "/thumb":
             try: return self._file(thumb(q["theme"], q.get("style", "auto"), int(q.get("w", 480))), "image/jpeg")
             except Exception as e: return self._send(500, {"error": str(e)})
+        if u.path == "/thumbx":     # live preview while making a theme (not cached)
+            try:
+                t = {"hue": float(q["hue"]) if q.get("hue", "") != "" else None, "sat": float(q.get("sat", 1)),
+                     "hue2": float(q["hue2"]) if q.get("hue2", "") != "" else None}
+                if t["hue2"] is None: t.pop("hue2")
+                buf = io.BytesIO(); walls_mod().render(t, q.get("style", "mesh"), 480, 270).save(buf, "JPEG", quality=86)
+                return self._send(200, buf.getvalue(), "image/jpeg")
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
         if u.path == "/custom":
             p = q.get("path", "")
             if os.path.dirname(os.path.abspath(p)) != os.path.join(HOME, "Pictures", "Wallpapers", "custom"):
@@ -277,6 +286,25 @@ class H(http.server.BaseHTTPRequestHandler):
         if u.path == "/api/widgets":
             body = self._json()
             return self._send(200, {"started": run_job("Updating widgets", lambda: widget_action(body))})
+        if u.path == "/api/usertheme":
+            b = self._json()
+            name = (b.get("title") or "My theme").strip()[:28]
+            key = b.get("key") or ("my-" + (re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "theme"))
+            if not key.startswith("my-"):
+                return self._send(403, {"error": "built-in themes can't be changed"})
+            mine = user_themes()
+            mine[key] = {"title": name, "emoji": "", "hue": float(b["hue"]), "sat": round(float(b["sat"]), 2),
+                         "hue2": float(b["hue2"]), "wall": b.get("wall", "mesh"), "blurb": b.get("blurb") or "Your own theme"}
+            save_user_themes(mine); forget_renders(key)
+            return self._send(200, {"key": key})
+        if u.path == "/api/usertheme-delete":
+            key = self._json().get("key", "")
+            mine = user_themes()
+            if key.startswith("my-") and key in mine:
+                mine.pop(key); save_user_themes(mine); forget_renders(key)
+                if current_theme() == key:
+                    run_job("Switching to Espresso", lambda: theme.apply("espresso", background=True))
+            return self._send(200, {"ok": True})
         if u.path == "/api/rotate":
             cfg = rotate_cfg(); cfg["every"] = self._json().get("every", "off"); cfg["last"] = time.time()
             save_rotate(cfg)
@@ -373,6 +401,23 @@ def widget_action(body):
     json.dump(s, open(WIDGETS, "w", encoding="utf-8"), indent=2)
     key = current_theme()
     print("  ✓ " + theme.do_rainmeter(theme.Tint(theme.THEMES[key]), key, True) + " updated")
+
+def user_themes():
+    try:
+        return json.load(open(theme.USER_THEMES, encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+def save_user_themes(mine):
+    os.makedirs(os.path.dirname(theme.USER_THEMES), exist_ok=True)
+    json.dump(mine, open(theme.USER_THEMES, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+    theme.load_user_themes()
+
+def forget_renders(key):
+    """A changed theme must not reuse wallpapers drawn in its old colours."""
+    for p in glob.glob(os.path.join(HOME, "Pictures", "Wallpapers", "Espresso", f"{key}-*")) + glob.glob(os.path.join(CACHE, f"v2-{key}-*")):
+        try: os.remove(p)
+        except OSError: pass
 
 ROTATE = os.path.join(HOME, ".config", "espresso", "rotate.json")
 

@@ -172,6 +172,25 @@ h2{font:600 13px "Segoe UI Variable Text";color:var(--dim);text-transform:upperc
 select.field{appearance:none;cursor:pointer;min-width:150px;padding-right:28px;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);
  background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat}
 select.field option{background:var(--s2);color:var(--text)}
+/* theme maker */
+.maker{position:fixed;inset:0 0 0 auto;width:440px;background:var(--side);border-left:1px solid var(--line);box-shadow:-30px 0 60px rgba(0,0,0,.5);
+ transform:translateX(105%);transition:transform .3s var(--ease);padding:22px;display:flex;flex-direction:column;gap:14px;z-index:6;overflow:auto}
+.maker.on{transform:none}
+.maker h3{margin:0;font:650 18px "Segoe UI Variable Display"}
+.maker .pvw{aspect-ratio:16/9;border-radius:12px;background:var(--s2) center/cover;box-shadow:inset 0 0 0 1px var(--line2);transition:background-image .2s}
+.maker label.sl{display:flex;flex-direction:column;gap:7px;font-size:12.5px;color:var(--dim)}
+.maker label.sl span{display:flex;justify-content:space-between}.maker label.sl b{color:var(--text);font-weight:600}
+input[type=range]{-webkit-appearance:none;appearance:none;height:10px;border-radius:99px;outline:none;cursor:pointer;background:var(--s3)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(0,0,0,.35)}
+.huebar{background:linear-gradient(90deg,hsl(0,60%,50%),hsl(60,60%,50%),hsl(120,60%,45%),hsl(180,60%,45%),hsl(240,60%,55%),hsl(300,60%,50%),hsl(360,60%,50%))!important}
+.maker .field{width:100%}
+.maker .acts{display:flex;gap:10px;margin-top:4px}
+.card .own{position:absolute;top:10px;left:10px;display:flex;gap:6px;opacity:0;transition:.15s}
+.card:hover .own{opacity:1}
+.card .own button{all:unset;cursor:pointer;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:8px;background:rgba(10,8,7,.72);color:#eee;backdrop-filter:blur(6px)}
+.card .own button:hover{background:rgba(10,8,7,.9)}
+.newcard{display:grid;place-items:center;min-height:100%;border-style:dashed;color:var(--dim);text-align:center}
+.newcard svg{width:28px;height:28px;color:var(--accent)}
 /* new version art */
 .pv .dial{width:66px;height:66px;border-radius:50%;position:relative;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.14),rgba(0,0,0,.35));box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
 .pv .dial i{position:absolute;left:50%;bottom:50%;transform-origin:50% 100%;border-radius:2px;background:#fff}
@@ -214,6 +233,7 @@ select.field option{background:var(--s2);color:var(--text)}
  <!-- THEMES -->
  <section class="page" id="themes">
   <div class="ph"><div><h1>Themes</h1><p class="sub">Recolours everything at once: top bar, dock, accent, widgets, apps, keyboard lighting and the wallpaper.</p></div>
+   <button class="btn ghost" id="tcreate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Create theme</button>
    <button class="btn ghost" id="tsurprise"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>Surprise me</button></div>
   <div class="tools" id="tchips"><input class="field" id="tq" placeholder="Search themes"><span class="count" id="tcount"></span></div>
   <div class="grid" id="tgrid"></div>
@@ -259,6 +279,15 @@ select.field option{background:var(--s2);color:var(--text)}
  <input class="field" id="q" placeholder="Search installed apps"><div class="list" id="alist"></div>
  <div class="hint" style="margin-top:8px">Not listed? Paste the full path to an .exe, .lnk or .url:</div>
  <input class="field" id="ppath" placeholder="C:\Games\MyGame\game.exe"><button class="btn" id="padd">Add by path</button></div>
+<div class="maker" id="maker"><div class="row" style="margin:0"><h3 style="flex:1" id="mkh">Create a theme</h3><button class="btn ghost" id="mkclose">Close</button></div>
+ <div class="pvw" id="mkpv"></div>
+ <input class="field" id="mkname" placeholder="Name your theme" maxlength="28">
+ <label class="sl"><span>Main colour <b id="mkhv"></b></span><input type="range" class="huebar" id="mkhue" min="0" max="359" value="28"></label>
+ <label class="sl"><span>Intensity <b id="mksv"></b></span><input type="range" id="mksat" min="5" max="130" value="80"></label>
+ <label class="sl"><span>Second colour (wallpaper depth) <b id="mkh2v"></b></span><input type="range" class="huebar" id="mkhue2" min="0" max="359" value="350"></label>
+ <label class="sl"><span>Wallpaper</span><select class="field" id="mkwall"></select></label>
+ <div class="acts"><button class="btn" id="mksave">Save and use</button><button class="btn ghost" id="mkrand">Randomise</button></div>
+ <p class="hint" style="margin:0">Your theme recolours everything the built-in ones do: bar, dock, widgets, apps, keyboard lighting and wallpaper.</p></div>
 <div class="pill" id="pill"><div class="ic"><span class="spin"></span><svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
  <div><b id="ptitle"></b><small id="pline"></small><pre id="plog"></pre></div></div>
 <script>
@@ -300,10 +329,11 @@ let fam="all";
 function family(t){if(t.sat<0.35)return"neutral";if(t.hue==null)return"warm";const h=t.hue;
  if(h>=330||h<70)return"warm";if(h<190)return"nature";if(h<260)return"cool";return"violet"}
 function renderChips(){const box=$("#tchips");box.querySelectorAll(".chip").forEach(c=>c.remove());
- FAM.slice().reverse().forEach(([k,l])=>{const c=el("button",{className:"chip"+(k===fam?" on":""),textContent:l,onclick:()=>{fam=k;renderChips();filterThemes()}});box.prepend(c)})}
+ const fams=S.themes.some(t=>t.mine)?[...FAM,["mine","Yours"]]:FAM;if(fam==="mine"&&!S.themes.some(t=>t.mine))fam="all";
+ fams.slice().reverse().forEach(([k,l])=>{const c=el("button",{className:"chip"+(k===fam?" on":""),textContent:l,onclick:()=>{fam=k;renderChips();filterThemes()}});box.prepend(c)})}
 function filterThemes(){const q=$("#tq").value.trim().toLowerCase();let n=0;
  $$("#tgrid .card").forEach(c=>{const t=S.themes.find(x=>x.key===c.dataset.key);
-  const ok=(fam==="all"||family(t)===fam)&&(!q||(t.title+" "+t.blurb).toLowerCase().includes(q));c.style.display=ok?"":"none";if(ok)n++});
+  const ok=(fam==="all"||(fam==="mine"?t.mine:family(t)===fam))&&(!q||(t.title+" "+t.blurb).toLowerCase().includes(q));c.style.display=ok?"":"none";if(ok)n++});
  $("#tcount").textContent=n+" of "+S.themes.length}
 $("#tq").oninput=filterThemes;
 $("#tsurprise").onclick=()=>{const pool=S.themes.filter(t=>t.key!==S.current&&(fam==="all"||family(t)===fam));
@@ -316,7 +346,30 @@ function renderThemes(){renderChips();$("#tgrid").replaceChildren(...S.themes.ma
  c.onclick=()=>{$$("#tgrid .card").forEach(x=>x.classList.toggle("on",x===c));S.current=t.key;
   document.documentElement.style.setProperty("--accent",t.accent);$("#nowname").textContent=t.title;
   $("#nowsw").replaceChildren(...t.swatches.map(s=>el("i",{style:`background:${s}`})));
-  run("/api/theme",{key:t.key},load)};c.dataset.key=t.key;return c}));filterThemes()}
+  run("/api/theme",{key:t.key},load)};c.dataset.key=t.key;
+ if(t.mine){c.querySelector(".img").append(el("div",{className:"own"},
+   el("button",{textContent:"Edit",onclick:e=>{e.stopPropagation();openMaker(t)}}),
+   el("button",{textContent:"Delete",onclick:async e=>{e.stopPropagation();await api("/api/usertheme-delete",{key:t.key});pill("Deleted",t.title,true);load()}})))}
+ return c}));filterThemes()}
+/* ---------- theme maker ---------- */
+let mkKey=null,mkT=0;
+const hsl=h=>`hsl(${h},55%,55%)`;
+function mkUpdate(){const h=+$("#mkhue").value,s=+$("#mksat").value/100,h2=+$("#mkhue2").value;
+ $("#mkhv").textContent=h+"°";$("#mksv").textContent=Math.round(s*100)+"%";$("#mkh2v").textContent=h2+"°";
+ $("#mkhv").style.color=hsl(h);$("#mkh2v").style.color=hsl(h2);
+ clearTimeout(mkT);mkT=setTimeout(()=>{$("#mkpv").style.backgroundImage=`url(/thumbx?hue=${h}&sat=${s}&hue2=${h2}&style=${$("#mkwall").value}&n=${Date.now()})`},180)}
+function openMaker(t){mkKey=t?t.key:null;$("#mkh").textContent=t?"Edit theme":"Create a theme";
+ $("#mkwall").replaceChildren(...S.styles.map(s=>el("option",{value:s.key,textContent:s.title})));
+ $("#mkname").value=t?t.title:"";$("#mkhue").value=t&&t.hue!=null?t.hue:Math.floor(Math.random()*360);$("#mksat").value=t?Math.round(t.sat*100):80;
+ $("#mkhue2").value=t&&t.hue2!=null?t.hue2:(+$("#mkhue").value+330)%360;$("#mkwall").value=t?t.wall:"tide";
+ $("#maker").classList.add("on");mkUpdate()}
+["#mkhue","#mksat","#mkhue2","#mkwall"].forEach(id=>$(id).oninput=mkUpdate);
+$("#tcreate").onclick=()=>openMaker(null);$("#mkclose").onclick=()=>$("#maker").classList.remove("on");
+$("#mkrand").onclick=()=>{const h=Math.floor(Math.random()*360);$("#mkhue").value=h;$("#mkhue2").value=(h+[30,330,180,150,210][Math.floor(Math.random()*5)])%360;
+ $("#mksat").value=40+Math.floor(Math.random()*70);$("#mkwall").value=S.styles[Math.floor(Math.random()*S.styles.length)].key;mkUpdate()};
+$("#mksave").onclick=async()=>{const title=$("#mkname").value.trim()||"My theme";
+ const r=await api("/api/usertheme",{key:mkKey,title,hue:+$("#mkhue").value,sat:+$("#mksat").value/100,hue2:+$("#mkhue2").value,wall:$("#mkwall").value});
+ if(r.key){$("#maker").classList.remove("on");await load();run("/api/theme",{key:r.key},load)}};
 
 /* ---------- wallpapers ---------- */
 function renderWalls(){const cur=S.current,th=S.themes.find(x=>x.key===cur);

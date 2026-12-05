@@ -17,6 +17,21 @@ SKILL = os.path.dirname(HERE)
 A = os.path.join(SKILL, "assets")
 THEMES = json.load(open(os.path.join(SKILL, "themes", "themes.json"), encoding="utf-8"))
 HOME = os.path.expanduser("~")
+USER_THEMES = os.path.join(HOME, ".config", "espresso", "user-themes.json")
+
+def load_user_themes():
+    """Themes people make in Studio (Create theme) live next to their settings and join the built-in ones."""
+    try:
+        mine = json.load(open(USER_THEMES, encoding="utf-8"))
+    except (OSError, ValueError):
+        mine = {}
+    for k in [k for k, t in THEMES.items() if isinstance(t, dict) and t.get("mine")]:
+        THEMES.pop(k)
+    for k, t in mine.items():
+        if isinstance(t, dict) and t.get("title"):
+            THEMES[k] = {**t, "mine": True}
+
+load_user_themes()
 APPDATA, LOCAL = os.environ["APPDATA"], os.environ["LOCALAPPDATA"]
 STATE = os.path.join(HOME, ".config", "espresso", "current-theme")
 NO_WINDOW = 0x08000000
