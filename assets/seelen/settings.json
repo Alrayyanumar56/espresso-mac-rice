@@ -4,7 +4,7 @@
   "byWidget": {
     "@seelen/window-manager": { "enabled": false },
     "@seelen/wallpaper-manager": { "enabled": false },
-    "@seelen/fancy-toolbar": { "enabled": true, "hideMode": "Never" },
+    "@seelen/fancy-toolbar": { "enabled": true, "hideMode": "Never", "margin": 6 },
     "@seelen/weg": { "enabled": true, "hideMode": "OnOverlap", "delayToShow": 50, "delayToHide": 200 }
   }
 }
