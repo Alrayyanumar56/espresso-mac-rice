@@ -330,20 +330,21 @@ Fade=90 | 255,255,255,0 ; 0.0 | 255,255,255,255 ; 0.06 | 255,255,255,255 ; 0.82 
 
 """ + "\n".join(lines)
 
-def lyrics_float(w=RIGHT_W, h=420, header_on=True):
+def lyrics_float(w=RIGHT_W, h=420, header_on=True, center=False, scale=1.0):
     """'Floating' style (default): no background, the current line large and centred, two-three lines
     above and below that fade out at the edges, gliding up as the song plays."""
     top = 34 if header_on else 0
     mid = top + (h - top) // 2 - 22                  # where the current line sits
     gap = 12
     shadow = "StringEffect=Shadow\nFontEffectColor=0,0,0,140\n"
+    align = f"X={w // 2}\nStringAlign=Center" if center else "X=0"
     def line(n, y, size, color, weight):
         return f"""[L{n}]
 Meter=String
 Text=#L{n}#
 DynamicVariables=1
 Container=Clip
-X=0
+{align}
 Y={y}
 W={w}
 ClipString=2
@@ -356,9 +357,10 @@ FontColor={color}
     dim = "255,255,255,120"
     above = lambda n: f"([L{n + 1}:Y]-[L{n}:H]-{gap})"
     below = lambda n: f"([L{n - 1}:Y]+[L{n - 1}:H]+{gap})"
-    meters = [line(3, f"({mid}+#Shift#)", "#CurSize#", "255,255,255,#CurA#", 800)]
-    meters += [line(n, above(n), 15, dim, 600) for n in (2, 1, 0)]
-    meters += [line(n, below(n), 15, dim, 600) for n in (4, 5, 6)]
+    small = round(15 * scale)
+    meters = [line(3, f"({mid}+#Shift#)", f"(#CurSize#*{scale})", "255,255,255,#CurA#", 800)]
+    meters += [line(n, above(n), small, dim, 600) for n in (2, 1, 0)]
+    meters += [line(n, below(n), small, dim, 600) for n in (4, 5, 6)]
     head = f"""[Song]
 Meter=String
 Text=#Title#  ·  #Artist#
@@ -409,6 +411,377 @@ Fade=90 | 255,255,255,0 ; 0.0 | 255,255,255,255 ; 0.26 | 255,255,255,255 ; 0.72 
 
 """ + "\n".join(meters)
 
+
+# ---- more widget versions -------------------------------------------------------------------------
+def _greet_measure(who):
+    greet = lambda g: f'[!SetOption Greet Text "{g}{who}"][!UpdateMeter Greet][!Redraw]'
+    return f"""[mHour]
+Measure=Time
+Format=%H
+IfCondition=(mHour < 5) || (mHour >= 21)
+IfTrueAction={greet("Good night")}
+IfCondition2=(mHour >= 5) && (mHour < 12)
+IfTrueAction2={greet("Good morning")}
+IfCondition3=(mHour >= 12) && (mHour < 17)
+IfTrueAction3={greet("Good afternoon")}
+IfCondition4=(mHour >= 17) && (mHour < 21)
+IfTrueAction4={greet("Good evening")}
+"""
+
+def clock_hero(name, w=900):
+    """Huge, thin, centred time with the date and greeting underneath."""
+    who = f", {name}" if name else ""
+    c = w // 2
+    return header("Clock") + f"""
+[mTime]
+Measure=Time
+Format=%#I:%M
+
+[mDate]
+Measure=Time
+Format=%A, %B %#d
+
+{_greet_measure(who)}
+[Time]
+Meter=String
+MeasureName=mTime
+X={c}
+Y=0
+StringAlign=Center
+FontFace=#Font#
+FontWeight=100
+FontSize=112
+FontColor=#CreamHi#
+AntiAlias=1
+InlineSetting=Shadow | 0 | 3 | 16 | 0,0,0,110
+
+[Date]
+Meter=String
+MeasureName=mDate
+X={c}
+Y=-14R
+StringAlign=Center
+FontFace=#Font#
+FontWeight=400
+FontSize=16
+FontColor=#Cream#,215
+AntiAlias=1
+InlineSetting=Shadow | 0 | 1 | 6 | 0,0,0,100
+
+{caption("Greet", "Hello" + who, c, "10R", 9, "#Latte#", "StringAlign=Center\nInlineSetting2=Shadow | 0 | 1 | 4 | 0,0,0,90\n")}"""
+
+def clock_stack(name):
+    """Hours over minutes, big and bold, with the weekday on the side."""
+    return header("Clock") + f"""
+[mH]
+Measure=Time
+Format=%I
+
+[mM]
+Measure=Time
+Format=%M
+
+[mDay]
+Measure=Time
+Format=%A
+
+[mDate]
+Measure=Time
+Format=%B %#d
+
+[H]
+Meter=String
+MeasureName=mH
+X=0
+Y=0
+FontFace=#Font#
+FontWeight=800
+FontSize=72
+FontColor=#CreamHi#
+AntiAlias=1
+InlineSetting=Shadow | 0 | 2 | 12 | 0,0,0,110
+
+[Mn]
+Meter=String
+MeasureName=mM
+X=0
+Y=-22R
+FontFace=#Font#
+FontWeight=800
+FontSize=72
+FontColor=#Latte#
+AntiAlias=1
+InlineSetting=Shadow | 0 | 2 | 12 | 0,0,0,110
+
+{caption("Day", "[mDay]", 158, 30, 10, "#Cream#", "DynamicVariables=1\nInlineSetting2=Shadow | 0 | 1 | 4 | 0,0,0,90\n")}
+[Date]
+Meter=String
+MeasureName=mDate
+X=158
+Y=4R
+FontFace=#FontText#
+FontSize=11
+FontColor=#Cream#,170
+AntiAlias=1
+"""
+
+def clock_line(name):
+    """One quiet line: weekday, date and time."""
+    return header("Clock") + """
+[mLine]
+Measure=Time
+Format=%A, %B %#d   %#I:%M %p
+
+[Line]
+Meter=String
+MeasureName=mLine
+X=0
+Y=0
+FontFace=#FontText#
+FontWeight=600
+FontSize=11
+FontColor=#Cream#,230
+AntiAlias=1
+InlineSetting=Shadow | 0 | 1 | 5 | 0,0,0,110
+"""
+
+_SYS_MEASURES = """[mCPU]
+Measure=CPU
+
+[mRAM]
+Measure=PhysicalMemory
+
+[mGPU]
+Measure=Plugin
+Plugin=UsageMonitor
+Alias=GPU
+Index=1
+MaxValue=100
+
+[mGPUv]
+Measure=Calc
+Formula=Clamp(mGPU,0,100)
+MinValue=0
+MaxValue=100
+"""
+
+def system_rings():
+    """Three thin rings with the value inside."""
+    out = [header("System"), _SYS_MEASURES]
+    for i, (label, m) in enumerate((("CPU", "mCPU"), ("RAM", "mRAM"), ("GPU", "mGPUv"))):
+        x = i * 92
+        out.append(f"""[R{i}]
+Meter=Roundline
+MeasureName={m}
+X={x}
+Y=0
+W=76
+H=76
+StartAngle=4.712
+RotationAngle=6.283
+LineStart=31
+LineLength=35
+LineColor=#Latte#
+Solid=1
+AntiAlias=1
+
+[RB{i}]
+Meter=Shape
+X={x}
+Y=0
+Shape=Ellipse 38,38,33 | Fill Color 0,0,0,0 | StrokeWidth 4 | Stroke Color 255,240,220,26
+
+[V{i}]
+Meter=String
+MeasureName={m}
+Text=%1%
+Percentual=1
+NumOfDecimals=0
+X={x + 38}
+Y=24
+StringAlign=Center
+FontFace=#Font#
+FontWeight=600
+FontSize=12
+FontColor=#CreamHi#
+AntiAlias=1
+
+{caption(f"L{i}", label, x + 38, 86, 8, "#Muted#", "StringAlign=Center\n")}""")
+    return "\n".join(out)
+
+def system_text():
+    """A single line of numbers."""
+    return header("System") + _SYS_MEASURES + """
+[mCPUt]
+Measure=Calc
+Formula=mCPU
+
+[Line]
+Meter=String
+MeasureName=mCPU
+MeasureName2=mRAM
+MeasureName3=mGPUv
+Text=CPU %1%    RAM %2%    GPU %3%
+Percentual=1
+NumOfDecimals=0
+X=0
+Y=0
+FontFace=#FontText#
+FontWeight=600
+FontSize=10
+FontColor=#Cream#,210
+InlineSetting=CharacterSpacing | 0.6
+InlineSetting2=Color | #Muted#
+InlinePattern2=(CPU|RAM|GPU)
+AntiAlias=1
+"""
+
+def lyrics_line(w=900):
+    """Karaoke bar: the current line big and centred, the next one small beneath it."""
+    c = w // 2
+    shadow = "StringEffect=Shadow\nFontEffectColor=0,0,0,150\n"
+    return header("Lyrics", -1) + f"""
+[Variables]
+Title=
+Artist=
+Art=
+Bg=0,0,0
+Bg2=0,0,0
+Shift=0
+CurSize=21
+CurA=255
+L0=
+L1=
+L2=
+L3=
+L4=
+L5=
+L6=
+
+[Hit]
+Meter=Image
+W={w}
+H=96
+SolidColor=0,0,0,1
+
+[L3]
+Meter=String
+Text=#L3#
+DynamicVariables=1
+X={c}
+Y=(#Shift#*0.5)
+W={w}
+StringAlign=Center
+ClipString=1
+FontFace=#Font#
+FontWeight=800
+FontSize=24
+FontColor=255,255,255,#CurA#
+{shadow}AntiAlias=1
+
+[L4]
+Meter=String
+Text=#L4#
+DynamicVariables=1
+X={c}
+Y=8R
+W={w}
+StringAlign=Center
+ClipString=1
+FontFace=#Font#
+FontWeight=600
+FontSize=13
+FontColor=255,255,255,120
+{shadow}AntiAlias=1
+"""
+
+LABEL_COLS, LABEL_CELL = 5, 76
+
+def shelf_labeled(title, items):
+    """Roomier panels: bigger icons with their names underneath."""
+    cols, cell, icon = LABEL_COLS, LABEL_CELL, 40
+    w = cols * cell + PAD * 2
+    rows = (len(items) + cols - 1) // cols
+    h = HEAD + rows * (cell + 6) + PAD - 10
+    out = [header(title), card_bg(w, h), caption("Title", title, PAD + 2, 13),
+           caption("Count", str(len(items)), w - PAD - 2, 13, color="#Muted#,150", extra="StringAlign=Right\n")]
+    for i, it in enumerate(items):
+        cx, cy = PAD + (i % cols) * cell, HEAD - 6 + (i // cols) * (cell + 6)
+        ix = cx + (cell - icon) // 2
+        out.append(f"""[H{i}]
+Meter=Shape
+Shape=Rectangle {cx+3},{cy},{cell-6},{cell+2},12 | Fill Color 255,240,220,22 | StrokeWidth 1 | Stroke Color 255,240,220,30
+Hidden=1
+
+[I{i}]
+Meter=Image
+ImageName=#@#icons\\{it['icon']}
+X={ix}
+Y={cy + 6}
+W={icon}
+H={icon}
+PreserveAspectRatio=1
+AntiAlias=1
+MouseOverAction=[!ShowMeter H{i}][!Redraw]
+MouseLeaveAction=[!HideMeter H{i}][!Redraw]
+LeftMouseUpAction=["{it['path']}"]
+
+[T{i}]
+Meter=String
+Text={it['label']}
+X={cx + cell // 2}
+Y={cy + icon + 12}
+W={cell - 6}
+StringAlign=Center
+ClipString=1
+FontFace=#FontText#
+FontSize=8
+FontColor=#Cream#,200
+AntiAlias=1
+""")
+    return "\n".join(out), h, w
+
+# ---- versions, sizes and layouts ------------------------------------------------------------------
+VERSIONS = {   # widget -> version id -> (title, description)
+    "clock":   {"classic": ("Classic", "Greeting, thin time and date, top left"),
+                "hero":    ("Hero", "A huge thin clock, centred"),
+                "stack":   ("Stack", "Big bold hours over minutes"),
+                "line":    ("Line", "One quiet line of text")},
+    "system":  {"strip":   ("Strip", "Three slim bars in a glass strip"),
+                "rings":   ("Rings", "Three thin rings with the value inside"),
+                "text":    ("Text", "A single line of numbers")},
+    "lyrics":  {"float":   ("Floating", "No background; the current line big in the middle, the rest fading"),
+                "stage":   ("Stage", "Floating, centred and larger: lyrics as the main event"),
+                "card":    ("Card", "Spotify's lyrics view, coloured from the album art"),
+                "line":    ("Karaoke", "One big line with the next one underneath")},
+    "shelves": {"compact": ("Compact", "Small icons, names on hover"),
+                "labeled": ("Labelled", "Bigger icons with their names")},
+}
+
+LAYOUTS = {    # creative presets: a version for each widget, which ones show, and how they're arranged
+    "espresso":  {"title": "Espresso", "blurb": "The full desk: clock and apps on the left, music and stats on the right.",
+                  "arrange": "columns", "clock": "classic", "system": "strip", "lyrics": "float", "shelves": "compact",
+                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": True}},
+    "zen":       {"title": "Zen", "blurb": "Just a big clock and a line of lyrics. Nothing else.",
+                  "arrange": "center", "clock": "hero", "system": "text", "lyrics": "line", "shelves": "compact",
+                  "show": {"clock": True, "system": False, "lyrics": True, "shelves": False}},
+    "studio":    {"title": "Studio", "blurb": "Labelled app panels, rings and a Spotify lyrics card. Built for work.",
+                  "arrange": "columns", "clock": "stack", "system": "rings", "lyrics": "card", "shelves": "labeled",
+                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": True}},
+    "cinema":    {"title": "Cinema", "blurb": "Lyrics take the stage in the middle; a single line keeps time.",
+                  "arrange": "stage", "clock": "line", "system": "text", "lyrics": "stage", "shelves": "compact",
+                  "show": {"clock": True, "system": False, "lyrics": True, "shelves": False}},
+    "nightowl":  {"title": "Night Owl", "blurb": "A hero clock up top, quiet stats and floating lyrics at the side.",
+                  "arrange": "hero", "clock": "hero", "system": "text", "lyrics": "float", "shelves": "compact",
+                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": False}},
+    "gallery":   {"title": "Gallery", "blurb": "Let the wallpaper be the art: one line of time in the corner.",
+                  "arrange": "corner", "clock": "line", "system": "text", "lyrics": "line", "shelves": "compact",
+                  "show": {"clock": True, "system": False, "lyrics": False, "shelves": False}},
+    "minimal":   {"title": "Minimal", "blurb": "A stacked clock, a line of stats and nothing to distract you.",
+                  "arrange": "minimal", "clock": "stack", "system": "text", "lyrics": "line", "shelves": "compact",
+                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": False}},
+}
+
 def widget_settings():
     p = os.path.join(os.path.expanduser("~"), ".config", "espresso", "widgets.json")
     try:
@@ -416,10 +789,34 @@ def widget_settings():
     except (OSError, ValueError):
         return {}
 
-def lyrics():
-    ly = widget_settings().get("lyrics", {})
-    on = ly.get("header", True)
-    return lyrics_card(header_on=on) if ly.get("style") == "card" else lyrics_float(header_on=on)
+def effective():
+    """The settings in use: the chosen layout's versions, with any per-widget changes on top."""
+    s = widget_settings()
+    base = s.get("custom_layouts", {}).get(s.get("layout")) or LAYOUTS.get(s.get("layout", "espresso")) or LAYOUTS["espresso"]
+    eff = {k: (dict(v) if isinstance(v, dict) else v) for k, v in base.items()}
+    for w in VERSIONS:
+        if isinstance(s.get(w), dict) and s[w].get("style") in VERSIONS[w]:
+            eff[w] = s[w]["style"]
+    if isinstance(s.get("show"), dict):
+        eff["show"] = {**eff["show"], **s["show"]}
+    if s.get("arrange"):
+        eff["arrange"] = s["arrange"]
+    eff["header"] = s.get("lyrics", {}).get("header", True) if isinstance(s.get("lyrics"), dict) else True
+    return eff
+
+def lyrics(eff=None):
+    eff = eff or effective()
+    st, on = eff["lyrics"], eff["header"]
+    if st == "card":
+        return lyrics_card(header_on=on), RIGHT_W, 440
+    if st == "line":
+        return lyrics_line(), 900, 96
+    if st == "stage":
+        return lyrics_float(w=880, h=460, header_on=on, center=True, scale=1.45), 880, 460
+    return lyrics_float(header_on=on), RIGHT_W, 420
+
+CLOCK_SIZE = {"classic": (300, 140), "hero": (900, 230), "stack": (320, 210), "line": (420, 24)}
+SYSTEM_SIZE = {"strip": (RIGHT_W, 66), "rings": (260, 104), "text": (300, 20)}
 
 def write(rel, text):
     p = os.path.join(SKINS, rel)
@@ -427,7 +824,50 @@ def write(rel, text):
     with open(p, "w", encoding="utf-16") as f:  # UTF-16 so Rainmeter reads non-ASCII names
         f.write(text)
 
-LAYOUT_VERSION = "2"   # bump when positions change, so existing installs get the new layout once
+LAYOUT_VERSION = "3"   # bump when positions change, so existing installs get the new layout once
+
+def _screen_h(sc):
+    try:
+        return round(ctypes.windll.user32.GetSystemMetrics(1) / sc)
+    except Exception:
+        return 1152
+
+def arrange(eff, sw, sh, sizes):
+    """Positions for each widget in logical px: {widget: (x, y)}; x may be 'c' to centre."""
+    a, pos = eff["arrange"], {}
+    cw, ch = sizes["clock"]; sysw, sysh = sizes["system"]; lw, lh = sizes["lyrics"]
+    rx = sw - M - max(RIGHT_W, sysw)
+    if a == "columns":
+        pos["clock"] = (M, TOP)
+        pos["shelves"] = (M, TOP + ch + 10)
+        pos["system"] = (sw - M - sysw, TOP)
+        pos["lyrics"] = (sw - M - lw, TOP + sysh + GAP + 6)
+    elif a == "center":
+        pos["clock"] = ("c", round(sh * 0.24))
+        pos["lyrics"] = ("c", sh - 210)
+        pos["system"] = ("c", round(sh * 0.24) + ch + 20)
+        pos["shelves"] = (M, TOP)
+    elif a == "stage":
+        pos["clock"] = (M, TOP + 6)
+        pos["lyrics"] = ("c", round(sh * 0.22))
+        pos["system"] = (sw - M - sysw, TOP + 8)
+        pos["shelves"] = (M, TOP + 60)
+    elif a == "hero":
+        pos["clock"] = ("c", round(sh * 0.12))
+        pos["system"] = ("c", round(sh * 0.12) + ch + 14)
+        pos["lyrics"] = (sw - M - lw, round(sh * 0.40))
+        pos["shelves"] = (M, TOP)
+    elif a == "corner":
+        pos["clock"] = (sw - M - cw, sh - 150)
+        pos["system"] = (M, sh - 150)
+        pos["lyrics"] = ("c", sh - 220)
+        pos["shelves"] = (M, TOP)
+    else:   # minimal
+        pos["clock"] = (M, sh - 360)
+        pos["system"] = (M, sh - 130)
+        pos["lyrics"] = ("c", sh - 210)
+        pos["shelves"] = (M, TOP)
+    return pos
 
 def main():
     cfg = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -436,34 +876,42 @@ def main():
     # Rainmeter scales skins AND positions by the system DPI, so lay out in its
     # scaled units: logical screen width = physical width / scale.
     sc = float(cfg.get("scale") or _dpi_scale())
-    sw = round(sw / sc)
+    sw, sh = round(sw / sc), _screen_h(sc)
+    eff = effective()
+    name = cfg.get("name", "")
     write("@Resources/Variables.inc", VARIABLES)
-    write("Clock/Clock.ini", clock(cfg.get("name", "")))
-    layout = {"Espresso\\Clock": dict(WindowX=str(M), WindowY=str(TOP))}
-    y = TOP + 150                                  # shelves start under the clock
+    write("Clock/Clock.ini", {"hero": clock_hero, "stack": clock_stack, "line": clock_line}.get(eff["clock"], clock)(name))
+    write("System/System.ini", {"rings": system_rings, "text": system_text}.get(eff["system"], lambda: system()[0])())
+    ltxt, lw, lh = lyrics(eff)
+    write("Lyrics/Lyrics.ini", ltxt)
+    sizes = {"clock": CLOCK_SIZE[eff["clock"]], "system": SYSTEM_SIZE[eff["system"]], "lyrics": (lw, lh)}
+    pos = arrange(eff, sw, sh, sizes)
+    cell = lambda w, xy: (str(round((sw - w) / 2)) if xy[0] == "c" else str(xy[0]), str(xy[1]))
+    layout = {}
+    layout["Espresso\\Clock"] = (cell(sizes["clock"][0], pos["clock"]), eff["show"]["clock"])
+    layout["Espresso\\System"] = (cell(sizes["system"][0], pos["system"]), eff["show"]["system"])
+    layout["Espresso\\Lyrics"] = (cell(lw, pos["lyrics"]), eff["show"]["lyrics"])
+    sx, sy = pos["shelves"]
     for n, g in enumerate(cfg["groups"]):
         for it in g["items"]:
             if not os.path.exists(os.path.join(SKINS, "@Resources", "icons", it["icon"])):
                 print("warning: missing icon", it["icon"])
         folder = "".join(ch for ch in g["title"] if ch.isalnum()) or f"Group{n}"
-        txt, h = shelf(g["title"], g["items"])
+        if eff["shelves"] == "labeled":
+            txt, h, _ = shelf_labeled(g["title"], g["items"])
+        else:
+            txt, h = shelf(g["title"], g["items"])
         write(f"{folder}/{folder}.ini", txt)
-        layout[f"Espresso\\{folder}"] = dict(WindowX=str(M), WindowY=str(y))
-        y += h + GAP
-    txt, h = system()
-    write("System/System.ini", txt)
-    rx = sw - M - RIGHT_W
-    layout["Espresso\\System"] = dict(WindowX=str(rx), WindowY=str(TOP))
-    write("Lyrics/Lyrics.ini", lyrics())
-    layout["Espresso\\Lyrics"] = dict(WindowX=str(rx), WindowY=str(TOP + h + GAP))
+        layout[f"Espresso\\{folder}"] = ((str(sx), str(sy)), eff["show"]["shelves"])
+        sy += h + GAP
 
     if os.path.exists(INI) and not force:
         print("Rainmeter.ini exists; load the skins from Rainmeter Manage, or rerun with --force-ini")
     else:
         lines = ["[Rainmeter]", "Logging=0", "DisableVersionCheck=1", ""]
-        for sec, pos in layout.items():
-            lines += [f"[{sec}]", "Active=1", "AlwaysOnTop=-2", "Draggable=1", "SnapEdges=1", "KeepOnScreen=1", "SavePosition=1"]
-            lines += [f"{k}={v}" for k, v in pos.items()] + [""]
+        for sec, ((x, y), on) in layout.items():
+            lines += [f"[{sec}]", f"Active={1 if on else 0}", "AlwaysOnTop=-2", "Draggable=1", "SnapEdges=1",
+                      "KeepOnScreen=1", "SavePosition=1", f"WindowX={x}", f"WindowY={y}", ""]
         os.makedirs(os.path.dirname(INI), exist_ok=True)
         open(INI, "w", encoding="utf-16").write("\n".join(lines))
         print("wrote", INI)

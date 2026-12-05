@@ -253,11 +253,10 @@ class Lyrics:
                     f'[!UpdateMeter * "{c}"][!UpdateMeter * "{c}"][!Redraw "{c}"]')
 
     def style(self):
-        """'float' (default: current line centred, slot 3) or 'card' (Spotify card, slot 2)."""
+        """'card' (Spotify card: current line is slot 2) or 'float' (every other style: slot 3), read from the skin."""
         try:
-            s = json.load(open(os.path.join(os.path.expanduser("~"), ".config", "espresso", "widgets.json"), encoding="utf-8"))
-            return "card" if s.get("lyrics", {}).get("style") == "card" else "float"
-        except (OSError, ValueError):
+            return "card" if "[Card]" in open(self.skin, encoding="utf-16", errors="ignore").read() else "float"
+        except OSError:
             return "float"
 
     def show(self, on):

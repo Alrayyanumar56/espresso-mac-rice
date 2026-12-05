@@ -300,6 +300,12 @@ def do_rainmeter(T, key, restart):
     rm = os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Rainmeter", "Rainmeter.exe")
     marker = os.path.join(HOME, ".config", "espresso", "layout-version")
     want = re.search(r'LAYOUT_VERSION = "(\w+)"', read(gen)).group(1)
+    try:   # anything that moves widgets (layout, arrangement, which ones show, versions) re-places them once
+        ws = json.load(open(os.path.join(HOME, ".config", "espresso", "widgets.json"), encoding="utf-8"))
+        want += "|" + json.dumps([ws.get(k) for k in ("layout", "arrange", "show", "custom_layouts")] +
+                                 [(ws.get(w) or {}).get("style") for w in ("clock", "system", "lyrics", "shelves")], sort_keys=True)
+    except (OSError, ValueError):
+        pass
     fresh = not os.path.exists(marker) or read(marker).strip() != want
     if fresh:   # new layout: Rainmeter must be closed or it writes the old positions back
         subprocess.run(["taskkill", "/F", "/IM", "Rainmeter.exe"], capture_output=True, creationflags=NO_WINDOW)
