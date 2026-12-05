@@ -101,13 +101,13 @@ Included in Setup (**Double-click clear top bar**).
 Espresso Studio has a **Layouts** page and a **Widgets** page.
 
 - **Widget versions:** Clock (Classic, Hero, Stack, Line), System (Strip, Rings, Text), Lyrics (Floating, Stage, Card, Karaoke) and App panels (Compact, Labelled). Each can also be hidden.
-- **Layouts** combine versions and arrange them on screen: **Espresso**, **Zen**, **Studio**, **Cinema**, **Night Owl**, **Gallery** and **Minimal**.
+- **Layouts** combine versions and arrange them on screen: **Espresso**, **Zen**, **Studio**, **Cinema**, **Night Owl**, **Gallery**, **Dashboard**, **Concert** and **Minimal**.
 - **Make your own:** change any widget, then **Save as layout**.
 
 ## 🖼️ Wallpapers & themes
 
-- **10 original wallpaper styles** (Mesh, Silk, Dunes, Glass, Horizon, Contour, Nebula, Ribbons, Orbit, Paper), generated in your theme's colours at any resolution. **Save an 8K copy** renders 7680×4320.
-- **20 themes**, each with its own wallpaper: Espresso, Matcha, Midnight, Rosé, Lavender, Graphite, Ocean, Ember, Crimson, Forest, Frost, Sakura, Dusk, Borealis, Sahara, Nordic, Cosmos, Velvet, Citrus and Lagoon.
+- **14 original wallpaper styles** (Mesh, Silk, Dunes, Glass, Horizon, Contour, Nebula, Ribbons, Orbit, Paper, Bloom, Prism, Rain, Flow), generated in your theme's colours at any resolution. **Save an 8K copy** renders 7680×4320.
+- **25 themes**, each with its own wallpaper: Espresso, Matcha, Midnight, Rosé, Lavender, Graphite, Ocean, Ember, Crimson, Forest, Frost, Sakura, Dusk, Borealis, Sahara, Nordic, Cosmos, Velvet, Citrus, Lagoon, Peony, Obsidian, Neon, Sage and Amber.
 - Switching themes takes about a second.
 
 ## 🎵 Now Playing & lyrics

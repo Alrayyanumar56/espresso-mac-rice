@@ -20,6 +20,10 @@ STYLES = {
     "ribbons": ("Ribbons",  "Folded bands of colour, lit from within"),
     "orbit":   ("Orbit",    "A glowing planet edge rising from the dark"),
     "grain":   ("Paper",    "A calm gradient with film grain"),
+    "bloom":   ("Bloom",    "Soft petals opening, lit from inside"),
+    "prism":   ("Prism",    "Low-poly facets catching the light"),
+    "rain":    ("Rain",     "Blurred city lights through a wet window"),
+    "flow":    ("Flow",     "Fine lines bending through a quiet field"),
 }
 
 # ----------------------------------------------------------------- palette
@@ -233,8 +237,79 @@ def grain_style(p, w, h):
     img = _blend(img, p["latte"], np.exp(-(((u - 0.85) / 0.3) ** 2 + ((v - 0.95) / 0.3) ** 2)) * 0.4)
     return _finish(img, w, h, grain=5.0, vignette=0.15)
 
+def bloom(p, w, h):
+    """Soft petals opening from a point, lit from inside (a nod to big floral bloom wallpapers)."""
+    sw, sh = max(400, w // 2), max(225, h // 2)
+    u, v = _grid(sw, sh)
+    asp = sw / sh
+    x, y = (u - 0.64) * asp, v - 0.78
+    r, a = np.sqrt(x ** 2 + y ** 2), np.arctan2(y, x)
+    img = np.zeros((sh, sw, 3), np.float32) + p["deep"]
+    for k, (n, rot, col, size) in enumerate([(6, 0.0, p["roast2"], 0.95), (6, 0.52, p["coffee2"], 0.80),
+                                               (6, 0.26, p["coffee"], 0.64), (6, 0.78, p["caramel"], 0.48), (6, 0.13, p["latte"], 0.32)]):
+        petal = size * (0.55 + 0.45 * np.abs(np.cos((a + rot) * n / 2)) ** 0.6)
+        m = np.clip((petal - r) / 0.012, 0, 1)
+        shade = np.clip(0.55 + 0.6 * (r / petal), 0, 1.15)
+        img = _blend(img, col * shade[..., None], m * 0.78)
+    img = _blend(img, p["cream"], np.exp(-(r / 0.09) ** 2) * 0.75)
+    return _finish(_soft(img, w, h, 5), w, h, vignette=0.38)
+
+def prism(p, w, h):
+    """Low-poly facets, each catching the light a little differently."""
+    from PIL import ImageDraw
+    rng = np.random.default_rng(31)
+    im = Image.new("RGB", (w, h))
+    d = ImageDraw.Draw(im)
+    cols, rows = 14, 8
+    pts = [[(c / cols * w + (rng.uniform(-.35, .35) * w / cols if 0 < c < cols else 0),
+             r / rows * h + (rng.uniform(-.35, .35) * h / rows if 0 < r < rows else 0)) for c in range(cols + 1)] for r in range(rows + 1)]
+    ramp = [p["deep"], p["roast"], p["roast2"], p["coffee"], p["coffee2"], p["caramel"]]
+    for r in range(rows):
+        for c in range(cols):
+            a, b, cc, dd = pts[r][c], pts[r][c + 1], pts[r + 1][c + 1], pts[r + 1][c]
+            for tri in ((a, b, cc), (a, cc, dd)):
+                cx, cy = sum(q[0] for q in tri) / 3 / w, sum(q[1] for q in tri) / 3 / h
+                light = np.clip(0.15 + 0.85 * np.exp(-(((cx - 0.75) / 0.45) ** 2 + ((cy - 0.25) / 0.6) ** 2)) + rng.uniform(-.08, .08), 0, 0.999)
+                i = light * (len(ramp) - 1); lo = int(i); f = i - lo
+                col = ramp[lo] * (1 - f) + ramp[min(lo + 1, len(ramp) - 1)] * f
+                d.polygon(tri, fill=tuple(int(x) for x in col))
+    return _finish(np.asarray(im, np.float32), w, h, grain=2.0, vignette=0.3)
+
+def rain(p, w, h):
+    """Out-of-focus city lights on a rainy window."""
+    sw, sh = max(320, w // 4), max(180, h // 4)
+    u, v = _grid(sw, sh)
+    img = _blend(np.zeros((sh, sw, 3), np.float32) + p["deep"], p["roast2"], v ** 1.5 * 0.7)
+    rng = np.random.default_rng(12)
+    cols = [p["caramel"], p["latte"], p["coffee2"], p["caramel2"], p["latte2"]]
+    for i in range(70):
+        cx, cy, rr = rng.uniform(0, 1), rng.uniform(0.25, 1.0), rng.uniform(0.01, 0.05)
+        d = np.sqrt((u - cx) ** 2 + ((v - cy) * sh / sw * 1.78) ** 2)
+        disc = np.clip((rr - d) / (rr * 0.18), 0, 1) * rng.uniform(0.25, 0.75)
+        img = _blend(img, cols[i % len(cols)], disc)
+    img = _soft(img, w, h, 1.5)
+    U, V = _grid(w, h)
+    streaks = (_noise(w, 1, 90, 3, 1)[0][None, :] > 0.62) * np.clip(np.sin(V * 40 + _noise(w, 1, 30, 4, 1)[0][None, :] * 20) - 0.7, 0, 1)
+    img = img + streaks[..., None] * 25
+    return _finish(img, w, h, grain=2.4, vignette=0.3)
+
+def flow(p, w, h):
+    """Hundreds of fine lines bending through a quiet field."""
+    sw, sh = w, h
+    u, v = _grid(sw, sh)
+    n = _noise(sw, sh, 1.3, 17, 3)
+    f = (v + n * 0.35 + np.sin(u * 3.1) * 0.06) * 36
+    width = np.maximum(np.abs(np.gradient(f, axis=0)) * 1.2, 0.04)
+    line = np.clip(1 - np.abs(f - np.round(f)) / width, 0, 1)
+    glow = np.exp(-(((u - 0.3) / 0.5) ** 2 + ((v - 0.6) / 0.35) ** 2))
+    img = _blend(np.zeros((sh, sw, 3), np.float32) + p["deep"], p["roast"], glow * 0.6)
+    img = _blend(img, p["latte"], line * (0.15 + 0.6 * glow))
+    img = _blend(img, p["coffee2"], line * (1 - glow) * 0.25)
+    return _finish(_soft(img, w, h, 0), w, h, grain=1.6)
+
 FUNCS = {"mesh": mesh, "silk": silk, "dunes": dunes, "glass": glass, "horizon": horizon, "topo": topo,
-         "nebula": nebula, "ribbons": ribbons, "orbit": orbit, "grain": grain_style}
+         "nebula": nebula, "ribbons": ribbons, "orbit": orbit, "grain": grain_style,
+         "bloom": bloom, "prism": prism, "rain": rain, "flow": flow}
 
 def render(theme, style, w, h):
     return FUNCS[style](palette(theme), int(w), int(h))

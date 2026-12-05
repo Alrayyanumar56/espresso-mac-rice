@@ -168,5 +168,50 @@
     "hue2": 150,
     "wall": "mesh",
     "blurb": "turquoise water, sea-glass green"
+  },
+  "peony": {
+    "title": "Peony",
+    "emoji": "🌺",
+    "hue": 346,
+    "sat": 0.85,
+    "hue2": 300,
+    "wall": "bloom",
+    "blurb": "lush pink petals and orchid"
+  },
+  "obsidian": {
+    "title": "Obsidian",
+    "emoji": "🖤",
+    "hue": 245,
+    "sat": 0.28,
+    "hue2": 205,
+    "wall": "prism",
+    "blurb": "black glass with a cold sheen"
+  },
+  "neon": {
+    "title": "Neon",
+    "emoji": "🌃",
+    "hue": 292,
+    "sat": 0.95,
+    "hue2": 196,
+    "wall": "rain",
+    "blurb": "rainy-night magenta and cyan"
+  },
+  "sage": {
+    "title": "Sage",
+    "emoji": "🌿",
+    "hue": 118,
+    "sat": 0.34,
+    "hue2": 78,
+    "wall": "flow",
+    "blurb": "quiet herb greens"
+  },
+  "amber": {
+    "title": "Amber",
+    "emoji": "🕯️",
+    "hue": 38,
+    "sat": 1.0,
+    "hue2": 8,
+    "wall": "prism",
+    "blurb": "candle-lit gold and copper"
   }
 }
