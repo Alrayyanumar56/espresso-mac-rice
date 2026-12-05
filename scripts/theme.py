@@ -98,6 +98,21 @@ def documents():
     ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf)
     return buf.value
 
+def run_inprocess(src, argv, env=None):
+    """Execute a script in this process with its own sys.argv (and optional env vars)."""
+    old_argv, old_env = sys.argv[:], {k: os.environ.get(k) for k in (env or {})}
+    sys.argv = list(argv); os.environ.update(env or {})
+    try:
+        exec(compile(src, argv[0], "exec"), {"__name__": "__main__", "__file__": argv[0]})
+    except SystemExit as e:
+        if e.code not in (None, 0):
+            raise RuntimeError(str(e.code))
+    finally:
+        sys.argv = old_argv
+        for k, v in old_env.items():
+            if v is None: os.environ.pop(k, None)
+            else: os.environ[k] = v
+
 def step(name, fn):
     try:
         msg = fn()
@@ -166,10 +181,10 @@ def render_wallpaper(key, style):
         pass
     w, h = ctypes.windll.user32.GetSystemMetrics(0), ctypes.windll.user32.GetSystemMetrics(1)
     src = re.sub(r"W, H = \d+, \d+", f"W, H = {w}, {h}", src)
-    tmp = os.path.join(tempfile.mkdtemp(), "wall_theme.py"); write(tmp, src)
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    args = [PY, tmp, out] + ([] if style == "waves" else [style])
-    subprocess.run(args, check=True, capture_output=True, creationflags=NO_WINDOW)
+    import contextlib, io
+    with contextlib.redirect_stdout(io.StringIO()):
+        run_inprocess(src, ["wall_theme.py", out] + ([] if style == "waves" else [style]))
     return out
 
 def set_wallpaper(path):
@@ -260,8 +275,10 @@ def do_rainmeter(T, key, restart):
     skins = os.path.join(documents(), "Rainmeter", "Skins", "Espresso")
     if not os.path.exists(cfg) or not os.path.isdir(skins):
         raise RuntimeError("no Rainmeter shelves set up")
-    env = dict(os.environ, ESPRESSO_SKINS=skins)
-    subprocess.run([PY, os.path.join(HERE, "gen_rainmeter.py"), cfg], env=env, capture_output=True, creationflags=NO_WINDOW, check=True)
+    import contextlib, io
+    gen = os.path.join(HERE, "gen_rainmeter.py")
+    with contextlib.redirect_stdout(io.StringIO()):
+        run_inprocess(read(gen), [gen, cfg], env={"ESPRESSO_SKINS": skins})
     for dp, _, fs in os.walk(skins):
         for f in fs:
             if f.endswith((".ini", ".inc")):
@@ -278,7 +295,7 @@ def do_rgb(T, key, restart):
         raise RuntimeError("RGB sync not installed")
     write(dst, T.text(read(os.path.join(A, "rgb", "espresso_rgb.py")), "py"))
     if restart:
-        ps("Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | ? CommandLine -match 'espresso_rgb' | % { Stop-Process -Id $_.ProcessId -Force }")
+        ps("Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'espresso_rgb|--rgb' -and $_.ProcessId -ne $PID } | % { Stop-Process -Id $_.ProcessId -Force }")
         cmd = ps("(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run').EspressoRGB")
         if cmd:
             subprocess.Popen(cmd, creationflags=NO_WINDOW)
@@ -289,9 +306,9 @@ def do_mouse(T, key, restart):
     if not os.path.exists(dst):
         raise RuntimeError("Redragon M601 sync not installed")
     write(dst, T.text(read(os.path.join(A, "rgb", "redragon_m601.py")), "py"))
-    r = subprocess.run([PY, dst], capture_output=True, text=True, creationflags=NO_WINDOW)
-    if r.returncode:
-        raise RuntimeError((r.stdout + r.stderr).strip().splitlines()[-1])
+    import contextlib, io
+    with contextlib.redirect_stdout(io.StringIO()):
+        run_inprocess(read(dst), [dst])
     return "Redragon M601"
 
 def do_chrome(T, key, restart):
@@ -323,7 +340,7 @@ def apply(key, restart=True):
 
 def install_shortcuts():
     pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
-    if not os.path.exists(pyw):
+    if getattr(sys, "frozen", False) or not os.path.exists(pyw):
         pyw = sys.executable
     folder = os.path.join(APPDATA, r"Microsoft\Windows\Start Menu\Programs\Espresso Themes")
     os.makedirs(folder, exist_ok=True)
@@ -331,8 +348,9 @@ def install_shortcuts():
         if key.startswith("_"):
             continue
         lnk = os.path.join(folder, f"Theme - {t['title'].replace('é', 'e')}.lnk")
-        ps(f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}'); $s.TargetPath='{pyw}'; "
-           f"$s.Arguments='\"{os.path.abspath(__file__)}\" {key}'; $s.Description='Switch to the {t['title']} theme'; $s.Save()")
+        ps(f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}'); $s.TargetPath='{pyw}'; " +
+           (f"$s.Arguments='--theme {key}'; " if getattr(sys, "frozen", False) else f"$s.Arguments='\"{os.path.abspath(__file__)}\" {key}'; ") +
+           f"$s.Description='Switch to the {t['title']} theme'; $s.Save()")
     print("Start-menu shortcuts in", folder, "(search 'theme' with Alt+Space)")
 
 if __name__ == "__main__":

@@ -14,7 +14,11 @@ u32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))          # physical pixel
 HOME = os.path.expanduser("~")
 STATE = os.path.join(HOME, ".config", "espresso", "topbar-mode")
 CSS = os.path.join(os.environ["APPDATA"], "com.seelen.seelen-ui", "themes", "espresso", "styles", "toolbar.css")
-SKILL_CLEAR = os.path.join(HOME, ".claude", "skills", "espresso-mac-rice", "assets", "seelen", "theme", "topbar-clear.css")
+SKILL_CLEAR = next((p for p in (
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "topbar-clear.css"),
+    os.path.join(os.environ["LOCALAPPDATA"], "Espresso", "app", "assets", "seelen", "theme", "topbar-clear.css"),
+    os.path.join(HOME, ".claude", "skills", "espresso-mac-rice", "assets", "seelen", "theme", "topbar-clear.css"),
+) if os.path.exists(p)), "")
 START, END = "/* >>> espresso clear top bar >>>", "/* <<< espresso clear top bar <<< */"
 
 WH_MOUSE_LL, WM_LBUTTONDOWN = 14, 0x0201

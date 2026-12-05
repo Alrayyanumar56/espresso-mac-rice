@@ -2,15 +2,15 @@
 
 Created by **Alrayyan Umar**, built with Claude Code.
 
-Make Windows 11 look like a polished MacBook with frosted "liquid glass", 11 colour themes,
-and let **Claude do all the work for you**.
+Make Windows 11 look like a polished MacBook with frosted "liquid glass" and 11 colour themes.
+**One free app, one Install button.** No coding, no AI subscription needed.
 
 <p align="center">
-  <a href="https://github.com/Alrayyanumar56/espresso-mac-rice/releases/latest/download/EspressoSetup.exe"><img alt="Download Espresso Setup" src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Download-Espresso%20Setup-C8A27A?style=for-the-badge&labelColor=1A120E"></a>
+  <a href="https://github.com/Alrayyanumar56/espresso-mac-rice/releases/latest/download/Espresso.exe"><img alt="Download Espresso" src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Download-Espresso%20for%20Windows-C8A27A?style=for-the-badge&labelColor=1A120E"></a>
   &nbsp;
-  <a href="#-option-b-one-line-install"><img alt="One-line install" src="https://img.shields.io/badge/%E2%9A%A1%20One--line-install-A47B55?style=for-the-badge&labelColor=1A120E"></a>
+  <a href="#-one-line-install"><img alt="One-line install" src="https://img.shields.io/badge/%E2%9A%A1%20One--line-install-A47B55?style=for-the-badge&labelColor=1A120E"></a>
   &nbsp;
-  <a href="https://github.com/Alrayyanumar56/espresso-mac-rice/releases/latest/download/Espresso.Studio.exe"><img alt="Espresso Studio" src="https://img.shields.io/badge/%F0%9F%8E%A8%20Espresso-Studio%20app-6F4E37?style=for-the-badge&labelColor=1A120E"></a>
+  <a href="#-optional-let-claude-tailor-it"><img alt="Claude skill" src="https://img.shields.io/badge/%F0%9F%A4%96%20Optional-Claude%20skill-6F4E37?style=for-the-badge&labelColor=1A120E"></a>
 </p>
 
 ![All themes](assets/wallpaper/themes-preview.jpg)
@@ -32,44 +32,46 @@ and let **Claude do all the work for you**.
 
 ---
 
-## 🚀 Install
+## 🚀 Install (about 10 minutes, free)
 
-You need **Windows 11** and a **paid Claude plan** (Claude Code isn't included in the free plan).
-Claude does the actual setup; the installer just gets everything ready.
+1. Click **Download Espresso for Windows** above.
+2. Open `Espresso.exe`. Windows may say *"Windows protected your PC"* because the app is new and
+   unsigned: click **More info → Run anyway**.
+3. The **Setup** screen opens. Everything recommended is already ticked. Type your first name if
+   you'd like a greeting on your desktop, then press **Install**.
+4. Windows asks for permission twice (for Explorer glass and the desktop widgets): click **Yes**.
+   Can't see the prompt? Press **Alt + Tab**.
 
-### Option A: Download and double-click (easiest)
-1. Click the **Download Espresso Setup** button above.
-2. Open `EspressoSetup.exe`. Windows may say *"Windows protected your PC"* because the app
-   is new and unsigned: click **More info → Run anyway**.
-3. A window opens and installs Git, this skill and Claude Code (whatever is missing),
-   then starts Claude. Sign in if asked.
-4. Claude sets up your PC. When a blue **User Account Control** box appears, click **Yes**.
-   Can't see it? Press **Alt + Tab**.
+That's it. Espresso sorts your desktop apps into panels by itself, and you can change everything
+later in the same app.
 
-### Option B: One-line install
-Open **PowerShell** (Start → type `PowerShell` → Enter), paste this and press Enter:
+### ⚡ One-line install
+Prefer PowerShell? Open **PowerShell** (Start → type `PowerShell` → Enter), paste this, press Enter:
 
 ```powershell
-irm https://raw.githubusercontent.com/Alrayyanumar56/espresso-mac-rice/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/Alrayyanumar56/espresso-mac-rice/main/get.ps1 | iex
 ```
 
-It does exactly what the setup app does. You can [read the script](install.ps1) first.
+It downloads the same app and opens it ([read the script](get.ps1)).
 
-### Option C: Manual (if you already use Claude Code)
+### 🤖 Optional: let Claude tailor it
+If you use [Claude Code](https://claude.com/claude-code) (paid Claude plan), Claude can do the
+setup for you and adapt it to your PC: smarter app sorting, fixing problems as it goes, custom tweaks.
+
 ```powershell
 git clone https://github.com/Alrayyanumar56/espresso-mac-rice "$HOME\.claude\skills\espresso-mac-rice"
 claude "apply the espresso mac rice"
 ```
 
-> **What's a "skill"?** A folder of instructions Claude Code can follow. Once it's in
-> `~/.claude/skills`, asking Claude for "the espresso mac rice" makes it follow this recipe
-> on *your* PC, with your apps and your screens.
+Or the all-in-one version that also installs Git and Claude Code:
+`irm https://raw.githubusercontent.com/Alrayyanumar56/espresso-mac-rice/main/install.ps1 | iex`
 
 ---
 
 ## 🎨 Espresso Studio: change things without typing
 
-Open **Espresso Studio** from the Start menu (or press **Alt + Space** and type `studio`).
+Open **Espresso** from the Start menu (or press **Alt + Space** and type `espresso`). It has four tabs:
+**Setup** (install or repair any part), **Themes**, **Wallpapers** and **Desktop**.
 
 - **Themes:** click a theme; everything recolours in about 20 seconds.
 - **Wallpapers:** pick Waves, Aurora or Minimal for your theme, or **Add a picture** of your own.
@@ -79,7 +81,7 @@ Open **Espresso Studio** from the Start menu (or press **Alt + Space** and type 
   - Drag apps between panels, click a name to rename, **✕** to remove.
   - **＋ New panel** for another group, then **Save & rebuild panels**.
 
-Prefer typing? `theme midnight` in PowerShell, or ask Claude *"switch to the ocean theme"*.
+Prefer typing? `theme midnight` in PowerShell.
 Make your own theme by adding a line to `themes/themes.json` with a `hue` (0-360) and a
 `sat` (colour strength), then pick it in the Studio.
 
@@ -88,23 +90,19 @@ Make your own theme by adding a line to `themes/themes.json` with a `hue` (0-360
 ## 🫧 Clear top bar
 Double-click an empty spot on the top bar to fade its glass away (text floats on your wallpaper).
 Double-click again to bring the glass back. It remembers your choice, even across theme switches.
-Claude sets this up for you; to do it yourself run `scripts/install-topbar-toggle.ps1`.
+Included in Setup (**Double-click clear top bar**).
 
 ---
 
 ## 🌈 RGB sync
 
-Ask Claude **"set up the espresso RGB sync"**, or run:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File "$HOME\.claude\skills\espresso-mac-rice\scripts\install-rgb.ps1"
-```
+Included in Setup (tick **RGB sync**). It detects your devices automatically.
 
 - **Corsair (iCUE):** a slowly drifting gradient in your theme's colours that starts with Windows.
   Needs iCUE open. Add `-Static` for a still gradient.
 - **Redragon M601-RGB:** a 5-LED gradient saved into the mouse itself. Your DPI and buttons
   are left untouched, and the original settings are backed up
-  (undo: `python %LOCALAPPDATA%\Espresso\redragon_m601.py --restore`).
+  (saved to `%LOCALAPPDATA%\Espresso\m601-backup.json`; Redragon's own app can reset it any time).
 - **Other brands:** set a static colour of **R 255 · G 150 · B 60** in that brand's app.
 - Both follow the theme when you switch.
 
@@ -120,16 +118,16 @@ powershell -ExecutionPolicy Bypass -File "$HOME\.claude\skills\espresso-mac-rice
 | Service tweaks | Run `optimize-services-UNDO.cmd` as administrator |
 | Desktop icons | Right-click the desktop → View → Show desktop icons |
 | Dock / top bar | Quit **Seelen UI** from its tray icon |
-| Mouse lighting | `python %LOCALAPPDATA%\Espresso\redragon_m601.py --restore` |
+| Mouse lighting | Redragon's own app can reset it any time |
 
 ## ❓ Common problems
 
 - **Close/minimize buttons slide under the top bar:** this happens after Explorer restarts.
-  Quit and reopen Seelen UI, or ask Claude to "fix the top bar".
+  Quit and reopen Seelen UI (or re-run **Top bar & dock** in Espresso's Setup tab).
 - **Widgets don't appear:** make sure Rainmeter is running (Start → Rainmeter).
 - **Dock doesn't come back over a full-screen app:** push the mouse to the very bottom edge and hold.
 - **"Windows protected your PC" on the .exe:** it's unsigned; use **More info → Run anyway**,
-  or use Option B instead.
+  or use the one-line install instead.
 
 ## Credits & licences
 Seelen UI · ExplorerBlurMica (LGPL-3.0, Maplespe) · apple_cursor (GPL-3.0, ful1e5) ·

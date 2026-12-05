@@ -15,7 +15,19 @@ LOCAL = os.environ["LOCALAPPDATA"]
 CACHE = os.path.join(LOCAL, "Espresso", "studio-cache")
 NO_WINDOW = 0x08000000
 
+APP_VERSION = "1.1.1"
+
 def skill_dir():
+    if getattr(sys, "frozen", False):
+        app = os.path.join(LOCAL, "Espresso", "app")
+        stamp = os.path.join(app, "VERSION")
+        if not os.path.exists(stamp) or open(stamp).read().strip() != APP_VERSION:
+            src = os.path.join(sys._MEIPASS, "espresso")
+            if os.path.isdir(app):
+                shutil.rmtree(app, ignore_errors=True)
+            shutil.copytree(src, app)
+            open(stamp, "w").write(APP_VERSION)
+        return app
     cands = [os.environ.get("ESPRESSO_SKILL"),
              os.path.dirname(os.path.dirname(os.path.abspath(__file__))) if not getattr(sys, "frozen", False) else None,
              os.path.join(HOME, ".claude", "skills", "espresso-mac-rice")]
@@ -28,7 +40,7 @@ SKILL = skill_dir()
 sys.path.insert(0, os.path.join(SKILL, "scripts"))
 import importlib.util
 _spec = importlib.util.spec_from_file_location("theme", os.path.join(SKILL, "scripts", "theme.py"))
-theme = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(theme)
+theme = importlib.util.module_from_spec(_spec); sys.modules["theme"] = theme; _spec.loader.exec_module(theme)
 
 SHELVES = os.path.join(HOME, ".config", "espresso", "shelves.json")
 STYLES = ["waves", "aurora", "minimal"]
@@ -159,6 +171,11 @@ class H(http.server.BaseHTTPRequestHandler):
                                     "accent": "#" + T.hex6("C8A27A"), "deep": "#" + T.hex6("120C09"), "panel": "#" + T.hex6("1A120E"),
                                     "line": "#" + T.hex6("3B271B"), "cream": "#" + T.hex6("EADBC8"),
                                     "customs": customs, "shelves": shelves, "job": JOB})
+        if u.path == "/api/setup":
+            import setup_steps
+            done = json.load(open(setup_steps.DONE)) if os.path.exists(setup_steps.DONE) else {}
+            return self._send(200, {"steps": [{"id": i, "title": a, "desc": b, "default": c, "admin": d, "done": i in done}
+                                              for i, a, b, c, d, _ in setup_steps.STEPS], "installed": bool(done)})
         if u.path == "/api/job":
             return self._send(200, JOB)
         if u.path == "/api/apps":
@@ -203,6 +220,10 @@ class H(http.server.BaseHTTPRequestHandler):
                 theme.write(theme.STYLE_STATE, "custom:" + p); theme.set_wallpaper(p)
                 return self._send(200, {"ok": True})
             return self._send(403, {"error": "forbidden"})
+        if u.path == "/api/setup":
+            import setup_steps
+            body = self._json()
+            return self._send(200, {"started": run_job("Setting up Espresso", lambda: setup_steps.run(body["selected"], body.get("opts", {})))})
         if u.path == "/api/shelves":
             cfg = self._json()
             return self._send(200, {"started": run_job("Rebuilding desktop panels", lambda: save_shelves(cfg))})
@@ -211,21 +232,41 @@ class H(http.server.BaseHTTPRequestHandler):
 def free_port():
     s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
 
+def daemon(script):
+    p = os.path.join(LOCAL, "Espresso", script)
+    if not os.path.exists(p):
+        raise SystemExit(f"{p} missing: run Setup first")
+    theme.run_inprocess(theme.read(p), [p])
+
 def main():
+    args = sys.argv[1:]
+    if args[:1] == ["--rgb"]:
+        return daemon("espresso_rgb.py")
+    if args[:1] == ["--topbar"]:
+        return daemon("topbar_toggle.py")
+    if args[:1] == ["--theme"]:
+        key = (args[1] if len(args) > 1 else "list").lower().replace("é", "e")
+        if key == "list":
+            return print("\n".join(k for k in theme.THEMES if not k.startswith("_")))
+        return theme.apply(key)
     port = free_port()
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{port}/"
-    edge = next((p for p in [os.path.join(os.environ.get("ProgramFiles(x86)", ""), r"Microsoft\Edge\Application\msedge.exe"),
-                             os.path.join(os.environ.get("ProgramFiles", ""), r"Microsoft\Edge\Application\msedge.exe")] if os.path.exists(p)), None)
-    if edge:
-        subprocess.Popen([edge, f"--app={url}", "--window-size=1240,840", f"--user-data-dir={os.path.join(LOCAL, 'Espresso', 'studio-profile')}"])
-    else:
-        webbrowser.open(url)
-    while True:                                   # quit ~25 s after the window stops pinging
-        time.sleep(5)
-        if time.time() - LAST_PING[0] > 25 and not JOB["busy"]:
-            srv.shutdown(); break
+    try:
+        import webview
+        webview.create_window("Espresso", url, width=1240, height=840, min_size=(900, 640), background_color="#120C09")
+        webview.start(gui="edgechromium", private_mode=False,
+                      storage_path=os.path.join(LOCAL, "Espresso", "webview"))
+    except Exception:
+        webbrowser.open(url)                          # fallback: default browser
+        while True:
+            time.sleep(5)
+            if time.time() - LAST_PING[0] > 25 and not JOB["busy"]:
+                break
+    while JOB["busy"]:                                # let a running job finish
+        time.sleep(1)
+    srv.shutdown()
 
 HTML = r"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Espresso Studio</title>
@@ -290,10 +331,26 @@ select.field{appearance:auto}
 .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--accent);border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px;margin-right:8px}
 @keyframes sp{to{transform:rotate(360deg)}}
 .hint{color:var(--muted);font-size:12.5px}
+.stepc{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:14px;background:color-mix(in srgb,var(--panel) 85%,transparent);
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cream) 10%,transparent);cursor:pointer;transition:box-shadow .15s}
+.stepc:has(input:checked){box-shadow:inset 0 0 0 1.5px var(--accent)}
+.stepc input{accent-color:var(--accent);width:18px;height:18px;margin-top:2px}
+.stepc small{display:block;color:var(--muted);font-size:12px}
+.tag{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;margin-left:6px;vertical-align:1px}
+.tag.ok{background:color-mix(in srgb,var(--accent) 30%,transparent)}.tag.ad{background:#0006;color:var(--muted)}
 </style></head><body>
 <header><h1>☕ Espresso <span>Studio</span></h1>
-<nav><button data-s="themes" class="on">Themes</button><button data-s="walls">Wallpapers</button><button data-s="desk">Desktop</button></nav></header>
+<nav><button data-s="setup">Setup</button><button data-s="themes" class="on">Themes</button><button data-s="walls">Wallpapers</button><button data-s="desk">Desktop</button></nav></header>
 <main>
+<section id="setup" class="sec">
+ <h2 style="font-size:22px;margin-top:4px">Welcome ☕ Let's make your PC look amazing.</h2>
+ <p class="hint" style="margin:-4px 0 14px">Pick what you want and press Install. Already-done steps are skipped, so you can run this again any time.
+ Windows will ask for permission twice (Explorer glass and widgets): click <b>Yes</b>. Can't see the prompt? Press <b>Alt + Tab</b>.</p>
+ <div class="row"><input class="field" id="uname" placeholder="Your first name (for the desktop greeting, optional)" style="max-width:360px;margin:0">
+ <label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="hideicons" checked> Hide desktop icons (your apps move into tidy panels)</label></div>
+ <div class="grid" id="steps" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))"></div>
+ <div class="row" style="margin-top:18px"><button class="btn" id="install" style="padding:12px 26px;font-size:15px">Install</button><span class="hint" id="setupnote"></span></div>
+</section>
 <section id="themes" class="sec on"><h2>Pick a theme. Everything recolours: dock, accent, wallpaper, widgets, apps and RGB.</h2><div class="grid" id="tgrid"></div></section>
 <section id="walls" class="sec">
  <h2>Generated for your current theme</h2><div class="grid" id="sgrid"></div>
@@ -354,8 +411,16 @@ function toast(t,log){$("#ttitle").innerHTML=`<span class="spin"></span>${t}`;$(
 function hide(){$("#toast").classList.remove("on")}
 async function job(p){const r=await p;if(r.started===false){toast("Busy, one moment…",[]);setTimeout(hide,1500);return}
  const tick=async()=>{const j=await api("/api/job");toast(j.title,j.log);if(j.busy)return setTimeout(tick,500);
-  $("#ttitle").textContent="✓ "+j.title.replace("Switching to","Now using");setTimeout(hide,2600);load()};tick()}
-load();
+  $("#ttitle").textContent="✓ "+j.title.replace("Switching to","Now using");setTimeout(hide,2600);load();loadSetup(false)};tick()}
+async function loadSetup(first){const st=await api("/api/setup"),g=$("#steps");g.innerHTML="";
+ st.steps.forEach(x=>{const c=el("label",{className:"stepc"},el("input",{type:"checkbox",checked:x.default,value:x.id}),
+  el("div",{},el("b",{textContent:x.title}),x.done?el("span",{className:"tag ok",textContent:"DONE"}):"",x.admin?el("span",{className:"tag ad",textContent:"asks Windows"}):"",
+  el("small",{textContent:x.desc})));g.append(c)});
+ $("#setupnote").textContent=st.installed?"Espresso is installed. Re-run any step to repair it.":"";
+ if(first&&!st.installed)document.querySelector('nav button[data-s="setup"]').click()}
+$("#install").onclick=()=>{const sel=[...document.querySelectorAll("#steps input:checked")].map(i=>i.value);if(!sel.length)return;
+ job(api("/api/setup",{selected:sel,opts:{name:$("#uname").value,hide_icons:$("#hideicons").checked}})).then(()=>setTimeout(()=>loadSetup(false),4000))};
+load();loadSetup(true);
 </script></body></html>"""
 
 if __name__ == "__main__":

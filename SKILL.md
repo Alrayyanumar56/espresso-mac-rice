@@ -144,6 +144,17 @@ in the live toolbar.css. **Seelen hot-reloads theme CSS** (no restart), and the 
 `.ft-bar::before` with an opacity transition, so it fades. State: ~/.config/espresso/topbar-mode;
 theme.py re-applies clear mode after switches. Keep the hook callback tiny (file work in a thread).
 
+### 14. The standalone app (preferred for non-Claude users)
+`Espresso.exe` = `scripts/studio.py` built with PyInstaller (--onefile --windowed, bundles assets/scripts/themes
+under `espresso/`, plus webview, pythonnet, cuesdk, hidapi, numpy, Pillow). On launch it unpacks the bundle to
+`%LOCALAPPDATA%\Espresso\app` (re-unpacked when APP_VERSION changes) and loads theme.py from there
+(**register it in sys.modules["theme"]** or setup_steps can't find it). Native window via pywebview (edgechromium).
+Modes: `--rgb`, `--topbar` (background helpers run from the exe, no Python needed), `--theme <name>`.
+Setup tab = `scripts/setup_steps.py` (idempotent steps; admin ones use winget/ShellExecute runas). `get.ps1` downloads
+the latest Espresso.exe from the GitHub release and opens it. Build command is in the repo history; bump APP_VERSION
+whenever bundled files change. If you're Claude helping a user who has the app, prefer telling them which Setup step
+to tick over re-running scripts by hand.
+
 ## Gotchas (learned the hard way)
 - **Seelen widgets are separate transparent WebView2 windows.** `backdrop-filter` can't see the
   desktop, only burns GPU. Fake glass with tint + gradients + inset rims (see `shared.css`).
