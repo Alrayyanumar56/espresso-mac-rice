@@ -323,7 +323,7 @@ def do_rainmeter(T, key, restart):
     fresh = not os.path.exists(marker) or read(marker).strip() != want
     if fresh:   # new layout: Rainmeter must be closed or it writes the old positions back
         subprocess.run(["taskkill", "/F", "/IM", "Rainmeter.exe"], capture_output=True, creationflags=NO_WINDOW)
-        time.sleep(1)
+        time.sleep(0.35)
     with contextlib.redirect_stdout(io.StringIO()):
         run_inprocess(read(gen), [gen, cfg] + (["--force-ini"] if fresh else []), env={"ESPRESSO_SKINS": skins})
     if fresh:
