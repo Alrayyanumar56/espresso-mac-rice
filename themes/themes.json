@@ -213,5 +213,194 @@
     "hue2": 8,
     "wall": "prism",
     "blurb": "candle-lit gold and copper"
+  },
+  "sonoma": {
+    "title": "Sonoma",
+    "emoji": "🌄",
+    "hue": 28,
+    "sat": 0.95,
+    "hue2": 330,
+    "wall": "hills",
+    "blurb": "golden-hour hills and rosy haze"
+  },
+  "glacier": {
+    "title": "Glacier",
+    "emoji": "🧊",
+    "hue": 196,
+    "sat": 0.5,
+    "hue2": 222,
+    "wall": "peaks",
+    "blurb": "pale ice-blue ranges in mist"
+  },
+  "mocha": {
+    "title": "Mocha",
+    "emoji": "🍫",
+    "hue": 22,
+    "sat": 0.6,
+    "hue2": 8,
+    "wall": "marble",
+    "blurb": "creamy cocoa marble"
+  },
+  "cherry": {
+    "title": "Cherry",
+    "emoji": "🍒",
+    "hue": 350,
+    "sat": 1.0,
+    "hue2": 328,
+    "wall": "tide",
+    "blurb": "glossy cherry-red waves"
+  },
+  "mint": {
+    "title": "Mint",
+    "emoji": "🌱",
+    "hue": 158,
+    "sat": 0.55,
+    "hue2": 182,
+    "wall": "smoke",
+    "blurb": "cool mint wisps"
+  },
+  "coral": {
+    "title": "Coral",
+    "emoji": "🪸",
+    "hue": 8,
+    "sat": 0.9,
+    "hue2": 338,
+    "wall": "sea",
+    "blurb": "coral sky over a calm sea"
+  },
+  "plum": {
+    "title": "Plum",
+    "emoji": "🫐",
+    "hue": 285,
+    "sat": 0.6,
+    "hue2": 322,
+    "wall": "luna",
+    "blurb": "ripe plum and a violet moon"
+  },
+  "tokyo": {
+    "title": "Tokyo",
+    "emoji": "🏙️",
+    "hue": 300,
+    "sat": 0.9,
+    "hue2": 210,
+    "wall": "skyline",
+    "blurb": "neon city at dusk"
+  },
+  "polar": {
+    "title": "Polar",
+    "emoji": "🌌",
+    "hue": 150,
+    "sat": 0.8,
+    "hue2": 282,
+    "wall": "veil",
+    "blurb": "green and violet aurora"
+  },
+  "indigo": {
+    "title": "Indigo",
+    "emoji": "🔭",
+    "hue": 230,
+    "sat": 0.75,
+    "hue2": 262,
+    "wall": "galaxy",
+    "blurb": "deep-space indigo"
+  },
+  "jade": {
+    "title": "Jade",
+    "emoji": "🌲",
+    "hue": 165,
+    "sat": 0.6,
+    "hue2": 120,
+    "wall": "pines",
+    "blurb": "misty jade forest"
+  },
+  "saffron": {
+    "title": "Saffron",
+    "emoji": "🟠",
+    "hue": 40,
+    "sat": 1.1,
+    "hue2": 18,
+    "wall": "arcs",
+    "blurb": "bold Bauhaus saffron"
+  },
+  "slate": {
+    "title": "Slate",
+    "emoji": "🪨",
+    "hue": 210,
+    "sat": 0.18,
+    "hue2": 200,
+    "wall": "dots",
+    "blurb": "quiet slate grey"
+  },
+  "rust": {
+    "title": "Rust",
+    "emoji": "🏔️",
+    "hue": 18,
+    "sat": 0.95,
+    "hue2": 35,
+    "wall": "peaks",
+    "blurb": "red-rock canyon ranges"
+  },
+  "orchid": {
+    "title": "Orchid",
+    "emoji": "🪻",
+    "hue": 305,
+    "sat": 0.7,
+    "hue2": 268,
+    "wall": "orb",
+    "blurb": "orchid glass and violet light"
+  },
+  "teal": {
+    "title": "Teal",
+    "emoji": "🎧",
+    "hue": 178,
+    "sat": 0.7,
+    "hue2": 200,
+    "wall": "sound",
+    "blurb": "deep teal soundwaves"
+  },
+  "mauve": {
+    "title": "Mauve",
+    "emoji": "🥀",
+    "hue": 320,
+    "sat": 0.45,
+    "hue2": 25,
+    "wall": "marble",
+    "blurb": "dusty mauve and peach stone"
+  },
+  "cobalt": {
+    "title": "Cobalt",
+    "emoji": "💎",
+    "hue": 222,
+    "sat": 0.95,
+    "hue2": 196,
+    "wall": "tide",
+    "blurb": "saturated cobalt and cyan"
+  },
+  "olive": {
+    "title": "Olive",
+    "emoji": "🫒",
+    "hue": 70,
+    "sat": 0.5,
+    "hue2": 40,
+    "wall": "hills",
+    "blurb": "olive groves at sunset"
+  },
+  "moonstone": {
+    "title": "Moonstone",
+    "emoji": "🌕",
+    "hue": 225,
+    "sat": 0.3,
+    "hue2": 262,
+    "wall": "luna",
+    "blurb": "silvery blue and lilac"
+  },
+  "lofi": {
+    "title": "Lo-fi",
+    "emoji": "📻",
+    "hue": 268,
+    "sat": 0.55,
+    "hue2": 330,
+    "wall": "skyline",
+    "blurb": "late-night purple city"
   }
 }
