@@ -15,7 +15,7 @@ LOCAL = os.environ["LOCALAPPDATA"]
 CACHE = os.path.join(LOCAL, "Espresso", "studio-cache")
 NO_WINDOW = 0x08000000
 
-APP_VERSION = "2.1.0"
+APP_VERSION = "2.2.0"
 
 def skill_dir():
     if getattr(sys, "frozen", False):
@@ -207,6 +207,7 @@ class H(http.server.BaseHTTPRequestHandler):
             cur = current_theme(); T = theme.Tint(theme.THEMES[cur])
             sw = lambda t: ["#" + theme.Tint(t).hex6(h) for h in ("1A120E", "6F4E37", "C8A27A", "EADBC8")]
             themes = [{"key": k, "title": t["title"], "blurb": t["blurb"], "wall": t.get("wall", "dunes"), "swatches": sw(t),
+                       "hue": t.get("hue"), "sat": t.get("sat", 1.0),
                        "accent": "#" + theme.Tint(t).hex6("C8A27A")} for k, t in theme.THEMES.items() if not k.startswith("_")]
             styles = [{"key": k, "title": a, "blurb": b} for k, (a, b) in walls_mod().STYLES.items()]
             customs = sorted(glob.glob(os.path.join(HOME, "Pictures", "Wallpapers", "custom", "*")))
@@ -214,7 +215,7 @@ class H(http.server.BaseHTTPRequestHandler):
             return self._send(200, {"themes": themes, "current": cur, "style": theme.current_style(), "styles": styles,
                                     "accent": "#" + T.hex6("C8A27A"), "deep": "#" + T.hex6("120C09"), "panel": "#" + T.hex6("1A120E"),
                                     "line": "#" + T.hex6("3B271B"), "cream": "#" + T.hex6("EADBC8"),
-                                    "customs": customs, "shelves": shelves, "job": JOB})
+                                    "customs": customs, "shelves": shelves, "job": JOB, "rotate": rotate_cfg().get("every", "off")})
         if u.path == "/api/widgets":
             return self._send(200, widget_state())
         if u.path == "/ui.css" or u.path == "/ui.js":
@@ -276,6 +277,21 @@ class H(http.server.BaseHTTPRequestHandler):
         if u.path == "/api/widgets":
             body = self._json()
             return self._send(200, {"started": run_job("Updating widgets", lambda: widget_action(body))})
+        if u.path == "/api/rotate":
+            cfg = rotate_cfg(); cfg["every"] = self._json().get("every", "off"); cfg["last"] = time.time()
+            save_rotate(cfg)
+            return self._send(200, {"ok": True})
+        if u.path == "/api/rotate-now":
+            return self._send(200, {"started": run_job("Next wallpaper", lambda: rotate(force=True))})
+        if u.path == "/api/export-layouts":
+            mine = wsettings().get("custom_layouts", {})
+            out = os.path.join(HOME, "Downloads", "espresso-layouts.json")
+            json.dump({"espresso_layouts": 1, "layouts": mine}, open(out, "w", encoding="utf-8"), indent=2)
+            subprocess.Popen(["explorer.exe", "/select,", out])
+            return self._send(200, {"path": out, "count": len(mine)})
+        if u.path == "/api/import-layouts":
+            body = self._json()
+            return self._send(200, {"started": run_job("Importing layouts", lambda: widget_action({"action": "import", "layouts": body.get("layouts", {})}))})
         if u.path == "/api/export8k":
             return self._send(200, {"started": run_job("Rendering an 8K wallpaper", export_8k)})
         if u.path == "/api/shelves":
@@ -294,9 +310,10 @@ def wsettings():
 def layout_preview(g, eff):
     """Widget rectangles for a layout, as fractions of the screen (drawn as a mini desktop in the UI)."""
     sw, sh = 1600, 900
-    lw, lh = {"card": (g.RIGHT_W, 440), "line": (900, 96), "stage": (880, 460)}.get(eff["lyrics"], (g.RIGHT_W, 420))
-    sizes = {"clock": g.CLOCK_SIZE[eff["clock"]], "system": g.SYSTEM_SIZE[eff["system"]], "lyrics": (lw, lh)}
-    shelf = (g.CARD_W, 560) if eff["shelves"] == "compact" else (g.LABEL_COLS * g.LABEL_CELL + 28, 640)
+    lw, lh = {"card": (g.RIGHT_W, 440), "line": (900, 96), "stage": (880, 460), "side": (440, 440)}.get(eff["lyrics"], (g.RIGHT_W, 420))
+    sizes = {"clock": g.CLOCK_SIZE[eff["clock"]], "system": g.SYSTEM_SIZE[eff["system"]], "lyrics": (lw, lh),
+             "weather": g.WEATHER_SIZE[eff["weather"]]}
+    shelf = {"compact": (g.CARD_W, 560), "row": (g.ROW_COLS * g.CELL + 28, 300)}.get(eff["shelves"], (g.LABEL_COLS * g.LABEL_CELL + 28, 640))
     pos = g.arrange(eff, sw, sh, sizes)
     out = []
     for wdg, (w, h) in list(sizes.items()) + [("shelves", shelf)]:
@@ -316,7 +333,7 @@ def widget_state():
                 "preview": layout_preview(g, e), "arrange": L["arrange"]}
     layouts = [card(k, L, False) for k, L in g.LAYOUTS.items()] + [card(k, L, True) for k, L in custom.items()]
     base = custom.get(s.get("layout")) or g.LAYOUTS.get(s.get("layout", "espresso")) or g.LAYOUTS["espresso"]
-    modified = any(eff[w] != base[w] for w in g.VERSIONS) or eff["show"] != base["show"]
+    modified = any(eff[w] != base.get(w, eff[w]) for w in g.VERSIONS) or any(eff["show"].get(w) != base["show"].get(w, eff["show"].get(w)) for w in g.VERSIONS)
     return {"layout": s.get("layout", "espresso"), "modified": modified, "effective": eff, "layouts": layouts,
             "versions": {w: [{"key": k, "title": a, "blurb": b} for k, (a, b) in vs.items()] for w, vs in g.VERSIONS.items()}}
 
@@ -344,10 +361,54 @@ def widget_action(body):
             s["layout"] = "espresso"
     elif a == "arrange":
         s["arrange"] = body["arrange"]
+    elif a == "import":
+        n = 0
+        for k, L in (body.get("layouts") or {}).items():
+            if isinstance(L, dict) and L.get("arrange") and isinstance(L.get("show"), dict):
+                key = re.sub(r"[^a-z0-9]+", "-", str(k).lower()).strip("-")[:40] or "imported"
+                s.setdefault("custom_layouts", {})[key] = {**L, "title": str(L.get("title", key))[:40]}
+                n += 1
+        print(f"  ✓ Imported {n} layout" + ("s" if n != 1 else ""))
     os.makedirs(os.path.dirname(WIDGETS), exist_ok=True)
     json.dump(s, open(WIDGETS, "w", encoding="utf-8"), indent=2)
     key = current_theme()
     print("  ✓ " + theme.do_rainmeter(theme.Tint(theme.THEMES[key]), key, True) + " updated")
+
+ROTATE = os.path.join(HOME, ".config", "espresso", "rotate.json")
+
+def rotate_cfg():
+    try:
+        return json.load(open(ROTATE, encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+def save_rotate(cfg):
+    os.makedirs(os.path.dirname(ROTATE), exist_ok=True)
+    json.dump(cfg, open(ROTATE, "w", encoding="utf-8"))
+
+def rotate(force=False):
+    """Wallpaper rotation: the next generated style in the current theme's colours, hourly or daily."""
+    cfg = rotate_cfg(); every = cfg.get("every", "off")
+    if not force and (every == "off" or theme.current_style().startswith("custom:")):
+        return
+    gap = {"hour": 3600, "day": 86400}.get(every, 86400)
+    if not force and time.time() - cfg.get("last", 0) < gap:
+        return
+    wm = walls_mod(); styles = list(wm.STYLES)
+    i = (cfg.get("i", -1) + 1) % len(styles)
+    key = current_theme(); w, h = theme.screen_size()
+    out = wm.save_for(key, theme.THEMES[key], styles[i], w, h)
+    theme.set_wallpaper(out, lock=False)
+    cfg.update(i=i, last=time.time()); save_rotate(cfg)
+    print(f"  ✓ {wm.STYLES[styles[i]][0]}")
+
+def rotate_loop():
+    while True:
+        try:
+            rotate()
+        except Exception:
+            pass
+        time.sleep(600)
 
 def export_8k():
     key = current_theme(); st = theme.style_for(key)
@@ -384,6 +445,7 @@ def main():
     if args[:1] == ["--topbar"]:
         return daemon("topbar_toggle.py")
     if args[:1] == ["--media"]:
+        threading.Thread(target=rotate_loop, daemon=True).start()   # the media helper runs all day: it hosts rotation
         import media
         return media.main()
     if args[:1] == ["--theme"]:

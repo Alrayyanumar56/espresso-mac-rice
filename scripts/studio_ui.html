@@ -160,6 +160,32 @@ h2{font:600 13px "Segoe UI Variable Text";color:var(--dim);text-transform:upperc
 .pill pre{display:none}.pill.open{flex-direction:column;align-items:flex-start}.pill.open pre{display:block;margin:6px 0 0;font:11.5px/1.5 "Cascadia Mono",Consolas,monospace;color:var(--dim);max-height:200px;overflow:auto;white-space:pre-wrap}
 @keyframes sp{to{transform:rotate(360deg)}}
 .empty{color:var(--faint);padding:16px 0}
+/* filter chips + toolbars */
+.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-6px 0 18px}
+.chip{all:unset;cursor:pointer;padding:6px 13px;border-radius:99px;font-size:12.5px;font-weight:600;color:var(--dim);background:var(--s1);
+ box-shadow:inset 0 0 0 1px var(--line);transition:.15s}
+.chip:hover{color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}
+.chip.on{background:color-mix(in srgb,var(--accent) 18%,var(--s1));color:var(--text);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent)}
+.tools .grow{flex:1}
+.tools .field{min-width:200px;padding:7px 12px}
+.count{color:var(--faint);font-size:12px;margin-left:4px}
+select.field{appearance:none;cursor:pointer;min-width:150px;padding-right:28px;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);
+ background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat}
+select.field option{background:var(--s2);color:var(--text)}
+/* new version art */
+.pv .dial{width:66px;height:66px;border-radius:50%;position:relative;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.14),rgba(0,0,0,.35));box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.pv .dial i{position:absolute;left:50%;bottom:50%;transform-origin:50% 100%;border-radius:2px;background:#fff}
+.pv .dial i.h{width:3px;height:18px;margin-left:-1.5px;transform:rotate(100deg)}.pv .dial i.m{width:2px;height:27px;margin-left:-1px;transform:rotate(-20deg)}
+.pv .dial i.s{width:1px;height:29px;background:var(--accent);transform:rotate(150deg)}
+.pv .dig{font:300 30px "Cascadia Mono",Consolas,monospace;color:#fff}.pv .dig small{font-size:12px;color:var(--accent);margin-left:3px}
+.pv .cal{display:flex;align-items:center;gap:10px;color:#fff}.pv .cal b{font:200 46px/1 "Segoe UI Variable Display"}
+.pv .cal span{font-size:10px;line-height:1.3;color:#ccc}.pv .cal em{display:block;font-style:normal;color:var(--accent);font-weight:700;letter-spacing:1px;font-size:9px}
+.pv svg.gr{width:86%;height:56px}
+.pv .nums{display:flex;gap:14px;color:#fff;font:200 26px "Segoe UI Variable Display"}.pv .nums sup{font-size:11px;color:var(--accent)}
+.pv .nums span{display:flex;flex-direction:column;align-items:flex-start}.pv .nums small{font:700 8px "Segoe UI";color:#888;letter-spacing:1px}
+.pv .wx{color:#eee;font:600 12px "Segoe UI Variable Text"}.pv .wx b{font-size:17px;color:#fff;margin-right:6px}.pv .wx s{text-decoration:none;color:#888}
+.pv .wxc{width:78%;padding:9px 11px;border-radius:9px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);color:#ddd;font-size:10px}
+.pv .wxc b{font:200 26px "Segoe UI Variable Display";color:#fff;margin-right:8px}.pv .wxc small{display:block;color:#888;font-size:8px;letter-spacing:1px;text-transform:uppercase}
 </style></head>
 <body>
 <div class="app">
@@ -180,19 +206,25 @@ h2{font:600 13px "Segoe UI Variable Text";color:var(--dim);text-transform:upperc
 <main>
  <!-- LAYOUTS -->
  <section class="page on" id="layouts">
-  <div class="ph"><div><h1>Layouts</h1><p class="sub">A layout chooses a version of every widget and arranges them on your desktop. Pick one here, then fine-tune it in Widgets.</p></div></div>
+  <div class="ph"><div><h1>Layouts</h1><p class="sub">A layout chooses a version of every widget and arranges them on your desktop. Pick one here, then fine-tune it in Widgets.</p></div>
+   <button class="btn ghost" id="lexport">Export mine</button><label class="btn ghost">Import<input type="file" id="limport" accept=".json,application/json" hidden></label></div>
   <div class="grid" id="lgrid"></div>
   <h2 id="customh" style="display:none">Your layouts</h2><div class="grid" id="cgridl"></div>
  </section>
  <!-- THEMES -->
  <section class="page" id="themes">
-  <div class="ph"><div><h1>Themes</h1><p class="sub">Recolours everything at once: top bar, dock, accent, widgets, apps, keyboard lighting and the wallpaper.</p></div></div>
+  <div class="ph"><div><h1>Themes</h1><p class="sub">Recolours everything at once: top bar, dock, accent, widgets, apps, keyboard lighting and the wallpaper.</p></div>
+   <button class="btn ghost" id="tsurprise"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>Surprise me</button></div>
+  <div class="tools" id="tchips"><input class="field" id="tq" placeholder="Search themes"><span class="count" id="tcount"></span></div>
   <div class="grid" id="tgrid"></div>
  </section>
  <!-- WALLPAPERS -->
  <section class="page" id="walls">
   <div class="ph"><div><h1>Wallpapers</h1><p class="sub">Original artwork generated in your theme's colours, sharp at any resolution. Pick a style, or let each theme use its own.</p></div>
    <button class="btn ghost" id="k8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Save an 8K copy</button></div>
+  <div class="tools"><span class="hint">Change by itself</span>
+   <select class="field" id="rot"><option value="off">Never</option><option value="hour">Every hour</option><option value="day">Every day</option></select>
+   <button class="btn ghost" id="rotnow">Next wallpaper</button><span class="grow"></span><span class="count" id="wcount"></span></div>
   <div class="grid" id="wgrid"></div>
   <h2>Your pictures</h2>
   <div class="row"><label class="btn ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>Add a picture<input type="file" id="up" accept="image/*" hidden></label>
@@ -263,7 +295,20 @@ async function load(){S=await api("/api/state");shelves=JSON.parse(JSON.stringif
  renderThemes();renderWalls();renderShelves()}
 
 /* ---------- themes ---------- */
-function renderThemes(){$("#tgrid").replaceChildren(...S.themes.map(t=>{
+const FAM=[["all","All"],["warm","Warm"],["nature","Nature"],["cool","Cool"],["violet","Violet"],["neutral","Neutral"]];
+let fam="all";
+function family(t){if(t.sat<0.35)return"neutral";if(t.hue==null)return"warm";const h=t.hue;
+ if(h>=330||h<70)return"warm";if(h<190)return"nature";if(h<260)return"cool";return"violet"}
+function renderChips(){const box=$("#tchips");box.querySelectorAll(".chip").forEach(c=>c.remove());
+ FAM.slice().reverse().forEach(([k,l])=>{const c=el("button",{className:"chip"+(k===fam?" on":""),textContent:l,onclick:()=>{fam=k;renderChips();filterThemes()}});box.prepend(c)})}
+function filterThemes(){const q=$("#tq").value.trim().toLowerCase();let n=0;
+ $$("#tgrid .card").forEach(c=>{const t=S.themes.find(x=>x.key===c.dataset.key);
+  const ok=(fam==="all"||family(t)===fam)&&(!q||(t.title+" "+t.blurb).toLowerCase().includes(q));c.style.display=ok?"":"none";if(ok)n++});
+ $("#tcount").textContent=n+" of "+S.themes.length}
+$("#tq").oninput=filterThemes;
+$("#tsurprise").onclick=()=>{const pool=S.themes.filter(t=>t.key!==S.current&&(fam==="all"||family(t)===fam));
+ const t=pool[Math.floor(Math.random()*pool.length)];const c=$(`#tgrid .card[data-key="${t.key}"]`);if(c){c.scrollIntoView({block:"center",behavior:"smooth"});c.click()}};
+function renderThemes(){renderChips();$("#tgrid").replaceChildren(...S.themes.map(t=>{
  const c=el("div",{className:"card"+(t.key===S.current?" on":"")},
   el("div",{className:"img",style:`background-image:url(/thumb?theme=${t.key}&style=auto)`}),
   el("div",{className:"meta"},el("div",{className:"cardrow"},el("b",{textContent:t.title}),el("div",{className:"sw"},...t.swatches.map(s=>el("i",{style:`background:${s}`})))),
@@ -271,7 +316,7 @@ function renderThemes(){$("#tgrid").replaceChildren(...S.themes.map(t=>{
  c.onclick=()=>{$$("#tgrid .card").forEach(x=>x.classList.toggle("on",x===c));S.current=t.key;
   document.documentElement.style.setProperty("--accent",t.accent);$("#nowname").textContent=t.title;
   $("#nowsw").replaceChildren(...t.swatches.map(s=>el("i",{style:`background:${s}`})));
-  run("/api/theme",{key:t.key},load)};return c}))}
+  run("/api/theme",{key:t.key},load)};c.dataset.key=t.key;return c}));filterThemes()}
 
 /* ---------- wallpapers ---------- */
 function renderWalls(){const cur=S.current,th=S.themes.find(x=>x.key===cur);
@@ -281,22 +326,26 @@ function renderWalls(){const cur=S.current,th=S.themes.find(x=>x.key===cur);
  $("#wgrid").replaceChildren(auto,...S.styles.map(s=>{const c=el("div",{className:"card"+(S.style===s.key?" on":"")},
   el("div",{className:"img",style:`background-image:url(/thumb?theme=${cur}&style=${s.key})`}),
   el("div",{className:"meta"},el("b",{textContent:s.title}),el("p",{textContent:s.blurb})),el("div",{className:"check",html:CHECK}));
-  c.onclick=()=>pickStyle(s.key,c);return c}));
+  c.onclick=()=>pickStyle(s.key,c);return c}));wallMeta();
  $("#pgrid").replaceChildren(...(S.customs.length?S.customs.map(p=>{const c=el("div",{className:"card"+(S.style==="custom:"+p?" on":"")},
   el("div",{className:"img",style:`background-image:url("/custom?path=${encodeURIComponent(p)}")`}),el("div",{className:"check",html:CHECK}));
   c.onclick=async()=>{$$("#wgrid .card,#pgrid .card").forEach(x=>x.classList.toggle("on",x===c));await api("/api/usecustom",{path:p});S.style="custom:"+p};return c}):[el("div",{className:"empty",textContent:"No pictures yet."})]))}
+function wallMeta(){$("#rot").value=S.rotate||"off";$("#wcount").textContent=S.styles.length+" styles · "+S.themes.length+" themes"}
 function pickStyle(key,c){$$("#wgrid .card,#pgrid .card").forEach(x=>x.classList.toggle("on",x===c));S.style=key;run("/api/style",{style:key})}
 $("#up").onchange=async e=>{const f=e.target.files[0];if(!f)return;pill("Setting wallpaper","",false);
  await fetch("/api/custom",{method:"POST",headers:{"X-Name":encodeURIComponent(f.name)},body:f});pill("Wallpaper set",f.name,true);load()};
 $("#k8").onclick=()=>run("/api/export8k",{});
+$("#rot").onchange=e=>{api("/api/rotate",{every:e.target.value});pill("Wallpaper rotation",e.target.selectedOptions[0].textContent,true)};
+$("#rotnow").onclick=()=>run("/api/rotate-now",{},load);
 
 /* ---------- layouts ---------- */
-const LBL={clock:"",system:"Stats",lyrics:"",shelves:"Apps"};
+const LBL={clock:"",system:"Stats",lyrics:"",shelves:"Apps",weather:"15°"};
 function mini(prev,wall){const m=el("div",{className:"mini"},el("div",{className:"top"}),el("div",{className:"bar"}));
  prev.forEach(r=>{const w=el("div",{className:`w ${r.w}${r.v==="stage"||r.v==="line"?" c":""}`,style:`left:${r.x*100}%;top:${r.y*100}%;width:${r.W*100}%;height:${r.H*100}%`});
-  if(r.w==="clock")w.append(r.v==="line"?el("div",{className:"lines",style:"width:100%"},el("i",{style:"height:3px;width:80%"}))
-   :el("span",{textContent:"9:41",style:`font-size:${r.v==="hero"?26:r.v==="stack"?16:14}px`}));
-  else if(r.w==="lyrics"){const L=el("div",{className:"lines",style:r.v==="stage"||r.v==="line"?"align-items:center":""});
+  if(r.w==="clock"&&r.v==="dial")w.append(el("div",{style:"width:100%;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)"}));
+  else if(r.w==="clock")w.append(r.v==="line"?el("div",{className:"lines",style:"width:100%"},el("i",{style:"height:3px;width:80%"}))
+   :el("span",{textContent:r.v==="date"?"6":r.v==="digital"?"21:41":"9:41",style:`font-size:${r.v==="hero"?26:r.v==="stack"||r.v==="date"?16:14}px`}));
+  else if(r.w==="lyrics"){const L=el("div",{className:"lines",style:r.v==="stage"||r.v==="line"?"align-items:center":r.v==="side"?"align-items:flex-end":""});
    (r.v==="line"?[0,1]:[0,0,1,0,0]).forEach((b,i)=>L.append(el("i",{className:b?"b":"",style:`width:${b?70:50+((i*17)%35)}%`})));w.append(L)}
   else w.append(el("span",{textContent:LBL[r.w]}));m.append(w)});return m}
 function renderLayouts(){const w=WG;const make=L=>{const on=L.key===w.layout;
@@ -308,20 +357,33 @@ function renderLayouts(){const w=WG;const make=L=>{const on=L.key===w.layout;
  $("#lgrid").replaceChildren(...w.layouts.filter(l=>!l.custom).map(make));
  const mine=w.layouts.filter(l=>l.custom);$("#customh").style.display=mine.length?"":"none";$("#cgridl").replaceChildren(...mine.map(make))}
 
+$("#lexport").onclick=async()=>{const r=await api("/api/export-layouts",{});pill("Exported",r.count+" layout"+(r.count===1?"":"s")+" to Downloads",true)};
+$("#limport").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());run("/api/import-layouts",{layouts:j.layouts||j},loadWidgets)}
+ catch(err){pill("Couldn't read that file","It should be an Espresso layouts .json",true)}e.target.value=""};
+
 /* ---------- widgets ---------- */
-const NAMES={clock:["Clock","Time, date and a greeting"],system:["System","CPU, memory and graphics load"],lyrics:["Lyrics","Synced lyrics for whatever is playing"],shelves:["App panels","Your app shortcuts, grouped"]};
+const NAMES={clock:["Clock","Time, date and a greeting"],system:["System","CPU, memory and graphics load"],lyrics:["Lyrics","Synced lyrics for whatever is playing"],shelves:["App panels","Your app shortcuts, grouped"],weather:["Weather","Local weather, refreshed every 20 minutes"]};
 const ART={
  clock:{classic:'<div style="text-align:left"><span class="g">Good evening</span><span class="clk">9:41</span><span class="dt">Sunday, December 6</span></div>',
   hero:'<div style="text-align:center"><span class="clk big">9:41</span><span class="dt">Sunday, December 6</span></div>',
-  stack:'<div class="stk">09<br><em>41</em></div>',line:'<span class="ln">Sunday, December 6&nbsp;&nbsp; 9:41 PM</span>'},
+  stack:'<div class="stk">09<br><em>41</em></div>',line:'<span class="ln">Sunday, December 6&nbsp;&nbsp; 9:41 PM</span>',
+  dial:'<div class="dial"><i class="h"></i><i class="m"></i><i class="s"></i></div>',
+  digital:'<span class="dig">21:41<small>07</small></span>',
+  date:'<div class="cal"><b>6</b><span><em>SUNDAY</em>December 2026<br>9:41 PM</span></div>'},
  system:{strip:'<div class="bars"><i style="--v:40%"></i><i style="--v:72%"></i><i style="--v:25%"></i></div>',
   rings:'<div class="rings"><i style="--v:40%"></i><i style="--v:72%"></i><i style="--v:25%"></i></div>',
-  text:'<span class="ln" style="color:#999">CPU <b style="color:#eee">23%</b>&nbsp; RAM <b style="color:#eee">71%</b>&nbsp; GPU <b style="color:#eee">39%</b></span>'},
+  text:'<span class="ln" style="color:#999">CPU <b style="color:#eee">23%</b>&nbsp; RAM <b style="color:#eee">71%</b>&nbsp; GPU <b style="color:#eee">39%</b></span>',
+  graph:'<svg class="gr" viewBox="0 0 100 40" preserveAspectRatio="none"><polyline fill="none" stroke="#777" stroke-width="1" points="0,30 10,28 20,32 30,22 40,26 50,18 60,24 70,20 80,27 90,16 100,22"/><polyline fill="none" stroke="var(--accent)" stroke-width="1.6" points="0,34 10,25 20,27 30,12 40,20 50,9 60,16 70,8 80,19 90,6 100,14"/></svg>',
+  numbers:'<div class="nums"><span>23<small>CPU</small></span><span>71<small>RAM</small></span><span>39<small>GPU</small></span></div>'},
  lyrics:{float:'<div class="lyr"><span>Where you and I</span><span>had to say goodbye</span><b>But since I survived</b><span>Wherever you go</span><span>that\'s where I\'ll follow</span></div>',
   stage:'<div class="lyr c"><span>had to say goodbye</span><b style="font-size:15px">But since I survived</b><span>Wherever you go</span></div>',
   card:'<div class="cardl"><s>had to say goodbye</s><b>But since I survived</b><span>Wherever you go</span></div>',
-  line:'<div class="lyr c" style="-webkit-mask-image:none"><b style="font-size:14px">But since I survived</b><span>Wherever you go</span></div>'},
- shelves:{compact:'<div class="apps">'+'<i></i>'.repeat(12)+'</div>',labeled:'<div class="apps lb">'+'<i></i>'.repeat(8)+'</div>'}};
+  line:'<div class="lyr c" style="-webkit-mask-image:none"><b style="font-size:14px">But since I survived</b><span>Wherever you go</span></div>',
+  side:'<div class="lyr" style="text-align:right"><span>Where you and I</span><span>had to say goodbye</span><b>But since I survived</b><span>Wherever you go</span><span>that\'s where I\'ll follow</span></div>'},
+ shelves:{compact:'<div class="apps">'+'<i></i>'.repeat(12)+'</div>',labeled:'<div class="apps lb">'+'<i></i>'.repeat(8)+'</div>',
+  row:'<div class="apps" style="grid-template-columns:repeat(10,12px);gap:4px">'+'<i style="width:12px;height:12px"></i>'.repeat(10)+'</div>'},
+ weather:{glance:'<span class="wx"><b>15°</b>Patchy rain <s>· Faisalabad</s></span>',
+  card:'<div class="wxc"><small>Faisalabad</small><b>15°</b>Patchy rain<small style="margin-top:4px">Feels 14° · Humidity 84%</small></div>'}};
 async function loadWidgets(){WG=await api("/api/widgets");renderLayouts();renderWidgets()}
 function renderWidgets(){const w=WG,e=w.effective,L=w.layouts.find(l=>l.key===w.layout);
  $("#lname").textContent=(L?L.title:"Custom")+(w.modified?" (edited)":"");

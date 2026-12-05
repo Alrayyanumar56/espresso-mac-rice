@@ -89,14 +89,16 @@ InlineSetting=CharacterSpacing | 1.2
 AntiAlias=1
 {extra}"""
 
-def shelf(title, items):
-    rows = (len(items) + COLS - 1) // COLS
+def shelf(title, items, cols=COLS):
+    COLS_ = cols
+    card_w = COLS_ * CELL + PAD * 2
+    rows = (len(items) + COLS_ - 1) // COLS_
     h = HEAD + rows * CELL + PAD - 6
-    out = [header(title), card_bg(CARD_W, h),
+    out = [header(title), card_bg(card_w, h),
            caption("Title", title, PAD + 2, 13, extra="DynamicVariables=1\n"),
-           caption("Count", str(len(items)), CARD_W - PAD - 2, 13, color="#Muted#,150", extra="StringAlign=Right\n")]
+           caption("Count", str(len(items)), card_w - PAD - 2, 13, color="#Muted#,150", extra="StringAlign=Right\n")]
     for i, it in enumerate(items):
-        cx, cy = PAD + (i % COLS) * CELL, HEAD - 4 + (i // COLS) * CELL
+        cx, cy = PAD + (i % COLS_) * CELL, HEAD - 4 + (i // COLS_) * CELL
         ix, iy = cx + (CELL - ICON) // 2, cy + (CELL - ICON) // 2
         label = it["label"].replace('"', "'")
         hov = (f"[!ShowMeter H{i}][!SetOption I{i} X {ix-2}][!SetOption I{i} Y {iy-2}][!SetOption I{i} W {ICON+4}][!SetOption I{i} H {ICON+4}]"
@@ -330,14 +332,14 @@ Fade=90 | 255,255,255,0 ; 0.0 | 255,255,255,255 ; 0.06 | 255,255,255,255 ; 0.82 
 
 """ + "\n".join(lines)
 
-def lyrics_float(w=RIGHT_W, h=420, header_on=True, center=False, scale=1.0):
+def lyrics_float(w=RIGHT_W, h=420, header_on=True, center=False, scale=1.0, right=False):
     """'Floating' style (default): no background, the current line large and centred, two-three lines
     above and below that fade out at the edges, gliding up as the song plays."""
     top = 34 if header_on else 0
     mid = top + (h - top) // 2 - 22                  # where the current line sits
     gap = 12
     shadow = "StringEffect=Shadow\nFontEffectColor=0,0,0,140\n"
-    align = f"X={w // 2}\nStringAlign=Center" if center else "X=0"
+    align = f"X={w // 2}\nStringAlign=Center" if center else (f"X={w}\nStringAlign=Right" if right else "X=0")
     def line(n, y, size, color, weight):
         return f"""[L{n}]
 Meter=String
@@ -365,7 +367,7 @@ FontColor={color}
 Meter=String
 Text=#Title#  ·  #Artist#
 DynamicVariables=1
-X=0
+{align if right else "X=0"}
 Y=0
 W={w}
 ClipString=1
@@ -527,7 +529,7 @@ AntiAlias=1
 
 def clock_line(name):
     """One quiet line: weekday, date and time."""
-    return header("Clock") + """
+    return header("Clock") + _box(420, 24) + """
 [mLine]
 Measure=Time
 Format=%A, %B %#d   %#I:%M %p
@@ -611,7 +613,7 @@ AntiAlias=1
 
 def system_text():
     """A single line of numbers."""
-    return header("System") + _SYS_MEASURES + """
+    return header("System") + _box(300, 20) + _SYS_MEASURES + """
 [mCPUt]
 Measure=Calc
 Formula=mCPU
@@ -741,21 +743,407 @@ AntiAlias=1
 """)
     return "\n".join(out), h, w
 
+
+def _box(w, h):
+    """An invisible meter that fixes the skin's size, so text that grows later is never clipped."""
+    return f"""[Box]
+Meter=Image
+W={w}
+H={h}
+SolidColor=0,0,0,1
+
+"""
+
+# ---- v2.2 widget versions ---------------------------------------------------------------------------
+def clock_dial(name, size=220):
+    """An analog clock: a glass dial, twelve ticks, smooth hands and the date inside."""
+    import math
+    c, R = size // 2, size // 2 - 6
+    ticks = []
+    for i in range(12):
+        a = i * math.pi / 6
+        r0 = R - (16 if i % 3 == 0 else 10)
+        x0, y0 = c + r0 * math.sin(a), c - r0 * math.cos(a)
+        x1, y1 = c + (R - 5) * math.sin(a), c - (R - 5) * math.cos(a)
+        wdt = 2.5 if i % 3 == 0 else 1.2
+        ticks.append(f"Shape{i + 3}=Line {x0:.1f},{y0:.1f},{x1:.1f},{y1:.1f} | StrokeWidth {wdt} | Stroke Color #Cream#,{200 if i % 3 == 0 else 110} | StrokeStartCap Round | StrokeEndCap Round")
+    hand = lambda n, length, width, color, rem, start=-10: f"""[{n}]
+Meter=Roundline
+MeasureName=mT
+X=0
+Y=0
+W={size}
+H={size}
+StartAngle=4.71239
+RotationAngle=6.28319
+LineStart={start}
+LineLength={length}
+LineWidth={width}
+LineColor={color}
+ValueRemainder={rem}
+AntiAlias=1
+"""
+    return header("Clock") + f"""
+[mT]
+Measure=Time
+
+[mDay]
+Measure=Time
+Format=%a %#d
+
+[Face]
+Meter=Shape
+Shape=Ellipse {c},{c},{R} | Fill RadialGradient Glass | StrokeWidth 1 | Stroke Color #GlassStroke#
+Glass=0,0 | 255,244,228,30 ; 0.0 | 26,18,14,150 ; 1.0
+Shape2=Ellipse {c},{c - 2},{R - 1} | Fill Color 0,0,0,0 | StrokeWidth 1 | Stroke Color 255,250,242,30
+{chr(10).join(ticks)}
+
+[Day]
+Meter=String
+MeasureName=mDay
+X={c}
+Y={c + R // 3}
+StringAlign=Center
+FontFace=#FontText#
+FontWeight=600
+FontSize=9
+FontColor=#Latte#
+StringCase=Upper
+InlineSetting=CharacterSpacing | 1.4
+AntiAlias=1
+
+{hand("Hour", round(R * 0.52), 5, "#CreamHi#", 43200)}
+{hand("Minute", round(R * 0.80), 3, "#Cream#", 3600)}
+{hand("Second", round(R * 0.86), 1.4, "#Latte#", 60, -18)}
+[Pin]
+Meter=Shape
+Shape=Ellipse {c},{c},5 | Fill Color #Latte# | StrokeWidth 2 | Stroke Color 20,14,11,200
+"""
+
+def clock_digital(name):
+    """A 24-hour digital clock with seconds, in a tabular face."""
+    return header("Clock") + _box(330, 112) + """
+[mHM]
+Measure=Time
+Format=%H:%M
+
+[mS]
+Measure=Time
+Format=%S
+
+[mDate]
+Measure=Time
+Format=%a %d %b
+
+[HM]
+Meter=String
+MeasureName=mHM
+X=0
+Y=0
+FontFace=Cascadia Mono
+FontWeight=300
+FontSize=60
+FontColor=#CreamHi#
+AntiAlias=1
+InlineSetting=Shadow | 0 | 2 | 12 | 0,0,0,110
+
+[S]
+Meter=String
+MeasureName=mS
+X=6R
+Y=20r
+FontFace=Cascadia Mono
+FontWeight=400
+FontSize=22
+FontColor=#Latte#
+AntiAlias=1
+
+[Date]
+Meter=String
+MeasureName=mDate
+X=4
+Y=90
+FontFace=#FontText#
+FontWeight=600
+FontSize=10
+FontColor=#Cream#,190
+StringCase=Upper
+InlineSetting=CharacterSpacing | 2
+InlineSetting2=Shadow | 0 | 1 | 4 | 0,0,0,90
+AntiAlias=1
+"""
+
+def clock_date(name):
+    """A calendar page: a big day number with the weekday, month and time beside it."""
+    return header("Clock") + _box(380, 130) + f"""
+[mD]
+Measure=Time
+Format=%#d
+
+[mW]
+Measure=Time
+Format=%A
+
+[mMY]
+Measure=Time
+Format=%B %Y
+
+[mT]
+Measure=Time
+Format=%#I:%M %p
+
+[D]
+Meter=String
+MeasureName=mD
+X=0
+Y=0
+FontFace=#Font#
+FontWeight=200
+FontSize=84
+FontColor=#CreamHi#
+AntiAlias=1
+InlineSetting=Shadow | 0 | 2 | 12 | 0,0,0,110
+
+{caption("W", "[mW]", "18R", "30r", 11, "#Latte#", "DynamicVariables=1\\nInlineSetting2=Shadow | 0 | 1 | 4 | 0,0,0,90\\n")}
+[MY]
+Meter=String
+MeasureName=mMY
+X=0r
+Y=4R
+FontFace=#Font#
+FontSize=15
+FontColor=#Cream#,230
+AntiAlias=1
+InlineSetting=Shadow | 0 | 1 | 4 | 0,0,0,90
+
+[T]
+Meter=String
+MeasureName=mT
+X=0r
+Y=6R
+FontFace=#FontText#
+FontSize=11
+FontColor=#Cream#,160
+AntiAlias=1
+"""
+
+def system_graph(w=RIGHT_W, h=124):
+    """A glass card with a live history graph of CPU and graphics load."""
+    gw = w - PAD * 2
+    return header("System") + card_bg(w, h) + _SYS_MEASURES + f"""
+{caption("Cap", "Activity", PAD + 2, 13, 8)}
+[Vals]
+Meter=String
+MeasureName=mCPU
+MeasureName2=mGPUv
+MeasureName3=mRAM
+Text=CPU %1%   GPU %2%   RAM %3%
+Percentual=1
+NumOfDecimals=0
+X={w - PAD - 2}
+Y=11
+StringAlign=Right
+FontFace=#FontText#
+FontWeight=600
+FontSize=9
+FontColor=#Cream#
+InlineSetting=Color | #Muted#
+InlinePattern=(CPU|GPU|RAM)
+AntiAlias=1
+
+[Grid]
+Meter=Shape
+Shape=Line {PAD},{h - 16},{w - PAD},{h - 16} | StrokeWidth 1 | Stroke Color 255,240,220,22
+Shape2=Line {PAD},{(h + 36) // 2},{w - PAD},{(h + 36) // 2} | StrokeWidth 1 | Stroke Color 255,240,220,12
+
+[Graph]
+Meter=Line
+MeasureName=mCPU
+MeasureName2=mGPUv
+LineCount=2
+LineColor=#Latte#
+LineColor2=#Muted#,170
+X={PAD}
+Y=36
+W={gw}
+H={h - 52}
+AutoScale=0
+AntiAlias=1
+"""
+
+def system_numbers():
+    """Three big numbers with small labels: readable from across the room."""
+    out = [header("System"), _box(330, 84), _SYS_MEASURES]
+    for i, (label, m) in enumerate((("CPU", "mCPU"), ("RAM", "mRAM"), ("GPU", "mGPUv"))):
+        x = i * 110
+        out.append(f"""[V{i}]
+Meter=String
+MeasureName={m}
+Text=%1
+Percentual=1
+NumOfDecimals=0
+X={x}
+Y=0
+FontFace=#Font#
+FontWeight=200
+FontSize=40
+FontColor=#CreamHi#
+AntiAlias=1
+InlineSetting=Shadow | 0 | 2 | 10 | 0,0,0,110
+
+[P{i}]
+Meter=String
+Text=%
+X=2R
+Y=12r
+FontFace=#Font#
+FontWeight=400
+FontSize=14
+FontColor=#Latte#
+AntiAlias=1
+
+{caption(f"L{i}", label, x + 3, 64, 8, "#Muted#")}""")
+    return "\n".join(out)
+
+WEATHER_MEASURES = """[mW]
+Measure=WebParser
+URL=https://wttr.in/?format=%t|%C|%l|%f|%h|%w&m
+UserAgent=curl/8.0
+RegExp=(?siU)^(.*)\\|(.*)\\|(.*)\\|(.*)\\|(.*)\\|(.*)$
+UpdateRate=1200
+FinishAction=[!UpdateMeter *][!Redraw]
+
+[mTemp]
+Measure=WebParser
+URL=[mW]
+StringIndex=1
+RegExpSubstitute=1
+Substitute="^\\+":"","C$":"","^$":"--"
+
+[mCond]
+Measure=WebParser
+URL=[mW]
+StringIndex=2
+Substitute="":"Checking the weather"
+
+[mLoc]
+Measure=WebParser
+URL=[mW]
+StringIndex=3
+RegExpSubstitute=1
+Substitute=",.*$":""
+
+[mFeel]
+Measure=WebParser
+URL=[mW]
+StringIndex=4
+RegExpSubstitute=1
+Substitute="^\\+":"","C$":""
+
+[mHum]
+Measure=WebParser
+URL=[mW]
+StringIndex=5
+
+[mWind]
+Measure=WebParser
+URL=[mW]
+StringIndex=6
+"""
+
+def weather_glance():
+    """One line: temperature, sky and place."""
+    return header("Weather") + _box(380, 26) + WEATHER_MEASURES + """
+[Line]
+Meter=String
+MeasureName=mTemp
+MeasureName2=mCond
+MeasureName3=mLoc
+Text=%1  %2  ·  %3
+X=0
+Y=0
+FontFace=#FontText#
+FontWeight=600
+FontSize=11
+FontColor=#Cream#,230
+InlineSetting=Shadow | 0 | 1 | 5 | 0,0,0,110
+InlineSetting2=Size | 15
+InlinePattern2=^[^ ]*
+InlineSetting3=Color | #CreamHi#
+InlinePattern3=^[^ ]*
+InlineSetting4=Color | #Muted#
+InlinePattern4=·.*$
+AntiAlias=1
+"""
+
+def weather_card(w=260, h=124):
+    """A glass card: big temperature, the sky, where you are, and feels-like / humidity / wind."""
+    return header("Weather") + card_bg(w, h) + WEATHER_MEASURES + f"""
+{caption("Loc", "[mLoc]", PAD + 2, 13, 8, extra="DynamicVariables=1\\nW=" + str(w - PAD * 2) + "\\nClipString=1\\n")}
+[Temp]
+Meter=String
+MeasureName=mTemp
+X={PAD}
+Y=28
+FontFace=#Font#
+FontWeight=200
+FontSize=34
+FontColor=#CreamHi#
+AntiAlias=1
+
+[Cond]
+Meter=String
+MeasureName=mCond
+X=10R
+Y=44
+W={w - 130}
+ClipString=1
+FontFace=#FontText#
+FontWeight=600
+FontSize=11
+FontColor=#Cream#
+AntiAlias=1
+
+[Extra]
+Meter=String
+MeasureName=mFeel
+MeasureName2=mHum
+MeasureName3=mWind
+Text=Feels %1    Humidity %2    Wind %3
+X={PAD + 2}
+Y={h - 28}
+W={w - PAD * 2}
+ClipString=1
+FontFace=#FontText#
+FontSize=8
+FontColor=#Muted#
+AntiAlias=1
+"""
+
 # ---- versions, sizes and layouts ------------------------------------------------------------------
 VERSIONS = {   # widget -> version id -> (title, description)
     "clock":   {"classic": ("Classic", "Greeting, thin time and date, top left"),
                 "hero":    ("Hero", "A huge thin clock, centred"),
                 "stack":   ("Stack", "Big bold hours over minutes"),
-                "line":    ("Line", "One quiet line of text")},
+                "line":    ("Line", "One quiet line of text"),
+                "dial":    ("Dial", "An analog clock on a glass dial"),
+                "digital": ("Digital", "24-hour time with seconds"),
+                "date":    ("Calendar", "A big day number with the month beside it")},
     "system":  {"strip":   ("Strip", "Three slim bars in a glass strip"),
                 "rings":   ("Rings", "Three thin rings with the value inside"),
-                "text":    ("Text", "A single line of numbers")},
+                "text":    ("Text", "A single line of numbers"),
+                "graph":   ("Graph", "A live history of CPU and graphics load"),
+                "numbers": ("Numbers", "Three big numbers you can read from the sofa")},
     "lyrics":  {"float":   ("Floating", "No background; the current line big in the middle, the rest fading"),
                 "stage":   ("Stage", "Floating, centred and larger: lyrics as the main event"),
                 "card":    ("Card", "Spotify's lyrics view, coloured from the album art"),
-                "line":    ("Karaoke", "One big line with the next one underneath")},
+                "line":    ("Karaoke", "One big line with the next one underneath"),
+                "side":    ("Side", "Floating, aligned to the right edge")},
     "shelves": {"compact": ("Compact", "Small icons, names on hover"),
-                "labeled": ("Labelled", "Bigger icons with their names")},
+                "labeled": ("Labelled", "Bigger icons with their names"),
+                "row":     ("Row", "Each panel as one wide row of icons")},
+    "weather": {"glance":  ("Glance", "Temperature, sky and place on one line"),
+                "card":    ("Card", "A glass card with feels-like, humidity and wind")},
 }
 
 LAYOUTS = {    # creative presets: a version for each widget, which ones show, and how they're arranged
@@ -786,7 +1174,30 @@ LAYOUTS = {    # creative presets: a version for each widget, which ones show, a
     "minimal":   {"title": "Minimal", "blurb": "A stacked clock, a line of stats and nothing to distract you.",
                   "arrange": "minimal", "clock": "stack", "system": "text", "lyrics": "line", "shelves": "compact",
                   "show": {"clock": True, "system": True, "lyrics": True, "shelves": False}},
+    "observatory": {"title": "Observatory", "blurb": "An analog dial, a live activity graph and the weather. Calm and precise.",
+                  "arrange": "columns", "clock": "dial", "system": "graph", "lyrics": "float", "shelves": "compact", "weather": "card",
+                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": False, "weather": True}},
+    "morning":   {"title": "Morning", "blurb": "Greeting, weather, labelled apps and a lyrics card: start the day here.",
+                  "arrange": "columns", "clock": "classic", "system": "strip", "lyrics": "card", "shelves": "labeled", "weather": "card",
+                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": True, "weather": True}},
+    "terminal":  {"title": "Terminal", "blurb": "A digital clock and big numbers for people who live in the console.",
+                  "arrange": "minimal", "clock": "digital", "system": "numbers", "lyrics": "line", "shelves": "row", "weather": "glance",
+                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": False, "weather": True}},
+    "weekend":   {"title": "Weekend", "blurb": "A calendar page, the weather and lyrics on stage. No stats.",
+                  "arrange": "stage", "clock": "date", "system": "text", "lyrics": "stage", "shelves": "compact", "weather": "glance",
+                  "show": {"clock": True, "system": False, "lyrics": True, "shelves": False, "weather": True}},
+    "radio":     {"title": "Radio", "blurb": "Lyrics down the right edge, a big clock up top and the sky on one line.",
+                  "arrange": "hero", "clock": "hero", "system": "text", "lyrics": "side", "shelves": "compact", "weather": "glance",
+                  "show": {"clock": True, "system": False, "lyrics": True, "shelves": False, "weather": True}},
+    "focus":     {"title": "Focus", "blurb": "Just the dial in the middle of the screen. Everything else waits.",
+                  "arrange": "center", "clock": "dial", "system": "text", "lyrics": "line", "shelves": "compact", "weather": "glance",
+                  "show": {"clock": True, "system": False, "lyrics": False, "shelves": False, "weather": False}},
+    "workbench": {"title": "Workbench", "blurb": "App rows, a live graph and a digital clock: a desk for getting things done.",
+                  "arrange": "columns", "clock": "digital", "system": "graph", "lyrics": "card", "shelves": "row", "weather": "glance",
+                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": True, "weather": True}},
 }
+for _L in LAYOUTS.values():          # layouts from before the weather widget: weather off, glance version
+    _L.setdefault("weather", "glance"); _L["show"].setdefault("weather", False)
 
 def widget_settings():
     p = os.path.join(os.path.expanduser("~"), ".config", "espresso", "widgets.json")
@@ -800,6 +1211,10 @@ def effective():
     s = widget_settings()
     base = s.get("custom_layouts", {}).get(s.get("layout")) or LAYOUTS.get(s.get("layout", "espresso")) or LAYOUTS["espresso"]
     eff = {k: (dict(v) if isinstance(v, dict) else v) for k, v in base.items()}
+    for w, vs in VERSIONS.items():       # custom layouts saved before a widget existed
+        if eff.get(w) not in vs:
+            eff[w] = next(iter(vs))
+        eff["show"].setdefault(w, False if w == "weather" else True)
     for w in VERSIONS:
         if isinstance(s.get(w), dict) and s[w].get("style") in VERSIONS[w]:
             eff[w] = s[w]["style"]
@@ -819,10 +1234,15 @@ def lyrics(eff=None):
         return lyrics_line(), 900, 96
     if st == "stage":
         return lyrics_float(w=880, h=460, header_on=on, center=True, scale=1.45), 880, 460
+    if st == "side":
+        return lyrics_float(w=440, h=440, header_on=on, right=True), 440, 440
     return lyrics_float(header_on=on), RIGHT_W, 420
 
-CLOCK_SIZE = {"classic": (300, 140), "hero": (900, 230), "stack": (320, 210), "line": (420, 24)}
-SYSTEM_SIZE = {"strip": (RIGHT_W, 66), "rings": (260, 104), "text": (300, 20)}
+CLOCK_SIZE = {"classic": (300, 140), "hero": (900, 230), "stack": (320, 210), "line": (420, 24),
+              "dial": (220, 220), "digital": (330, 112), "date": (380, 130)}
+SYSTEM_SIZE = {"strip": (RIGHT_W, 66), "rings": (260, 104), "text": (300, 20), "graph": (RIGHT_W, 124), "numbers": (330, 84)}
+WEATHER_SIZE = {"glance": (380, 26), "card": (260, 124)}
+ROW_COLS = 10
 
 def write(rel, text):
     p = os.path.join(SKINS, rel)
@@ -842,37 +1262,44 @@ def arrange(eff, sw, sh, sizes):
     """Positions for each widget in logical px: {widget: (x, y)}; x may be 'c' to centre."""
     a, pos = eff["arrange"], {}
     cw, ch = sizes["clock"]; sysw, sysh = sizes["system"]; lw, lh = sizes["lyrics"]
+    ww, wh = sizes.get("weather", WEATHER_SIZE["glance"])
     rx = sw - M - max(RIGHT_W, sysw)
     if a == "columns":
         pos["clock"] = (M, TOP)
         pos["shelves"] = (M, TOP + ch + 10)
         pos["system"] = (sw - M - sysw, TOP)
         pos["lyrics"] = (sw - M - lw, TOP + sysh + GAP + 6)
+        pos["weather"] = (sw - M - ww, sh - wh - 110)
     elif a == "center":
         pos["clock"] = ("c", round(sh * 0.24))
         pos["lyrics"] = ("c", sh - 210)
         pos["system"] = ("c", round(sh * 0.24) + ch + 20)
         pos["shelves"] = (M, TOP)
+        pos["weather"] = (sw - M - ww, TOP)
     elif a == "stage":
         pos["clock"] = (M, TOP + 6)
         pos["lyrics"] = ("c", round(sh * 0.22))
         pos["system"] = (sw - M - sysw, TOP + 8)
         pos["shelves"] = (M, TOP + 60)
+        pos["weather"] = (M, sh - wh - 110)
     elif a == "hero":
         pos["clock"] = ("c", round(sh * 0.12))
         pos["system"] = ("c", round(sh * 0.12) + ch + 14)
         pos["lyrics"] = (sw - M - lw, round(sh * 0.40))
         pos["shelves"] = (M, TOP)
+        pos["weather"] = (M, sh - wh - 110)
     elif a == "corner":
         pos["clock"] = (sw - M - cw, sh - 150)
         pos["system"] = (M, sh - 150)
         pos["lyrics"] = ("c", sh - 220)
         pos["shelves"] = (M, TOP)
+        pos["weather"] = (sw - M - ww, TOP)
     else:   # minimal
         pos["clock"] = (M, sh - 360)
         pos["system"] = (M, sh - 130)
         pos["lyrics"] = ("c", sh - 210)
         pos["shelves"] = (M, TOP)
+        pos["weather"] = (sw - M - ww, TOP)
     return pos
 
 def main():
@@ -886,17 +1313,22 @@ def main():
     eff = effective()
     name = cfg.get("name", "")
     write("@Resources/Variables.inc", VARIABLES)
-    write("Clock/Clock.ini", {"hero": clock_hero, "stack": clock_stack, "line": clock_line}.get(eff["clock"], clock)(name))
-    write("System/System.ini", {"rings": system_rings, "text": system_text}.get(eff["system"], lambda: system()[0])())
+    write("Clock/Clock.ini", {"hero": clock_hero, "stack": clock_stack, "line": clock_line, "dial": clock_dial,
+                              "digital": clock_digital, "date": clock_date}.get(eff["clock"], clock)(name))
+    write("System/System.ini", {"rings": system_rings, "text": system_text, "graph": system_graph,
+                                "numbers": system_numbers}.get(eff["system"], lambda: system()[0])())
+    write("Weather/Weather.ini", weather_card() if eff["weather"] == "card" else weather_glance())
     ltxt, lw, lh = lyrics(eff)
     write("Lyrics/Lyrics.ini", ltxt)
-    sizes = {"clock": CLOCK_SIZE[eff["clock"]], "system": SYSTEM_SIZE[eff["system"]], "lyrics": (lw, lh)}
+    sizes = {"clock": CLOCK_SIZE[eff["clock"]], "system": SYSTEM_SIZE[eff["system"]], "lyrics": (lw, lh),
+             "weather": WEATHER_SIZE[eff["weather"]]}
     pos = arrange(eff, sw, sh, sizes)
     cell = lambda w, xy: (str(round((sw - w) / 2)) if xy[0] == "c" else str(xy[0]), str(xy[1]))
     layout = {}
     layout["Espresso\\Clock"] = (cell(sizes["clock"][0], pos["clock"]), eff["show"]["clock"])
     layout["Espresso\\System"] = (cell(sizes["system"][0], pos["system"]), eff["show"]["system"])
     layout["Espresso\\Lyrics"] = (cell(lw, pos["lyrics"]), eff["show"]["lyrics"])
+    layout["Espresso\\Weather"] = (cell(sizes["weather"][0], pos["weather"]), eff["show"]["weather"])
     sx, sy = pos["shelves"]
     for n, g in enumerate(cfg["groups"]):
         for it in g["items"]:
@@ -905,6 +1337,8 @@ def main():
         folder = "".join(ch for ch in g["title"] if ch.isalnum()) or f"Group{n}"
         if eff["shelves"] == "labeled":
             txt, h, _ = shelf_labeled(g["title"], g["items"])
+        elif eff["shelves"] == "row":
+            txt, h = shelf(g["title"], g["items"], ROW_COLS)
         else:
             txt, h = shelf(g["title"], g["items"])
         write(f"{folder}/{folder}.ini", txt)
