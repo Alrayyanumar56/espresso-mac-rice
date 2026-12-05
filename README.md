@@ -100,8 +100,9 @@ Included in Setup (**Double-click clear top bar**).
 
 Included in Setup (tick **Now Playing & lyrics**). Works with anything that shows in Windows' media controls: Spotify, YouTube in a browser, Apple Music and more.
 
-- **Hover or tap the music chip in the dock:** a glass card opens with the album art, a seek bar (click or drag to jump to any part of the song), and previous / play-pause / next. A hover closes it when you move away; a click or tap keeps it open until you click somewhere else.
-- **Lyrics on the desktop:** the current line, with the one before and after, in time with the song. Drag the widget anywhere you like.
+- **Hover the music chip in the dock:** a small glass card (blurred album art behind it) with a seek bar you can click or drag, and previous / play-pause / next.
+- **Click or tap the chip, or the card's art/title:** the app that's playing (Spotify, your browser...) comes to the front.
+- **Spotify-style lyrics on the desktop:** a card on the right coloured from the album art. Sung lines fade, the current line is white, upcoming lines are dark, and it glides along with the song.
   Lyrics come from [LRCLIB](https://lrclib.net) (free, no account). Only the song's title, artist, album and length are sent.
 
 ## 🌈 Keyboard & mouse lighting

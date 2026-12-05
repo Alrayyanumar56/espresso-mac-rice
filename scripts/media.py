@@ -1,13 +1,15 @@
-"""Espresso Now Playing: a media popup for the dock's media chip + synced lyrics on the desktop.
+"""Espresso Now Playing: a media card for the dock's music chip + Spotify-style lyrics on the desktop.
 
 Runs at login as `Espresso.exe --media`.
-- Hover, click or tap the media chip in the dock: a glass card opens above it with album art, a seek bar
+- Hover the music chip in the dock: a small glass card opens above it with the album art, a seek bar
   (click or drag to jump anywhere), previous / play-pause / next.
-- The "Espresso\\Lyrics" Rainmeter widget shows the current line, the one before and the one after.
+- Click or tap the chip (or the card's art/title): the playing app (Spotify, the browser, ...) comes to the front.
+- The "Espresso\\Lyrics" Rainmeter widget is a Spotify-style lyrics card coloured from the album art.
 Works with any player that shows up in Windows' media controls (Spotify, browsers, Apple Music, ...).
 Lyrics come from lrclib.net (free, no account): only the song's title, artist, album and length are sent.
 """
-import asyncio, ctypes, ctypes.wintypes as W, base64, json, os, re, sys, threading, time, urllib.parse, urllib.request
+import asyncio, ctypes, ctypes.wintypes as W, base64, colorsys, glob, hashlib, io, json, os, re, sys, threading, time
+import urllib.parse, urllib.request
 from datetime import datetime, timezone
 
 try:  # physical pixels everywhere (cursor, UI Automation, window positions); must run before any UI starts
@@ -15,10 +17,11 @@ try:  # physical pixels everywhere (cursor, UI Automation, window positions); mu
 except Exception:
     pass
 
-user32, shcore = ctypes.windll.user32, ctypes.windll.shcore
+user32, shcore, kernel32 = ctypes.windll.user32, ctypes.windll.shcore, ctypes.windll.kernel32
 LOCAL, APPDATA = os.environ["LOCALAPPDATA"], os.environ["APPDATA"]
+NP_DIR = os.path.join(LOCAL, "Espresso", "nowplaying")
 TITLE = "Espresso Now Playing"
-CARD_W, CARD_H = 420, 184          # logical size of the popup
+CARD_W, CARD_H = 380, 124          # logical size of the dock card
 LEAD = 0.25                        # show each lyric line slightly early (players report position late)
 
 # ----------------------------------------------------------------- media session (Windows GSMTC)
@@ -29,7 +32,7 @@ class Media:
         threading.Thread(target=self.loop.run_forever, daemon=True).start()
         self.mgr = self.call(M.request_async()).result(15)
         self.state = {"active": False}
-        self.art = (None, None)
+        self.art = (None, None, None)      # (track key, data url, raw bytes)
         threading.Thread(target=self._poll, daemon=True).start()
 
     def call(self, coro):
@@ -62,10 +65,11 @@ class Media:
             pos = max(0.0, min(pos, dur))
         key = f"{p.artist}|{p.title}"
         if self.art[0] != key:
-            self.art = (key, await self._thumb(p))
+            raw, ctype = await self._thumb(p)
+            self.art = (key, f"data:{ctype};base64," + base64.b64encode(raw).decode() if raw else None, raw)
         c = pb.controls
         self.state = dict(active=True, key=key, title=p.title or "", artist=p.artist or "", album=p.album_title or "",
-                          pos=pos, dur=dur, playing=playing, at=time.time(),
+                          pos=pos, dur=dur, playing=playing, at=time.time(), app=s.source_app_user_model_id or "",
                           can_seek=bool(c.is_playback_position_enabled and dur),
                           can_next=bool(c.is_next_enabled), can_prev=bool(c.is_previous_enabled))
 
@@ -76,9 +80,9 @@ class Media:
             st = await p.thumbnail.open_read_async()
             buf = Buffer(st.size)
             await st.read_async(buf, buf.capacity, InputStreamOptions.READ_AHEAD)
-            return f"data:{st.content_type or 'image/png'};base64," + base64.b64encode(bytes(buf)).decode()
+            return bytes(buf), st.content_type or "image/png"
         except Exception:
-            return None
+            return None, None
 
     def now(self):
         st = dict(self.state)
@@ -103,6 +107,51 @@ class Media:
             self.call(go()).result(5)
         except Exception:
             pass
+
+# ----------------------------------------------------------------- bring the playing app forward
+user32.EnumWindows.argtypes = [ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM), W.LPARAM]
+user32.GetWindowThreadProcessId.argtypes = [W.HWND, ctypes.POINTER(W.DWORD)]
+user32.SetForegroundWindow.argtypes = [W.HWND]
+user32.ShowWindow.argtypes = [W.HWND, ctypes.c_int]
+user32.IsIconic.argtypes = [W.HWND]
+user32.IsWindowVisible.argtypes = [W.HWND]
+user32.GetWindowTextW.argtypes = [W.HWND, W.LPWSTR, ctypes.c_int]
+user32.GetWindow.argtypes = [W.HWND, W.UINT]; user32.GetWindow.restype = W.HWND
+
+def _exe_of(hwnd):
+    pid = W.DWORD(); user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    h = kernel32.OpenProcess(0x1000, False, pid.value)       # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return ""
+    buf, n = ctypes.create_unicode_buffer(520), W.DWORD(520)
+    kernel32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)); kernel32.CloseHandle(h)
+    return os.path.splitext(os.path.basename(buf.value))[0].lower()
+
+def open_app(aumid, title=""):
+    """Bring the app that is playing to the front (restoring it if minimised); launch it if it has no window."""
+    a = (aumid or "").lower()
+    if not a:
+        return
+    alias = {"308046b0af4a39cb": "firefox", "msedge": "msedge"}
+    wins = []
+    def cb(h, _):
+        if user32.IsWindowVisible(h) and not user32.GetWindow(h, 4):   # visible, not owned
+            t = ctypes.create_unicode_buffer(300); user32.GetWindowTextW(h, t, 300)
+            exe = _exe_of(h)
+            if t.value and exe and (exe in a or alias.get(a.split("!")[0]) == exe):
+                wins.append((title and title.lower() in t.value.lower(), h))
+        return True
+    user32.EnumWindows(ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)(cb), 0)
+    if wins:
+        h = sorted(wins, key=lambda w: not w[0])[0][1]               # prefer the window showing the song
+        if user32.IsIconic(h):
+            user32.ShowWindow(h, 9)
+        user32.keybd_event(0x12, 0, 0, 0); user32.keybd_event(0x12, 0, 2, 0)   # lets a background app take focus
+        user32.SetForegroundWindow(h)
+    elif "spotify" in a:
+        os.startfile("spotify:")                                      # also wakes Spotify from the tray
+    elif "!" in aumid:
+        os.startfile(f"shell:AppsFolder\\{aumid}")
 
 # ----------------------------------------------------------------- lyrics (lrclib.net) -> Rainmeter
 class COPYDATA(ctypes.Structure):
@@ -142,9 +191,10 @@ def tidy(title, artist):
     return title, artist
 
 def fetch_lyrics(st):
+    """[(seconds, line)] when synced lyrics exist, None when there are none."""
     title, artist = tidy(st["title"], st["artist"])
     if not title:
-        return []
+        return None
     ua = {"User-Agent": "Espresso (github.com/Alrayyanumar56/espresso-mac-rice)"}
     def get(url):
         return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=ua), timeout=10))
@@ -162,31 +212,50 @@ def fetch_lyrics(st):
         res = [r for r in res if r.get("syncedLyrics")]
         if st.get("dur"):
             res.sort(key=lambda r: abs((r.get("duration") or 0) - st["dur"]))
-        return lrc_lines(res[0]["syncedLyrics"]) if res else []
+        return lrc_lines(res[0]["syncedLyrics"]) if res else None
     except Exception:
-        return []
+        return None
+
+def art_colors(raw):
+    """Spotify-like card colours from the album art: its most vivid common colour, at a calm brightness."""
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(raw)).convert("RGB").resize((40, 40))
+        best, score = (90, 60, 45), -1
+        for count, (r, g, b) in im.getcolors(1600):
+            h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+            sc = count * (0.25 + s) * (0.2 if l < 0.12 or l > 0.9 else 1)
+            if sc > score:
+                best, score = (r, g, b), sc
+        h, l, s = colorsys.rgb_to_hls(*(c / 255 for c in best))
+        s = min(max(s, 0.22), 0.55)
+        top = colorsys.hls_to_rgb(h, 0.42, s); bot = colorsys.hls_to_rgb(h, 0.33, s)
+        f = lambda c: ",".join(str(round(x * 255)) for x in c)
+        return f(top), f(bot)
+    except Exception:
+        return "88,62,46", "62,44,33"
 
 class Lyrics:
     CFG = r"Espresso\Lyrics"
+    SLOTS = 7          # L0, L1 = sung · L2 = current · L3..L6 = coming up
 
     def __init__(self, media):
-        self.m, self.key, self.lines, self.cache, self.shown = media, None, [], {}, None
+        self.m, self.key, self.lines, self.cache, self.shown, self.idx = media, None, None, {}, None, None
         self.skin = os.path.join(sys.modules["theme"].documents(), "Rainmeter", "Skins", "Espresso", "Lyrics", "Lyrics.ini")
-        self.stamp = None
+        self.stamp, self.visible, self.art_key = None, None, None
         threading.Thread(target=self._run, daemon=True).start()
 
-    def push(self, song="", prev="", cur="", nxt=""):
-        sig = (song, prev, cur, nxt)
-        if sig == self.shown:
-            return
+    def send(self, **v):
         c = self.CFG
-        ok = bang("".join(f'[!SetVariable {k} "{clean(v)}" "{c}"]' for k, v in
-                          (("Song", song), ("Prev", prev), ("Cur", cur), ("Next", nxt))) +
-                  f'[!UpdateMeter * "{c}"][!Redraw "{c}"]')
-        self.shown = sig if ok else None
+        return bang("".join(f'[!SetVariable {k} "{clean(x)}" "{c}"]' for k, x in v.items()) +
+                    f'[!UpdateMeter * "{c}"][!Redraw "{c}"]')
+
+    def show(self, on):
+        if on != self.visible and bang(f'[!{"ShowFade" if on else "HideFade"} "{self.CFG}"]'):
+            self.visible = on
 
     def place_once(self):
-        """First run only: load the widget centred low on the main screen. Later the user's own position is kept."""
+        """First run only: load the card in the right-hand column. Later the user's own position is kept."""
         ini = os.path.join(APPDATA, "Rainmeter", "Rainmeter.ini")
         try:
             if "[Espresso\\Lyrics]" in open(ini, encoding="utf-16", errors="ignore").read():
@@ -195,7 +264,9 @@ class Lyrics:
             return
         if os.path.exists(self.skin) and bang(f'[!ActivateConfig "{self.CFG}" "Lyrics.ini"]'):
             time.sleep(1.5)
-            bang(f'[!SetWindowPosition "50%" "64%" "50%" "0%" "{self.CFG}"][!ZPos "-2" "{self.CFG}"]')
+            s = user32.GetDpiForSystem() / 96
+            x = round(user32.GetSystemMetrics(0) / s) - 44 - 360
+            bang(f'[!Move "{x}" "144" "{self.CFG}"][!ZPos "-2" "{self.CFG}"]')
 
     def _run(self):
         time.sleep(3)
@@ -207,31 +278,65 @@ class Lyrics:
                 pass
             time.sleep(0.1)
 
+    def header(self, st):
+        """Song, artist, art and card colour, once per track."""
+        if self.art_key == st["key"]:
+            return
+        os.makedirs(NP_DIR, exist_ok=True)
+        art, raw = "", self.m.art[2] if self.m.art[0] == st["key"] else None
+        if raw:
+            art = os.path.join(NP_DIR, "art-" + hashlib.md5(raw).hexdigest()[:10] + ".png")
+            for old in glob.glob(os.path.join(NP_DIR, "art-*.png")):
+                if old != art:
+                    try: os.remove(old)
+                    except OSError: pass
+            if not os.path.exists(art):
+                open(art, "wb").write(raw)
+        bg, bg2 = art_colors(raw) if raw else ("88,62,46", "62,44,33")
+        title, artist = tidy(st["title"], st["artist"])
+        if self.send(Title=title, Artist=artist, Art=art, Bg=bg, Bg2=bg2) and self.m.art[0] == st["key"]:
+            self.art_key = st["key"]           # art for this track has arrived (or it has none): done
+
     def tick(self):
-        try:  # theme switches rebuild the skin, which wipes its text: push again
+        try:  # theme switches rebuild the skin, which wipes its variables: send everything again
             stamp = (os.path.getmtime(self.skin), user32.FindWindowW("DummyRainWClass", None))
         except OSError:
             stamp = None
         if stamp != self.stamp:
-            self.stamp, self.shown = stamp, None
+            self.stamp, self.shown, self.art_key, self.visible = stamp, None, None, None
         st = self.m.now()
         if not st.get("active") or not st["title"]:
-            self.key = None; return self.push()
+            self.key = None; return self.show(False)
         if st["key"] != self.key:
-            self.key, self.lines = st["key"], self.cache.get(st["key"], [])
+            self.key, self.idx = st["key"], None
+            self.lines = self.cache.get(st["key"], "loading")
             if st["key"] not in self.cache:
                 def load(k=st["key"], s=st):
                     self.cache[k] = fetch_lyrics(s)
                     if self.key == k: self.lines = self.cache[k]
                 threading.Thread(target=load, daemon=True).start()
-        song = f"♪  {st['title']}" + (f"  ·  {st['artist']}" if st["artist"] else "")
+        self.header(st)
+        self.show(True)
         L = self.lines
-        if not L:
-            return self.push(song)
+        if L == "loading" or not L:
+            msg = "…" if L == "loading" else "Lyrics aren't available for this song"
+            return self.slots(["", "", msg, "", "", "", ""], None)
         p = st["pos"] + LEAD
         i = max((n for n, (t, _) in enumerate(L) if t <= p), default=-1)
         line = lambda n: (L[n][1] or "♪") if 0 <= n < len(L) else ""
-        self.push(song, line(i - 1), line(i) if i >= 0 else "♪", line(i + 1))
+        self.slots([line(i - 2), line(i - 1), line(i) if i >= 0 else "♪"] + [line(i + k) for k in range(1, 5)], i)
+
+    def slots(self, texts, idx):
+        sig = (self.key, tuple(texts))
+        if sig == self.shown:
+            return
+        step = idx is not None and self.idx is not None and idx == self.idx + 1
+        if self.send(**{f"L{n}": t for n, t in enumerate(texts)}, Shift="30" if step else "0"):
+            self.shown, self.idx = sig, idx
+            if step:   # glide up into place, like Spotify
+                for v in (22, 15, 10, 6, 3, 1, 0):
+                    time.sleep(0.022)
+                    bang(f'[!SetVariable Shift "{v}" "{self.CFG}"][!UpdateMeter * "{self.CFG}"][!Redraw "{self.CFG}"]')
 
 # ----------------------------------------------------------------- dock chip finder (UI Automation)
 class Chip:
@@ -242,7 +347,7 @@ class Chip:
             clr.AddReference(f"{asm}, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35")
         from System.Windows.Automation import AutomationElement as AE, TreeScope, PropertyCondition, ControlType
         self.AE, self.TS, self.PC, self.CT = AE, TreeScope, PropertyCondition, ControlType
-        self.chips = []          # [(rect, [button rects], dock hwnd)]
+        self.chips = []          # [(rect, [button rects])]
         threading.Thread(target=self._run, daemon=True).start()
 
     def _run(self):
@@ -256,8 +361,7 @@ class Chip:
     def find(self):
         AE, TS, PC, CT = self.AE, self.TS, self.PC, self.CT
         out = []
-        docks = AE.RootElement.FindAll(TS.Children, PC(AE.NameProperty, "Dock/Taskbar"))
-        for d in docks:
+        for d in AE.RootElement.FindAll(TS.Children, PC(AE.NameProperty, "Dock/Taskbar")):
             for b in d.FindAll(TS.Descendants, PC(AE.ControlTypeProperty, CT.Button)):
                 r = b.Current.BoundingRectangle
                 if b.Current.IsOffscreen or r.Height < 16 or r.Width < r.Height * 2.2:   # hidden dock: skip
@@ -266,10 +370,10 @@ class Chip:
                     continue
                 inner = [x.Current.BoundingRectangle for x in b.FindAll(TS.Descendants, PC(AE.ControlTypeProperty, CT.Button))]
                 rect = lambda q: (int(q.X), int(q.Y), int(q.X + q.Width), int(q.Y + q.Height))
-                out.append((rect(r), [rect(q) for q in inner], int(d.Current.NativeWindowHandle)))
+                out.append((rect(r), [rect(q) for q in inner]))
         return out
 
-# ----------------------------------------------------------------- popup window
+# ----------------------------------------------------------------- dock card window
 def inside(pt, r, pad=0):
     return r[0] - pad <= pt[0] < r[2] + pad and r[1] - pad <= pt[1] < r[3] + pad
 
@@ -291,13 +395,11 @@ def monitor_rect(pt):
     user32.GetMonitorInfoW(user32.MonitorFromPoint(W.POINT(*pt), 2), ctypes.byref(mi))
     r = mi.rcMonitor; return (r.left, r.top, r.right, r.bottom)
 
-user32.WindowFromPoint.argtypes = [W.POINT]; user32.WindowFromPoint.restype = W.HWND
-user32.GetAncestor.restype = W.HWND
 user32.SetWindowPos.argtypes = [W.HWND, W.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, W.UINT]
 
 class Api:
-    def __init__(self, media):
-        self._m = media
+    def __init__(self, media, popup=None):
+        self._m, self._p = media, popup
     def state(self):
         return self._m.now()
     def art(self):
@@ -306,19 +408,22 @@ class Api:
     def next(self): self._m.act("next")
     def prev(self): self._m.act("prev")
     def seek(self, sec): self._m.act("seek", sec)
+    def open(self):
+        st = self._m.now()
+        if self._p: self._p.hide()
+        open_app(st.get("app"), st.get("title", ""))
     def colors(self):
         th = sys.modules["theme"]
         key = th.read(th.STATE).strip() if os.path.exists(th.STATE) else "espresso"
         T = th.Tint(th.THEMES.get(key, th.THEMES["espresso"]))
-        return {k: "#" + T.hex6(v) for k, v in
-                dict(deep="120C09", panel="1A120E", line="3B271B", accent="C8A27A", cream="EADBC8", muted="9A8270").items()}
+        return {k: "#" + T.hex6(v) for k, v in dict(deep="120C09", accent="C8A27A", cream="EADBC8").items()}
 
 class Popup:
-    def __init__(self, win, chip):
-        self.win, self.chip = win, chip
-        self.hwnd, self.visible, self.mode, self.rect = None, False, None, (0, 0, 0, 0)
+    def __init__(self, media, chip):
+        self.m, self.chip, self.win = media, chip, None
+        self.hwnd, self.visible, self.rect = None, False, (0, 0, 0, 0)
 
-    def show(self, chip_rect, mode):
+    def show(self, chip_rect):
         if not self.hwnd:
             self.hwnd = user32.FindWindowW(None, TITLE)
             if self.hwnd:  # no taskbar button / Alt+Tab entry, rounded corners
@@ -331,107 +436,105 @@ class Popup:
         w, h = round(CARD_W * s), round(CARD_H * s)
         mon = monitor_rect((cx, chip_rect[1]))
         x = max(mon[0] + 8, min(cx - w // 2, mon[2] - w - 8))
-        y = max(mon[1] + 8, chip_rect[1] - h - round(66 * s))   # clear of Seelen's own tooltip
-        self.rect, self.mode = (x, y, x + w, y + h), mode
-        if self.hwnd:
-            user32.SetWindowPos(self.hwnd, W.HWND(-1), x, y, w, h, 0x0010 | 0x0040)  # TOPMOST, NOACTIVATE, SHOW
+        y = max(mon[1] + 8, chip_rect[1] - h - round(12 * s))
+        self.rect = (x, y, x + w, y + h)
+        self.topmost()
         if not self.visible:
             self.win.show()
             self.win.evaluate_js("window.opening && opening()")
         self.visible = True
 
+    def topmost(self):
+        """Stay above the dock's own tooltip (both are topmost; the last one raised wins)."""
+        if self.hwnd:
+            x, y, r, b = self.rect
+            user32.SetWindowPos(self.hwnd, W.HWND(-1), x, y, r - x, b - y, 0x0010 | 0x0040)   # NOACTIVATE | SHOW
+
     def hide(self):
         if self.visible:
             self.win.hide()
-        self.visible, self.mode = False, None
+        self.visible = False
 
     def loop(self):
-        hover_since, last_in, was_down = None, 0, False
+        hover_since, last_in, was_down, n = None, 0, False, 0
         while True:
             time.sleep(1 / 30)
+            n += 1
             pt = cursor()
             down = bool(user32.GetAsyncKeyState(0x01) & 0x8000)
             pressed, was_down = down and not was_down, down
-            hit = None
-            for rect, buttons, dock in self.chip.chips:
-                if inside(pt, rect):
-                    hit = (rect, buttons); break
-            on_card = self.visible and inside(pt, self.rect, 4)
+            hit = next(((r, b) for r, b in self.chip.chips if inside(pt, r)), None)
+            if self.visible and n % 8 == 0:
+                self.topmost()
             if hit:
                 rect, buttons = hit
-                on_btn = any(inside(pt, b) for b in buttons)
-                if pressed and not on_btn:      # click / tap the chip: open and keep open, or close
-                    if self.mode == "pinned":
-                        self.hide()
-                    else:
-                        self.show(rect, "pinned")
-                    hover_since = None
+                if pressed and not any(inside(pt, b) for b in buttons):   # click / tap the chip: open the player
+                    self.hide()
+                    st = self.m.now()
+                    threading.Thread(target=open_app, args=(st.get("app"), st.get("title", "")), daemon=True).start()
+                    hover_since = time.time() + 3            # don't pop the card straight back up
                     continue
                 hover_since = hover_since or time.time()
-                if not self.visible and time.time() - hover_since > 0.35:
-                    self.show(rect, "hover")
+                if not self.visible and time.time() - hover_since > 0.3:
+                    self.show(rect)
                 last_in = time.time()
                 continue
             hover_since = None
             if not self.visible:
                 continue
-            if on_card or self._in_gap(pt):
+            x0, y0, x1, y1 = self.rect
+            bridge = x0 <= pt[0] < x1 and y1 <= pt[1] < y1 + 60           # the gap between card and chip
+            if inside(pt, self.rect, 4) or bridge:
                 last_in = time.time()
-            elif self.mode == "hover" and time.time() - last_in > 0.45:
+            elif time.time() - last_in > 0.35 or pressed:
                 self.hide()
-            elif self.mode == "pinned" and pressed:
-                self.hide()
-
-    def _in_gap(self, pt):
-        """The strip between the card and the chip, so moving from one to the other doesn't close it."""
-        x0, y0, x1, y1 = self.rect
-        return x0 <= pt[0] < x1 and y1 <= pt[1] < y1 + 150
 
 HTML = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-:root{--deep:#120C09;--panel:#1A120E;--line:#3B271B;--accent:#C8A27A;--cream:#EADBC8;--muted:#9A8270}
+:root{--deep:#120C09;--accent:#C8A27A;--cream:#EADBC8}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden;background:var(--panel);color:var(--cream);font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;
+html,body{height:100%;overflow:hidden;background:var(--deep);color:#fff;font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;
  user-select:none;-webkit-user-select:none}
-body{background:radial-gradient(420px 220px at 0% 0%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%),
- linear-gradient(180deg,color-mix(in srgb,var(--cream) 7%,var(--panel)),var(--deep))}
-#wrap{display:flex;gap:16px;padding:16px;height:100%;transition:opacity .18s,transform .28s cubic-bezier(.16,1,.3,1)}
-#wrap.in{opacity:0;transform:translateY(8px) scale(.98)}
-#art{width:152px;height:152px;flex:none;border-radius:14px;background:var(--line) center/cover no-repeat;
- box-shadow:0 8px 24px -8px #000c,inset 0 0 0 1px color-mix(in srgb,var(--cream) 12%,transparent)}
-#info{flex:1;min-width:0;display:flex;flex-direction:column}
-#title{font:600 16px "Segoe UI Variable Display","Segoe UI";white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
-#artist{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
-#bar{margin-top:auto;position:relative;height:18px;cursor:pointer;touch-action:none}
-#bar .track{position:absolute;left:0;right:0;top:7px;height:4px;border-radius:4px;background:color-mix(in srgb,var(--cream) 18%,transparent)}
-#bar .fill{position:absolute;left:0;top:7px;height:4px;border-radius:4px;background:var(--accent)}
-#bar .knob{position:absolute;top:3px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--cream);
- box-shadow:0 1px 4px #000a;transform:scale(0);transition:transform .15s}
-#bar:hover .knob,#bar.drag .knob{transform:scale(1)}
-#bar:hover .track,#bar.drag .track{top:6px;height:6px}#bar:hover .fill,#bar.drag .fill{top:6px;height:6px}
-#bar.off{pointer-events:none;opacity:.5}
-#times{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:1px}
-#ctl{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:8px}
-button{all:unset;cursor:pointer;display:grid;place-items:center;border-radius:50%;color:var(--cream);transition:transform .12s,background .15s}
-button:hover{background:color-mix(in srgb,var(--cream) 10%,transparent)}button:active{transform:scale(.9)}
-button.sm{width:36px;height:36px}button.big{width:44px;height:44px;background:var(--cream);color:var(--deep)}
-button.big:hover{background:var(--cream);filter:brightness(1.08)}
-button:disabled{opacity:.35;pointer-events:none}
-svg{width:18px;height:18px;fill:currentColor}button.big svg{width:20px;height:20px}
-#empty{position:absolute;inset:0;display:none;place-items:center;color:var(--muted);font-size:13px}
+#bg{position:absolute;inset:-40px;background:var(--deep) center/cover;filter:blur(34px) saturate(1.3);transform:scale(1.15);transition:background-image .4s}
+#bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgb(0 0 0/.38),rgb(0 0 0/.62))}
+#wrap{position:relative;height:100%;padding:14px 16px 12px;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:1fr auto;
+ column-gap:12px;row-gap:10px;transition:opacity .16s,transform .24s cubic-bezier(.16,1,.3,1)}
+#wrap.in{opacity:0;transform:translateY(6px)}
+#art{width:58px;height:58px;border-radius:9px;background:rgb(255 255 255/.08) center/cover;cursor:pointer;
+ box-shadow:0 6px 16px -6px rgb(0 0 0/.7),inset 0 0 0 1px rgb(255 255 255/.10);transition:transform .15s}
+#art:hover{transform:scale(1.04)}
+#meta{min-width:0;align-self:center;cursor:pointer}
+#title{font:600 14px "Segoe UI Variable Display","Segoe UI";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#artist{font-size:12px;color:rgb(255 255 255/.66);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+#meta:hover #title{text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgb(255 255 255/.35)}
+#ctl{display:flex;align-items:center;gap:2px;align-self:center}
+button{all:unset;cursor:pointer;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;color:#fff;transition:background .15s,transform .1s}
+button:hover{background:rgb(255 255 255/.12)}button:active{transform:scale(.88)}
+button:disabled{opacity:.3;pointer-events:none}
+button.pp{width:36px;height:36px}
+svg{width:16px;height:16px;fill:currentColor}button.pp svg{width:20px;height:20px}
+#row{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:10.5px;color:rgb(255 255 255/.6);font-variant-numeric:tabular-nums}
+#row span{min-width:30px}#row span:last-child{text-align:right}
+#bar{flex:1;position:relative;height:14px;cursor:pointer;touch-action:none}
+#bar .t,#bar .f{position:absolute;left:0;top:5px;height:4px;border-radius:4px;transition:height .12s,top .12s}
+#bar .t{right:0;background:rgb(255 255 255/.18)}#bar .f{background:#fff}
+#bar .k{position:absolute;top:2px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgb(0 0 0/.5);
+ transform:scale(0);transition:transform .12s}
+#bar:hover .k,#bar.drag .k{transform:scale(1)}#bar:hover .f,#bar.drag .f{background:var(--accent)}
+#bar:hover .t,#bar:hover .f,#bar.drag .t,#bar.drag .f{top:4.5px;height:5px}
+#bar.off{pointer-events:none;opacity:.45}
+#empty{position:absolute;inset:0;display:none;place-items:center;color:rgb(255 255 255/.6);font-size:13px}
 body.none #wrap{display:none}body.none #empty{display:grid}
 </style></head><body>
+<div id="bg"></div>
 <div id="wrap" class="in">
- <div id="art"></div>
- <div id="info">
-  <div id="title">&nbsp;</div><div id="artist">&nbsp;</div>
-  <div id="bar"><div class="track"></div><div class="fill"></div><div class="knob"></div></div>
-  <div id="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
-  <div id="ctl">
-   <button class="sm" id="prev" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
-   <button class="big" id="pp" title="Play / pause"><svg viewBox="0 0 24 24"><path id="ppi" d="M7 4.5v15l13-7.5z"/></svg></button>
-   <button class="sm" id="next" title="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
-  </div>
+ <div id="art" title="Open the player"></div>
+ <div id="meta" title="Open the player"><div id="title">&nbsp;</div><div id="artist">&nbsp;</div></div>
+ <div id="ctl">
+  <button id="prev" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
+  <button class="pp" id="pp" title="Play / pause"><svg viewBox="0 0 24 24"><path id="ppi" d="M7 4.5v15l13-7.5z"/></svg></button>
+  <button id="next" title="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
  </div>
+ <div id="row"><span id="cur">0:00</span><div id="bar"><div class="t"></div><div class="f"></div><div class="k"></div></div><span id="dur">0:00</span></div>
 </div>
 <div id="empty">Nothing is playing</div>
 <script>
@@ -440,19 +543,19 @@ let st={active:false}, t0=0, artKey=null, dragging=false, dragPos=0, api=null;
 const fmt=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,"0");return h?`${h}:${String(m).padStart(2,"0")}:${x}`:`${m}:${x}`};
 function pos(){return dragging?dragPos:Math.min(st.dur||0,st.pos+(st.playing?(performance.now()-t0)/1000:0))}
 function draw(){
- if(st.active){const p=pos(),f=st.dur?p/st.dur*100:0;$(".fill").style.width=f+"%";$(".knob").style.left=f+"%";$("#cur").textContent=fmt(p)}
+ if(st.active){const p=pos(),f=st.dur?p/st.dur*100:0;$(".f").style.width=f+"%";$(".k").style.left=f+"%";$("#cur").textContent=fmt(p)}
  requestAnimationFrame(draw)}
 async function poll(){
  try{const s=await api.state();st=s;t0=performance.now();
   document.body.classList.toggle("none",!s.active);
-  if(s.active){$("#title").textContent=s.title||"Unknown";$("#artist").textContent=[s.artist,s.album].filter(Boolean).join(" · ")||" ";
+  if(s.active){$("#title").textContent=s.title||"Unknown";$("#artist").textContent=s.artist||" ";
    $("#dur").textContent=s.dur?fmt(s.dur):"";$("#ppi").setAttribute("d",s.playing?PAUSE:PLAY);
    $("#bar").classList.toggle("off",!s.can_seek);$("#next").disabled=!s.can_next;$("#prev").disabled=!s.can_prev;
-   if(s.key!==artKey){artKey=s.key;const a=await api.art();$("#art").style.backgroundImage=a?`url("${a}")`:"none"}}
+   if(s.key!==artKey){artKey=s.key;const a=await api.art(),u=a?`url("${a}")`:"none";$("#art").style.backgroundImage=u;$("#bg").style.backgroundImage=u}}
  }catch(e){}
  setTimeout(poll,document.hidden?1500:400)}
 async function colors(){try{const c=await api.colors();for(const k in c)document.documentElement.style.setProperty("--"+k,c[k])}catch(e){}}
-window.opening=()=>{api=api||(window.pywebview&&pywebview.api);if(!api)return;colors();const w=$("#wrap");w.classList.add("in");setTimeout(()=>w.classList.remove("in"),40);poll()};
+window.opening=()=>{api=api||(window.pywebview&&pywebview.api);if(!api)return;colors();const w=$("#wrap");w.classList.add("in");setTimeout(()=>w.classList.remove("in"),30);poll()};
 const bar=$("#bar");
 function at(e){const r=bar.getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*(st.dur||0)}
 bar.addEventListener("pointerdown",e=>{if(!st.can_seek)return;dragging=true;bar.classList.add("drag");bar.setPointerCapture(e.pointerId);dragPos=at(e)});
@@ -460,6 +563,7 @@ bar.addEventListener("pointermove",e=>{if(dragging)dragPos=at(e)});
 bar.addEventListener("pointerup",async e=>{if(!dragging)return;dragPos=at(e);st.pos=dragPos;t0=performance.now();dragging=false;bar.classList.remove("drag");await api.seek(dragPos)});
 $("#pp").onclick=async()=>{st.playing=!st.playing;st.pos=pos();t0=performance.now();$("#ppi").setAttribute("d",st.playing?PAUSE:PLAY);await api.toggle()};
 $("#next").onclick=()=>api.next();$("#prev").onclick=()=>api.prev();
+$("#art").onclick=$("#meta").onclick=()=>api.open();
 window.addEventListener("pywebviewready",()=>{api=pywebview.api;colors();poll();requestAnimationFrame(draw);$("#wrap").classList.remove("in")});
 </script></body></html>"""
 
@@ -468,8 +572,8 @@ def main():
     media = Media()
     Lyrics(media)
     chip = Chip()
-    win = webview.create_window(TITLE, html=HTML, js_api=Api(media), width=CARD_W, height=CARD_H, frameless=True,
-                                easy_drag=False, resizable=False, on_top=True, hidden=True, focus=False,
-                                background_color="#1A120E", shadow=True)
-    pop = Popup(win, chip)
+    pop = Popup(media, chip)
+    pop.win = webview.create_window(TITLE, html=HTML, js_api=Api(media, pop), width=CARD_W, height=CARD_H, frameless=True,
+                                    easy_drag=False, resizable=False, on_top=True, hidden=True, focus=False,
+                                    background_color="#120C09", shadow=True)
     webview.start(lambda: (time.sleep(1), pop.loop()), gui="edgechromium", private_mode=True)

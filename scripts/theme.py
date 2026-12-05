@@ -275,18 +275,29 @@ def do_rainmeter(T, key, restart):
     skins = os.path.join(documents(), "Rainmeter", "Skins", "Espresso")
     if not os.path.exists(cfg) or not os.path.isdir(skins):
         raise RuntimeError("no Rainmeter shelves set up")
-    import contextlib, io
+    import contextlib, io, ctypes
     gen = os.path.join(HERE, "gen_rainmeter.py")
+    rm = os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Rainmeter", "Rainmeter.exe")
+    marker = os.path.join(HOME, ".config", "espresso", "layout-version")
+    want = re.search(r'LAYOUT_VERSION = "(\w+)"', read(gen)).group(1)
+    fresh = not os.path.exists(marker) or read(marker).strip() != want
+    if fresh:   # new layout: Rainmeter must be closed or it writes the old positions back
+        subprocess.run(["taskkill", "/F", "/IM", "Rainmeter.exe"], capture_output=True, creationflags=NO_WINDOW)
+        time.sleep(1)
     with contextlib.redirect_stdout(io.StringIO()):
-        run_inprocess(read(gen), [gen, cfg], env={"ESPRESSO_SKINS": skins})
+        run_inprocess(read(gen), [gen, cfg] + (["--force-ini"] if fresh else []), env={"ESPRESSO_SKINS": skins})
+    if fresh:
+        write(marker, want)
     for dp, _, fs in os.walk(skins):
         for f in fs:
             if f.endswith((".ini", ".inc")):
                 p = os.path.join(dp, f)
                 write(p, T.text(open(p, encoding="utf-16").read(), "rainmeter"), "utf-16")
-    rm = os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Rainmeter", "Rainmeter.exe")
     if os.path.exists(rm):
-        subprocess.run([rm, "!RefreshApp"], creationflags=NO_WINDOW)
+        if ctypes.windll.user32.FindWindowW("DummyRainWClass", None):
+            subprocess.run([rm, "!RefreshApp"], creationflags=NO_WINDOW)
+        else:
+            spawn([rm])
     return "widgets"
 
 def spawn(cmd):

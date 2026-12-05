@@ -32,8 +32,14 @@ def _dpi_scale():
 
 SKINS = os.environ.get("ESPRESSO_SKINS") or os.path.join(_documents(), "Rainmeter", "Skins", "Espresso")
 INI = os.environ.get("ESPRESSO_INI") or os.path.expandvars(r"%APPDATA%\Rainmeter\Rainmeter.ini")
-COLS, CELL_W, CELL_H, PAD, HEAD, ICON = 5, 100, 104, 22, 58, 60
-CARD_W = COLS * CELL_W + PAD * 2
+
+# ---- layout (logical px; Rainmeter scales by DPI) -------------------------------------------------
+# A calm two-column desktop: clock + compact app shelves on the left, system strip + lyrics on the
+# right, nothing in the middle so the wallpaper breathes.
+M, TOP, GAP = 44, 64, 14                         # screen margin, below the top bar, gap between cards
+COLS, CELL, ICON, PAD, HEAD = 6, 52, 34, 14, 36  # compact shelves: 6 icons a row, no labels
+CARD_W = COLS * CELL + PAD * 2                   # 340
+RIGHT_W = 360                                    # system strip + lyrics card
 
 VARIABLES = """[Variables]
 Cream=234,219,200
@@ -42,12 +48,12 @@ Latte=200,162,122
 Muted=160,136,118
 Font=Segoe UI Variable Display
 FontText=Segoe UI Variable Text
-GlassStroke=255,240,220,34
+GlassStroke=255,240,220,26
 """
 
-def header(name):
+def header(name, update=1000):
     return f"""[Rainmeter]
-Update=1000
+Update={update}
 AccurateText=1
 ContextTitle=Espresso {name}
 
@@ -59,59 +65,49 @@ Information=Coffee liquid-glass desktop suite (espresso-mac-rice)
 @Include=#@#Variables.inc
 """
 
-def card_bg(w, h, r=20):
+def card_bg(w, h, r=16):
+    """Quiet glass: one soft fill, a hairline border and a faint top highlight."""
     return f"""[Bg]
 Meter=Shape
 Shape=Rectangle 0.5,0.5,{w-1},{h-1},{r} | Fill LinearGradient GlassGrad | StrokeWidth 1 | Stroke Color #GlassStroke#
-GlassGrad=90 | 255,244,228,34 ; 0.0 | 34,23,17,150 ; 0.28 | 24,16,12,170 ; 1.0
-Shape2=Line {r},1.5,{w-r},1.5 | StrokeWidth 1 | Stroke Color 255,250,242,70
-Shape3=Rectangle 0,{h-26},{w},26,{r} | Fill LinearGradient Lip | StrokeWidth 0
-Lip=90 | 0,0,0,0 ; 0.0 | 200,162,122,14 ; 1.0
+GlassGrad=90 | 255,244,228,18 ; 0.0 | 26,18,14,120 ; 0.35 | 20,14,11,135 ; 1.0
+Shape2=Line {r},1.5,{w-r},1.5 | StrokeWidth 1 | Stroke Color 255,250,242,40
 """
 
-def title_block(title, count=None):
-    s = f"""[Title]
+def caption(name, text, x, y, size=9, color="#Muted#", extra=""):
+    return f"""[{name}]
 Meter=String
-Text={title}
-X={PAD + 6}
-Y=20
-FontFace=#Font#
-FontWeight=600
-FontSize=13
-FontColor=#Cream#
-AntiAlias=1
-"""
-    if count is not None:
-        s += f"""
-[Count]
-Meter=String
-Text={count}
-X=8R
-Y=24
+Text={text}
+X={x}
+Y={y}
 FontFace=#FontText#
-FontSize=10
-FontColor=#Muted#
+FontWeight=600
+FontSize={size}
+FontColor={color}
+StringCase=Upper
+InlineSetting=CharacterSpacing | 1.2
 AntiAlias=1
-"""
-    return s
+{extra}"""
 
 def shelf(title, items):
     rows = (len(items) + COLS - 1) // COLS
-    h = HEAD + rows * CELL_H + 12
-    out = [header(title), card_bg(CARD_W, h), title_block(title, len(items))]
+    h = HEAD + rows * CELL + PAD - 6
+    out = [header(title), card_bg(CARD_W, h),
+           caption("Title", title, PAD + 2, 13, extra="DynamicVariables=1\n"),
+           caption("Count", str(len(items)), CARD_W - PAD - 2, 13, color="#Muted#,150", extra="StringAlign=Right\n")]
     for i, it in enumerate(items):
-        cx, cy = PAD + (i % COLS) * CELL_W, HEAD + (i // COLS) * CELL_H
-        ix, iy = cx + (CELL_W - ICON) // 2, cy + 4
-        hov = (f"[!ShowMeter H{i}][!SetOption I{i} X {ix-4}][!SetOption I{i} Y {iy-5}]"
-               f"[!SetOption I{i} W {ICON+8}][!SetOption I{i} H {ICON+8}][!SetOption L{i} FontColor #CreamHi#]"
-               f"[!UpdateMeter H{i}][!UpdateMeter I{i}][!UpdateMeter L{i}][!Redraw]")
-        leave = (f"[!HideMeter H{i}][!SetOption I{i} X {ix}][!SetOption I{i} Y {iy}]"
-                 f"[!SetOption I{i} W {ICON}][!SetOption I{i} H {ICON}][!SetOption L{i} FontColor #Cream#,200]"
-                 f"[!UpdateMeter H{i}][!UpdateMeter I{i}][!UpdateMeter L{i}][!Redraw]")
+        cx, cy = PAD + (i % COLS) * CELL, HEAD - 4 + (i // COLS) * CELL
+        ix, iy = cx + (CELL - ICON) // 2, cy + (CELL - ICON) // 2
+        label = it["label"].replace('"', "'")
+        hov = (f"[!ShowMeter H{i}][!SetOption I{i} X {ix-2}][!SetOption I{i} Y {iy-2}][!SetOption I{i} W {ICON+4}][!SetOption I{i} H {ICON+4}]"
+               f'[!SetOption Title Text "{label}"][!SetOption Title FontColor #CreamHi#]'
+               f"[!UpdateMeter H{i}][!UpdateMeter I{i}][!UpdateMeter Title][!Redraw]")
+        leave = (f"[!HideMeter H{i}][!SetOption I{i} X {ix}][!SetOption I{i} Y {iy}][!SetOption I{i} W {ICON}][!SetOption I{i} H {ICON}]"
+                 f'[!SetOption Title Text "{title}"][!SetOption Title FontColor #Muted#]'
+                 f"[!UpdateMeter H{i}][!UpdateMeter I{i}][!UpdateMeter Title][!Redraw]")
         out.append(f"""[H{i}]
 Meter=Shape
-Shape=Rectangle {cx+6},{cy-2},{CELL_W-12},{CELL_H-4},16 | Fill LinearGradient HG{i} | StrokeWidth 1 | Stroke Color 255,240,220,40
-HG{i}=90 | 255,244,228,40 ; 0.0 | 200,162,122,26 ; 1.0
+Shape=Rectangle {cx+3},{cy+3},{CELL-6},{CELL-6},12 | Fill Color 255,240,220,22 | StrokeWidth 1 | Stroke Color 255,240,220,30
 Hidden=1
 
 [I{i}]
@@ -123,23 +119,9 @@ W={ICON}
 H={ICON}
 PreserveAspectRatio=1
 AntiAlias=1
-ToolTipText={it['label']}
 MouseOverAction={hov}
 MouseLeaveAction={leave}
 LeftMouseUpAction=["{it['path']}"]
-
-[L{i}]
-Meter=String
-Text={it['label']}
-X={cx + CELL_W // 2}
-Y={cy + ICON + 12}
-W={CELL_W - 8}
-StringAlign=Center
-ClipString=1
-FontFace=#FontText#
-FontSize=9
-FontColor=#Cream#,200
-AntiAlias=1
 """)
     return "\n".join(out), h
 
@@ -167,88 +149,37 @@ IfTrueAction3={greet("Good afternoon")}
 IfCondition4=(mHour >= 17) && (mHour < 21)
 IfTrueAction4={greet("Good evening")}
 
-[Date]
-Meter=String
-MeasureName=mDate
-X=450
-Y=0
-W=900
-StringAlign=Center
-FontFace=#Font#
-FontWeight=500
-FontSize=20
-FontColor=#Cream#,225
-AntiAlias=1
-InlineSetting=Shadow | 0 | 1 | 6 | 0,0,0,110
-
+{caption("Greet", "Hello" + who, 4, 0, 9, "#Latte#", "InlineSetting2=Shadow | 0 | 1 | 4 | 0,0,0,90\n")}
 [Time]
 Meter=String
 MeasureName=mTime
-X=450
-Y=-6R
-W=900
-StringAlign=Center
+X=0
+Y=6R
 FontFace=#Font#
-FontWeight=250
-FontSize=118
+FontWeight=200
+FontSize=58
 FontColor=#CreamHi#
 AntiAlias=1
-InlineSetting=GradientColor | 90 | 255,248,238,255 ; 0.0 | 222,194,160,255 ; 1.0
-InlineSetting2=Shadow | 0 | 3 | 18 | 0,0,0,120
+InlineSetting=Shadow | 0 | 2 | 12 | 0,0,0,100
 
-[Greet]
+[Date]
 Meter=String
-Text=Hello{who}
-X=450
-Y=-10R
-W=900
-StringAlign=Center
+MeasureName=mDate
+X=4
+Y=-4R
 FontFace=#Font#
+FontWeight=400
 FontSize=13
-FontColor=#Latte#,230
+FontColor=#Cream#,200
 AntiAlias=1
-InlineSetting=Shadow | 0 | 1 | 6 | 0,0,0,110
+InlineSetting=Shadow | 0 | 1 | 4 | 0,0,0,90
 """
 
 def system():
-    w = CARD_W - PAD * 2
-    def bar(i, label, m, y):
-        return f"""[Lbl{i}]
-Meter=String
-Text={label}
-X={PAD + 2}
-Y={y}
-FontFace=#FontText#
-FontWeight=600
-FontSize=10
-FontColor=#Muted#
-AntiAlias=1
-
-[Val{i}]
-Meter=String
-MeasureName={m}
-Text=%1%
-Percentual=1
-NumOfDecimals=0
-X={CARD_W - PAD - 2}
-Y={y}
-StringAlign=Right
-FontFace=#FontText#
-FontWeight=600
-FontSize=10
-FontColor=#Cream#
-AntiAlias=1
-
-[Bar{i}]
-Meter=Shape
-X={PAD}
-Y={y + 22}
-DynamicVariables=1
-Shape=Rectangle 0,0,{w},6,3 | Fill Color 255,240,220,22 | StrokeWidth 0
-Shape2=Rectangle 0,0,(Clamp([{m}:%],2,100)*{w}/100),6,3 | Fill LinearGradient BG{i} | StrokeWidth 0
-BG{i}=0 | 164,123,85,255 ; 0.0 | 230,203,168,255 ; 1.0
-"""
-    return "\n".join([header("System"), card_bg(CARD_W, 196), """[mCPU]
+    """One slim strip: three columns, each a label, a value and a hairline bar."""
+    w, h = RIGHT_W, 66
+    col = (w - PAD * 2 - 24) // 3
+    out = [header("System"), card_bg(w, h), """[mCPU]
 Measure=CPU
 
 [mRAM]
@@ -266,41 +197,135 @@ Measure=Calc
 Formula=Clamp(mGPU,0,100)
 MinValue=0
 MaxValue=100
-""", title_block("System"), bar(0, "CPU", "mCPU", 60), bar(1, "MEMORY", "mRAM", 98), bar(2, "GPU", "mGPUv", 136)]), 196
-
-def lyrics(w=1000):
-    """Synced lyrics, driven by `Espresso.exe --media` (it sets Song/Prev/Cur/Next with bangs)."""
-    line = lambda name, y, size, color, weight=400: f"""[{name}]
+"""]
+    for i, (label, m) in enumerate((("CPU", "mCPU"), ("RAM", "mRAM"), ("GPU", "mGPUv"))):
+        x = PAD + i * (col + 12)
+        out.append(caption(f"L{i}", label, x, 13, 8) + f"""
+[V{i}]
 Meter=String
-Text=#{name}#
+MeasureName={m}
+Text=%1%
+Percentual=1
+NumOfDecimals=0
+X={x + col}
+Y=11
+StringAlign=Right
+FontFace=#FontText#
+FontWeight=600
+FontSize=10
+FontColor=#Cream#
+AntiAlias=1
+
+[B{i}]
+Meter=Shape
+X={x}
+Y=40
 DynamicVariables=1
-X={w // 2}
+Shape=Rectangle 0,0,{col},3,1.5 | Fill Color 255,240,220,26 | StrokeWidth 0
+Shape2=Rectangle 0,0,(Clamp([{m}:%],3,100)*{col}/100),3,1.5 | Fill Color #Latte# | StrokeWidth 0
+""")
+    return "\n".join(out), h
+
+def lyrics(w=RIGHT_W, h=440):
+    """Spotify-style lyrics card. `Espresso.exe --media` fills it: the card colour comes from the album
+    art, sung lines are dim white, the current line white, upcoming lines dark; it scrolls as you listen."""
+    top = 78                                   # lyrics start below the header
+    lines = []
+    for n in range(7):
+        y = f"({top + 14}+#Shift#)" if n == 0 else "14R"
+        lines.append(f"""[L{n}]
+Meter=String
+Text=#L{n}#
+DynamicVariables=1
+Container=Clip
+X=22
 Y={y}
-W={w - 40}
-StringAlign=Center
+W={w - 44}
+ClipString=2
+FontFace=#Font#
+FontWeight=700
+FontSize=17
+FontColor=#C{n}#
+AntiAlias=1
+""")
+    return header("Lyrics", -1) + f"""
+[Variables]
+Bg=58,40,30
+Bg2=30,21,16
+Title=
+Artist=
+Art=
+Shift=0
+L0=
+L1=
+L2=
+L3=
+L4=
+L5=
+L6=
+C0=255,255,255,120
+C1=255,255,255,150
+C2=255,255,255,255
+C3=0,0,0,190
+C4=0,0,0,190
+C5=0,0,0,190
+C6=0,0,0,190
+
+[Card]
+Meter=Shape
+DynamicVariables=1
+Shape=Rectangle 0,0,{w},{h},18 | Fill LinearGradient G | StrokeWidth 0
+G=90 | #Bg#,255 ; 0.0 | #Bg2#,255 ; 1.0
+Shape2=Rectangle 0.5,0.5,{w-1},{h-1},18 | Fill Color 0,0,0,0 | StrokeWidth 1 | Stroke Color 255,255,255,26
+
+[ArtMask]
+Meter=Shape
+X=18
+Y=18
+Shape=Rectangle 0,0,44,44,8 | Fill Color 255,255,255,255 | StrokeWidth 0
+
+[Art]
+Meter=Image
+ImageName=#Art#
+DynamicVariables=1
+Container=ArtMask
+W=44
+H=44
+PreserveAspectRatio=2
+
+[Title]
+Meter=String
+Text=#Title#
+DynamicVariables=1
+X=74
+Y=20
+W={w - 96}
 ClipString=1
 FontFace=#Font#
-FontWeight={weight}
-FontSize={size}
-FontColor={color}
-StringEffect=Shadow
-FontEffectColor=0,0,0,150
+FontWeight=700
+FontSize=12
+FontColor=255,255,255,255
 AntiAlias=1
-"""
-    return header("Lyrics").replace("Update=1000", "Update=-1") + f"""
-[Variables]
-Song=
-Prev=
-Cur=
-Next=
 
-[Hit]
-Meter=Image
-W={w}
-H=176
-SolidColor=0,0,0,1
+[Artist]
+Meter=String
+Text=#Artist#
+DynamicVariables=1
+X=74
+Y=2R
+W={w - 96}
+ClipString=1
+FontFace=#FontText#
+FontSize=10
+FontColor=255,255,255,170
+AntiAlias=1
 
-""" + line("Song", 0, 11, "#Latte#", 600) + line("Prev", 34, 15, "#Cream#,120") +         line("Cur", 64, 28, "#CreamHi#", 600) + line("Next", 122, 15, "#Cream#,120")
+[Clip]
+Meter=Shape
+Shape=Rectangle 0,{top},{w},{h - top - 14},0 | Fill LinearGradient Fade | StrokeWidth 0
+Fade=90 | 255,255,255,0 ; 0.0 | 255,255,255,255 ; 0.06 | 255,255,255,255 ; 0.82 | 255,255,255,0 ; 1.0
+
+""" + "\n".join(lines)
 
 def write(rel, text):
     p = os.path.join(SKINS, rel)
@@ -308,21 +333,20 @@ def write(rel, text):
     with open(p, "w", encoding="utf-16") as f:  # UTF-16 so Rainmeter reads non-ASCII names
         f.write(text)
 
+LAYOUT_VERSION = "2"   # bump when positions change, so existing installs get the new layout once
+
 def main():
     cfg = json.load(open(sys.argv[1], encoding="utf-8"))
     force = "--force-ini" in sys.argv
-    sw, M, TOP, GAP = int(cfg.get("screen_width", 2560)), 56, 110, 24
+    sw = int(cfg.get("screen_width", 2560))
     # Rainmeter scales skins AND positions by the system DPI, so lay out in its
     # scaled units: logical screen width = physical width / scale.
     sc = float(cfg.get("scale") or _dpi_scale())
     sw = round(sw / sc)
-    cw = CARD_W
     write("@Resources/Variables.inc", VARIABLES)
     write("Clock/Clock.ini", clock(cfg.get("name", "")))
-    write("Lyrics/Lyrics.ini", lyrics(max(480, min(1000, sw - 2 * (M + cw + GAP)))))  # fits between the side panels
-    cols = {"L": TOP, "R": TOP}
-    layout = {"Espresso\\Clock": dict(WindowX="50%", WindowY="96", AnchorX="50%"),
-              "Espresso\\Lyrics": dict(WindowX="50%", WindowY="64%", AnchorX="50%")}
+    layout = {"Espresso\\Clock": dict(WindowX=str(M), WindowY=str(TOP))}
+    y = TOP + 150                                  # shelves start under the clock
     for n, g in enumerate(cfg["groups"]):
         for it in g["items"]:
             if not os.path.exists(os.path.join(SKINS, "@Resources", "icons", it["icon"])):
@@ -330,14 +354,14 @@ def main():
         folder = "".join(ch for ch in g["title"] if ch.isalnum()) or f"Group{n}"
         txt, h = shelf(g["title"], g["items"])
         write(f"{folder}/{folder}.ini", txt)
-        side = (g.get("side") or ("L" if cols["L"] <= cols["R"] else "R")).upper()[0]
-        x = M if side == "L" else sw - M - cw
-        layout[f"Espresso\\{folder}"] = dict(WindowX=str(x), WindowY=str(cols[side]))
-        cols[side] += h + GAP
+        layout[f"Espresso\\{folder}"] = dict(WindowX=str(M), WindowY=str(y))
+        y += h + GAP
     txt, h = system()
     write("System/System.ini", txt)
-    side = (cfg.get("system_side") or ("L" if cols["L"] <= cols["R"] else "R")).upper()[0]
-    layout["Espresso\\System"] = dict(WindowX=str(M if side == "L" else sw - M - cw), WindowY=str(cols[side]))
+    rx = sw - M - RIGHT_W
+    layout["Espresso\\System"] = dict(WindowX=str(rx), WindowY=str(TOP))
+    write("Lyrics/Lyrics.ini", lyrics())
+    layout["Espresso\\Lyrics"] = dict(WindowX=str(rx), WindowY=str(TOP + h + GAP))
 
     if os.path.exists(INI) and not force:
         print("Rainmeter.ini exists; load the skins from Rainmeter Manage, or rerun with --force-ini")
