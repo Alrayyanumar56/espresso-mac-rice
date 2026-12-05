@@ -100,20 +100,22 @@ Included in Setup (**Double-click clear top bar**).
 
 Espresso Studio has a **Layouts** page and a **Widgets** page.
 
-- **Widget versions:** Clock (Classic, Hero, Stack, Line, Dial, Digital, Calendar), System (Strip, Rings, Text, Graph, Numbers), Lyrics (Floating, Stage, Card, Karaoke, Side), App panels (Compact, Labelled, Row) and **Weather** (Glance, Card). Each can also be hidden.
-- **16 layouts** combine versions and arrange them on screen: **Espresso**, **Zen**, **Studio**, **Cinema**, **Night Owl**, **Gallery**, **Dashboard**, **Concert**, **Minimal**, **Observatory**, **Morning**, **Terminal**, **Weekend**, **Radio**, **Focus** and **Workbench**.
+- **Widget versions:** Clock (Classic, Hero, Stack, Line, Dial, Digital, Calendar, Words), System (Strip, Rings, Text, Graph, Numbers), Lyrics (Floating, Stage, Card, Karaoke, Side), App panels (Compact, Labelled, Row) and **Weather** (Glance, Card). Each can also be hidden.
+- **21 layouts** combine versions and arrange them on screen: **Espresso**, **Zen**, **Studio**, **Cinema**, **Night Owl**, **Gallery**, **Dashboard**, **Concert**, **Minimal**, **Observatory**, **Morning**, **Terminal**, **Weekend**, **Radio**, **Focus**, **Workbench**, **Lounge**, **Retro**, **Breeze**, **Command** and **Poet**.
 - **Make your own:** change any widget, then **Save as layout**. **Export** your layouts to a file and **Import** a friend's.
 - **Weather** comes from [wttr.in](https://wttr.in) (no account; it finds your city from your connection) and refreshes every 20 minutes.
 
 ## 🖼️ Wallpapers & themes
 
-- **29 original wallpaper styles**, generated in your theme's colours at any resolution. **Save an 8K copy** renders 7680×4320.
-  - Scenes: Hills, Peaks, Pines, Dunes, Horizon, Moonlit, Skyline, Luna, Orbit, Aurora
-  - Abstract: Tide, Marble, Smoke, Orb, Silk, Ribbons, Mesh, Glass, Bloom, Nebula, Galaxy
-  - Graphic: Bauhaus, Halftone, Prism, Contour, Flow, Soundwave, Rain, Paper
+- **36 original wallpaper styles**, generated in your theme's colours at any resolution. **Save an 8K copy** renders 7680×4320.
+  - Scenes: Hills, Peaks, Pines, Dunes, Horizon, Moonlit, Skyline, Luna, Orbit, Aurora, Clouds, Retro, Ripple
+  - Abstract: Tide, Marble, Smoke, Orb, Silk, Ribbons, Mesh, Glass, Bloom, Nebula, Galaxy, Lava, Neon
+  - Graphic: Bauhaus, Halftone, Prism, Contour, Flow, Soundwave, Rain, Paper, Mosaic, Seventies
 - **Change by itself:** a new wallpaper every hour or every day (Wallpapers page).
-- **46 themes**, each paired with a wallpaper, with filters (Warm, Nature, Cool, Violet, Neutral), search and **Surprise me**.
-  Espresso, Matcha, Midnight, Rosé, Lavender, Graphite, Ocean, Ember, Crimson, Forest, Frost, Sakura, Dusk, Borealis, Sahara, Nordic, Cosmos, Velvet, Citrus, Lagoon, Peony, Obsidian, Neon, Sage, Amber, Sonoma, Glacier, Mocha, Cherry, Mint, Coral, Plum, Tokyo, Polar, Indigo, Jade, Saffron, Slate, Rust, Orchid, Teal, Mauve, Cobalt, Olive, Moonstone and Lo-fi.
+- **53 themes**, each paired with a wallpaper, with filters (Warm, Nature, Cool, Violet, Neutral), search and **Surprise me**.
+  Espresso, Matcha, Midnight, Rosé, Lavender, Graphite, Ocean, Ember, Crimson, Forest, Frost, Sakura, Dusk, Borealis, Sahara, Nordic, Cosmos, Velvet, Citrus, Lagoon, Peony, Obsidian, Neon, Sage, Amber, Sonoma, Glacier, Mocha, Cherry, Mint, Coral, Plum, Tokyo, Polar, Indigo, Jade, Saffron, Slate, Rust, Orchid, Teal, Mauve, Cobalt, Olive, Moonstone, Lo-fi, Synthwave, Magma, Cathedral, Groovy, Nimbus, Koi and Electric.
+- **Create theme:** pick a main colour, intensity, a second colour and a wallpaper, with a live preview. Your themes can be edited or deleted later.
+- **Day & night:** switch to one theme in the morning and another in the evening, by the clock.
 - Switching themes takes about a second.
 
 ## 🎵 Now Playing & lyrics
