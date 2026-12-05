@@ -100,7 +100,8 @@ h2{font:600 13px "Segoe UI Variable Text";color:var(--dim);text-transform:upperc
 .ver .t{padding:9px 12px 11px}.ver .t b{font-size:13.5px}.ver .t p{margin:2px 0 0;color:var(--dim);font-size:12px;line-height:1.35}
 .wsec.off .vers{opacity:.4;pointer-events:none}
 .layoutbar{display:flex;align-items:center;gap:12px;background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:18px}
-.layoutbar .lt{flex:1}.layoutbar .lt small{display:block;color:var(--faint);font-size:11px;text-transform:uppercase;letter-spacing:.8px}
+.layoutbar .lt{flex:1}.layoutbar.off select,.layoutbar.off input[type=time]{opacity:.45}
+input[type=time].field{color-scheme:dark}.layoutbar .lt small{display:block;color:var(--faint);font-size:11px;text-transform:uppercase;letter-spacing:.8px}
 /* version mini art */
 .pv .clk{font:200 34px "Segoe UI Variable Display";color:#fff}
 .pv .clk.big{font-size:44px;font-weight:100}
@@ -235,6 +236,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   <div class="ph"><div><h1>Themes</h1><p class="sub">Recolours everything at once: top bar, dock, accent, widgets, apps, keyboard lighting and the wallpaper.</p></div>
    <button class="btn ghost" id="tcreate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Create theme</button>
    <button class="btn ghost" id="tsurprise"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>Surprise me</button></div>
+  <div class="layoutbar" id="sched"><div class="lt"><small>Day &amp; night</small><b>Switch themes by the clock</b></div>
+   <label class="switch"><input type="checkbox" id="schon"><i></i></label>
+   <span class="hint">Day</span><select class="field" id="schday" style="min-width:130px"></select><input class="field" type="time" id="schdayat" style="min-width:0;width:110px">
+   <span class="hint">Night</span><select class="field" id="schnight" style="min-width:130px"></select><input class="field" type="time" id="schnightat" style="min-width:0;width:110px"></div>
   <div class="tools" id="tchips"><input class="field" id="tq" placeholder="Search themes"><span class="count" id="tcount"></span></div>
   <div class="grid" id="tgrid"></div>
  </section>
@@ -338,7 +343,7 @@ function filterThemes(){const q=$("#tq").value.trim().toLowerCase();let n=0;
 $("#tq").oninput=filterThemes;
 $("#tsurprise").onclick=()=>{const pool=S.themes.filter(t=>t.key!==S.current&&(fam==="all"||family(t)===fam));
  const t=pool[Math.floor(Math.random()*pool.length)];const c=$(`#tgrid .card[data-key="${t.key}"]`);if(c){c.scrollIntoView({block:"center",behavior:"smooth"});c.click()}};
-function renderThemes(){renderChips();$("#tgrid").replaceChildren(...S.themes.map(t=>{
+function renderThemes(){renderChips();renderSchedule();$("#tgrid").replaceChildren(...S.themes.map(t=>{
  const c=el("div",{className:"card"+(t.key===S.current?" on":"")},
   el("div",{className:"img",style:`background-image:url(/thumb?theme=${t.key}&style=auto)`}),
   el("div",{className:"meta"},el("div",{className:"cardrow"},el("b",{textContent:t.title}),el("div",{className:"sw"},...t.swatches.map(s=>el("i",{style:`background:${s}`})))),
@@ -351,6 +356,14 @@ function renderThemes(){renderChips();$("#tgrid").replaceChildren(...S.themes.ma
    el("button",{textContent:"Edit",onclick:e=>{e.stopPropagation();openMaker(t)}}),
    el("button",{textContent:"Delete",onclick:async e=>{e.stopPropagation();await api("/api/usertheme-delete",{key:t.key});pill("Deleted",t.title,true);load()}})))}
  return c}));filterThemes()}
+/* ---------- day & night ---------- */
+function renderSchedule(){const c=S.schedule||{};const opts=()=>S.themes.map(t=>el("option",{value:t.key,textContent:t.title}));
+ $("#schday").replaceChildren(...opts());$("#schnight").replaceChildren(...opts());
+ $("#schon").checked=!!c.on;$("#schday").value=c.day;$("#schnight").value=c.night;$("#schdayat").value=c.day_at;$("#schnightat").value=c.night_at;
+ $("#sched").classList.toggle("off",!c.on)}
+function saveSchedule(apply){const b={on:$("#schon").checked,day:$("#schday").value,night:$("#schnight").value,day_at:$("#schdayat").value||"07:00",night_at:$("#schnightat").value||"19:00",apply};
+ S.schedule=b;api("/api/schedule",b).then(r=>pill(b.on?"Day & night on":"Day & night off",b.on?`It's ${r.period} now: switching within a minute`:"",true))}
+$("#schon").onchange=()=>saveSchedule(true);["#schday","#schnight","#schdayat","#schnightat"].forEach(i=>$(i).onchange=()=>saveSchedule(true));
 /* ---------- theme maker ---------- */
 let mkKey=null,mkT=0;
 const hsl=h=>`hsl(${h},55%,55%)`;

@@ -215,7 +215,8 @@ class H(http.server.BaseHTTPRequestHandler):
             return self._send(200, {"themes": themes, "current": cur, "style": theme.current_style(), "styles": styles,
                                     "accent": "#" + T.hex6("C8A27A"), "deep": "#" + T.hex6("120C09"), "panel": "#" + T.hex6("1A120E"),
                                     "line": "#" + T.hex6("3B271B"), "cream": "#" + T.hex6("EADBC8"),
-                                    "customs": customs, "shelves": shelves, "job": JOB, "rotate": rotate_cfg().get("every", "off")})
+                                    "customs": customs, "shelves": shelves, "job": JOB, "rotate": rotate_cfg().get("every", "off"),
+                                    "schedule": {k: v for k, v in schedule_cfg().items() if k != "done"}})
         if u.path == "/api/widgets":
             return self._send(200, widget_state())
         if u.path == "/ui.css" or u.path == "/ui.js":
@@ -305,6 +306,14 @@ class H(http.server.BaseHTTPRequestHandler):
                 if current_theme() == key:
                     run_job("Switching to Espresso", lambda: theme.apply("espresso", background=True))
             return self._send(200, {"ok": True})
+        if u.path == "/api/schedule":
+            b = self._json(); cfg = schedule_cfg()
+            for k in ("on", "day", "night", "day_at", "night_at"):
+                if k in b: cfg[k] = b[k]
+            cfg["done"] = time.strftime("%Y-%m-%d") + ":" + schedule_period(cfg) if not b.get("apply") else ""
+            os.makedirs(os.path.dirname(SCHEDULE), exist_ok=True)
+            json.dump(cfg, open(SCHEDULE, "w", encoding="utf-8"))
+            return self._send(200, {"ok": True, "period": schedule_period(cfg)})
         if u.path == "/api/rotate":
             cfg = rotate_cfg(); cfg["every"] = self._json().get("every", "off"); cfg["last"] = time.time()
             save_rotate(cfg)
@@ -447,13 +456,46 @@ def rotate(force=False):
     cfg.update(i=i, last=time.time()); save_rotate(cfg)
     print(f"  ✓ {wm.STYLES[styles[i]][0]}")
 
+SCHEDULE = os.path.join(HOME, ".config", "espresso", "schedule.json")
+
+def schedule_cfg():
+    try:
+        return {"on": False, "day": "sonoma", "night": "midnight", "day_at": "07:00", "night_at": "19:00",
+                **json.load(open(SCHEDULE, encoding="utf-8"))}
+    except (OSError, ValueError):
+        return {"on": False, "day": "sonoma", "night": "midnight", "day_at": "07:00", "night_at": "19:00"}
+
+def schedule_period(cfg, now=None):
+    t = time.localtime(now or time.time()); m = t.tm_hour * 60 + t.tm_min
+    mins = lambda s: int(s[:2]) * 60 + int(s[3:5])
+    d, n = mins(cfg["day_at"]), mins(cfg["night_at"])
+    is_day = d <= m < n if d < n else not (n <= m < d)
+    return "day" if is_day else "night"
+
+def schedule_tick():
+    """Day & night: switch theme once when the period changes (a manual switch in between is respected)."""
+    cfg = schedule_cfg()
+    if not cfg.get("on"):
+        return
+    period = schedule_period(cfg)
+    stamp = time.strftime("%Y-%m-%d") + ":" + period
+    if cfg.get("done") == stamp:
+        return
+    key = cfg[period]
+    cfg["done"] = stamp
+    json.dump(cfg, open(SCHEDULE, "w", encoding="utf-8"))
+    if key in theme.THEMES and key != current_theme():
+        exe = [sys.executable] + ([] if getattr(sys, "frozen", False) else [os.path.abspath(__file__)])
+        subprocess.Popen(exe + ["--theme", key], creationflags=NO_WINDOW)
+
 def rotate_loop():
     while True:
-        try:
-            rotate()
-        except Exception:
-            pass
-        time.sleep(600)
+        for fn in (schedule_tick, rotate):
+            try:
+                fn()
+            except Exception:
+                pass
+        time.sleep(60)
 
 def export_8k():
     key = current_theme(); st = theme.style_for(key)
