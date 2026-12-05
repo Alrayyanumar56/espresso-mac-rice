@@ -274,6 +274,56 @@ def step_optimize(opts):
         winreg.SetValueEx(k, "GameDVR_Enabled", 0, winreg.REG_DWORD, 0)
     print("    Windows ads/tips off, advertising ID off, background game recording off")
 
+RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
+APPROVED = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+
+def autostart_entries():
+    """Run-key name -> command for every Espresso piece that is installed and needs starting at login.
+    Seelen UI isn't listed: it starts itself through its own scheduled task."""
+    e = {}
+    rm = os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Rainmeter", "Rainmeter.exe")
+    if os.path.exists(rm): e["Rainmeter"] = f'"{rm}"'
+    flow = os.path.join(LOCAL, "FlowLauncher", "Flow.Launcher.exe")
+    if os.path.exists(flow): e["Flow.Launcher"] = f'"{flow}"'
+    ql = os.path.join(LOCAL, "Programs", "QuickLook", "QuickLook.exe")
+    if os.path.exists(ql): e["QuickLook"] = f'"{ql}" /autorun'
+    if os.path.exists(os.path.join(ESP, "topbar_toggle.py")): e["EspressoTopbar"] = exe_cmd("--topbar")
+    if os.path.exists(os.path.join(ESP, "espresso_rgb.py")): e["EspressoRGB"] = exe_cmd("--rgb")
+    return e
+
+def ensure_autostart(force=False):
+    """Add missing startup entries (HKCU only, so no admin prompt). With force, also re-enable
+    entries switched off in Task Manager > Startup apps. Returns the names it changed."""
+    import winreg
+    changed = []
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN) as run, winreg.CreateKey(winreg.HKEY_CURRENT_USER, APPROVED) as ok:
+        for name, cmd in autostart_entries().items():
+            try:
+                winreg.QueryValueEx(run, name)
+            except FileNotFoundError:
+                winreg.SetValueEx(run, name, 0, winreg.REG_SZ, cmd); changed.append(name)
+            if force:
+                try:
+                    flag = winreg.QueryValueEx(ok, name)[0]
+                    if flag and flag[0] & 1:          # odd first byte = disabled in Task Manager
+                        winreg.SetValueEx(ok, name, 0, winreg.REG_BINARY, b"\x02" + b"\x00" * 11)
+                        if name not in changed: changed.append(name)
+                except FileNotFoundError:
+                    pass
+    return changed
+
+def step_autostart(opts):
+    names = autostart_entries()
+    if not names:
+        print("    nothing installed yet to start"); return
+    ensure_autostart(force=True)
+    rm = names.get("Rainmeter")
+    code, out = sh("Get-Process Rainmeter -ErrorAction SilentlyContinue | Select -First 1 -Expand Id", 30)
+    if rm and not out.strip():
+        subprocess.Popen(rm.strip('"'))
+    print("    starts with Windows: " + ", ".join(n.replace("Espresso", "Espresso ").replace("Flow.Launcher", "Flow Launcher")
+                                                 for n in names) + " (Seelen UI starts itself)")
+
 STEPS = [
     ("apps",     "Install the apps",            "Seelen UI (top bar + dock), Flow Launcher, QuickLook, prompt tools, font", True,  False, step_apps),
     ("look",     "Colours & wallpaper",         "Dark mode, latte accent, coffee wallpaper and lock screen",               True,  False, step_look),
@@ -285,7 +335,8 @@ STEPS = [
     ("rgb",      "RGB sync",                    "Corsair (iCUE) keyboards follow the theme",          True,  False, step_rgb),
     ("topbar",   "Double-click clear top bar",  "Double-click the top bar to make it clear",                               True,  False, step_topbar),
     ("shortcut", "Shortcuts",                   "Espresso and theme entries in the Start menu",                             True,  False, step_shortcuts),
-    ("optimize", "Light clean-up",              "Turn off Windows ads, tips and background game recording",                 False, False, step_optimize),
+    ("autostart","Start with Windows",          "Widgets, launcher and helpers come back by themselves after a restart",   True,  False, step_autostart),
+    ("optimize", "Light clean-up",             "Turn off Windows ads, tips and background game recording",                 False, False, step_optimize),
 ]
 
 def run(selected, opts):

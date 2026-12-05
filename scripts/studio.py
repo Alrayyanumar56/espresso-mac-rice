@@ -15,7 +15,7 @@ LOCAL = os.environ["LOCALAPPDATA"]
 CACHE = os.path.join(LOCAL, "Espresso", "studio-cache")
 NO_WINDOW = 0x08000000
 
-APP_VERSION = "1.1.2"
+APP_VERSION = "1.1.3"
 
 def skill_dir():
     if getattr(sys, "frozen", False):
@@ -238,8 +238,19 @@ def daemon(script):
         raise SystemExit(f"{p} missing: run Setup first")
     theme.run_inprocess(theme.read(p), [p])
 
+def heal_autostart():
+    """Quietly put back missing startup entries for people who already ran Setup (never asks, never admin)."""
+    try:
+        import setup_steps
+        if os.path.exists(setup_steps.DONE):
+            setup_steps.ensure_autostart()
+    except Exception:
+        pass
+
 def main():
     args = sys.argv[1:]
+    if args[:1] != ["--theme"]:
+        threading.Thread(target=heal_autostart, daemon=True).start()
     if args[:1] == ["--rgb"]:
         return daemon("espresso_rgb.py")
     if args[:1] == ["--topbar"]:

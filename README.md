@@ -28,6 +28,7 @@ Make Windows 11 look like a polished MacBook with frosted "liquid glass" and 11 
 | 🖱️ **Mac cursors & shortcuts** | macOS pointers, Spotlight search on **Alt + Space**, spacebar file preview |
 | 💻 **Matching apps** | Windows Terminal, PowerShell, VS Code, Flow Launcher, Chrome |
 | 🌈 **RGB sync** | Corsair (iCUE) keyboards follow the theme |
+| 🔁 **Starts with Windows** | Widgets, launcher and helpers come back by themselves after a restart (no admin needed) |
 | ⚡ **Speed-up (optional)** | Turns off junk that slows startup, with an undo |
 
 ---
@@ -121,6 +122,7 @@ Included in Setup (tick **RGB sync**). It detects your devices automatically.
 
 ## ❓ Common problems
 
+- **Widgets or launcher missing after a restart:** open Espresso once (it repairs startup by itself), or run Setup → **Start with Windows**.
 - **Close/minimize buttons slide under the top bar:** this happens after Explorer restarts.
   Quit and reopen Seelen UI (or re-run **Top bar & dock** in Espresso's Setup tab).
 - **Widgets don't appear:** make sure Rainmeter is running (Start → Rainmeter).
