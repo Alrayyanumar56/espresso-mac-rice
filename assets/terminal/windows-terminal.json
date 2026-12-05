@@ -1,0 +1,68 @@
+{
+  "schemes": [
+    {
+      "name": "Espresso",
+      "background": "#1A120E",
+      "foreground": "#EADBC8",
+      "cursorColor": "#C8A27A",
+      "selectionBackground": "#4E3424",
+      "black": "#2A1C15",
+      "red": "#C9705F",
+      "green": "#A3B07A",
+      "yellow": "#E0B872",
+      "blue": "#8FA6B8",
+      "purple": "#B48AA0",
+      "cyan": "#8FB5A8",
+      "white": "#EADBC8",
+      "brightBlack": "#6B5446",
+      "brightRed": "#E08A78",
+      "brightGreen": "#BCC894",
+      "brightYellow": "#F0CC8C",
+      "brightBlue": "#A9BED0",
+      "brightPurple": "#CCA3B8",
+      "brightCyan": "#A8CCC0",
+      "brightWhite": "#FFF6EA"
+    }
+  ],
+  "themes": [
+    {
+      "name": "Espresso",
+      "window": {
+        "applicationTheme": "dark",
+        "useMica": true,
+        "rainbowFrame": false
+      },
+      "tab": {
+        "background": "#1A120EFF",
+        "unfocusedBackground": "#1A120EFF",
+        "showCloseButton": "hover"
+      },
+      "tabRow": {
+        "background": "#140E0BFF",
+        "unfocusedBackground": "#140E0BFF"
+      }
+    }
+  ],
+  "theme": "Espresso",
+  "profiles.defaults": {
+    "colorScheme": "Espresso",
+    "font": {
+      "face": "JetBrainsMono Nerd Font",
+      "size": 12,
+      "cellHeight": "1.25"
+    },
+    "opacity": 88,
+    "useAcrylic": true,
+    "padding": "18, 14, 18, 14",
+    "cursorShape": "bar",
+    "antialiasingMode": "cleartype",
+    "intenseTextStyle": "bright"
+  },
+  "top-level": {
+    "useAcrylicInTabRow": true,
+    "showTabsInTitlebar": true,
+    "initialCols": 110,
+    "initialRows": 30,
+    "centerOnLaunch": true
+  }
+}

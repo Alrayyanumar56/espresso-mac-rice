@@ -1,0 +1,122 @@
+---
+name: espresso-mac-rice
+description: Turn a Windows 11 PC into a polished macOS-style desktop with coffee/espresso accents and liquid-glass UI — Seelen UI top bar + magnifying dock, frosted Explorer, latte accent, mac cursors, Spotlight-style launcher, themed Terminal/VS Code/Chrome, desktop app shelves + clock widgets, and a safe startup clean-up. Use when the user asks for the "espresso", "coffee mac", "mac look on Windows" rice, or to reapply/repair it.
+---
+
+# Espresso Mac Rice (Windows 11)
+
+Coffee premium accents + macOS feel + liquid glass. Everything is reversible and
+per-user unless noted. Read the whole file before starting; the **Gotchas** section
+is the difference between "amazing" and "glitchy".
+
+## Palette
+espresso `#1A120E` · deep `#120C09` · roast `#4E3424` · coffee `#6F4E37` ·
+caramel `#A47B55` · **latte accent `#C8A27A`** · cream `#EADBC8`
+
+## Ground rules
+- Work in this order, check each step by screenshot (DPI-aware capture, see below), **once**.
+  Do not loop re-verifying something that already works; users find that annoying.
+- Anything needing admin (UAC) is **handed to the user** as a file to double-click/run as admin.
+  Don't try to self-elevate or work around a refused elevation.
+- Ask before: changing startup apps they may rely on, hiding desktop icons, publishing anything.
+- Back up before overwriting (scripts here do: `*.espresso-bak`, `Documents\espresso-backup`).
+- Keep title bars neutral. Coloured title bars read as "old Windows".
+
+## Steps
+
+### 0. Detect the machine
+`winget --version`, Python 3 + Pillow/numpy (`pip install pillow numpy`), primary resolution
+and per-monitor DPI (secondary monitors are often 96 dpi vs 120/144 on the main one), and
+whether the shell is elevated (usually not).
+
+### 1. Wallpaper + colours + lock screen
+- `python -I assets/wallpaper/wall.py "%USERPROFILE%\Pictures\Wallpapers\coffee-waves.jpg"`
+  (edit `W, H` in wall.py to the primary resolution; a 2560×1440 copy ships in assets).
+- `powershell -File scripts/apply-colors.ps1` → dark mode, latte accent palette, neutral title
+  bars, wallpaper, lock screen. Restart Explorer afterwards (`Stop-Process -Name explorer`).
+
+### 2. Apps (one winget call each, `--scope user` where possible)
+`Seelen.SeelenUI`, `Flow-Launcher.Flow-Launcher`, `QL-Win.QuickLook`, `JanDeDobbeleer.OhMyPosh`,
+`Fastfetch-cli.Fastfetch`. Font: `oh-my-posh font install JetBrainsMono` (the winget Nerd Font
+package has no user-scope installer). Run installs in the background.
+
+### 3. Cursors
+`powershell -File scripts/install-cursors.ps1`
+
+### 4. Seelen UI (top bar + dock)
+Launch Seelen once (so `%APPDATA%\com.seelen.seelen-ui` exists), then
+`powershell -File scripts/install-seelen-theme.ps1`. Settings shipped:
+window manager off (no tiling surprises), wallpaper manager off (it overrides the wallpaper),
+top bar `hideMode: Never` (reserves space so maximised windows' caption buttons aren't
+covered), dock `hideMode: OnOverlap` (mac auto-hide: maximised apps get full height, dock slides
+back when the cursor hits the bottom edge).
+
+### 5. Terminal, shell, VS Code, Flow Launcher
+`python -I scripts/merge_configs.py all` — merges, never wipes. Flow needs one prior launch
+so its Settings.json exists. Hotkey becomes Alt+Space.
+
+### 6. Explorer liquid glass (admin, user runs it)
+Download the latest `Release_x64.zip` from github.com/Maplespe/ExplorerBlurMica, extract to
+`%LOCALAPPDATA%\ExplorerBlurMica`, copy `assets/explorer/config.ini` over theirs (acrylic,
+espresso tint `a=105`), then have the **user** run `register.cmd` (UAC). Undo = `uninstall.cmd`.
+Verify registration with `reg query HKLM\SOFTWARE\Classes\CLSID /s /f ExplorerBlurMica /d`
+(fast) — never enumerate HKCR\CLSID in PowerShell (it hangs for minutes).
+
+### 7. Chrome (user loads it)
+`assets/chrome` is an unpacked theme: chrome://extensions → Developer mode → Load unpacked.
+
+### 8. Desktop shelves + clock (Rainmeter)
+Rainmeter's installer is machine-wide; the user runs it (rainmeter.net or GitHub release).
+Before or after install:
+1. `powershell -File scripts/extract-icons.ps1` → icons + `name|path|icon` lines.
+2. You (Claude) categorise those into groups (Games / Apps / Dev & Tools …), friendly labels,
+   write `shelves.json` (`{"name": "<first name or empty>", "screen_width": W, "groups": [...]}`).
+3. `python -I scripts/gen_rainmeter.py shelves.json` (add `--force-ini` only if the user has no
+   Rainmeter layout to keep). Low-res icons (e.g. tiny 32 px ones) look bad; normalise/trim
+   with Pillow or draw a simple replacement.
+4. Only after the shelves render: offer to hide desktop icons (right-click desktop → View →
+   Show desktop icons toggles it back). Never move or delete the user's shortcuts — the
+   shelves launch them in place. Users want apps visible, not buried in folders.
+
+### 9. Optional
+- Wallpaper Engine: Open from File → `assets/wallpaper-engine/index.html` (animated waves, 30 fps cap).
+- Startup clean-up (step below).
+
+### 10. Optimise (ask first)
+- Big win = startup apps. Disable via
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run`, value
+  `03 00 00 00` + 8-byte FILETIME (exactly what Task Manager writes, user can re-enable there).
+  Good candidates: Edge/Chrome auto-launch, Docker Desktop, Riot/Epic launchers, uTorrent Web.
+  Keep what they use daily (Discord, Steam, RGB/fan software, VPN, cloud sync).
+- User-level: ContentDeliveryManager suggestions off, advertising ID off, Start recommendations
+  off, GameDVR background capture off. Don't disable background apps globally (breaks Store-app
+  notifications such as WhatsApp).
+- Services need admin: hand over `assets/optimize/optimize-services-ADMIN.cmd`
+  (DiagTrack, dmwappushservice, MapsBroker, RetailDemo, AMD AUEP startup) + the UNDO script.
+  Leave SysMain/WSearch alone.
+
+## Gotchas (learned the hard way)
+- **Seelen widgets are separate transparent WebView2 windows.** `backdrop-filter` can't see the
+  desktop, only burns GPU. Fake glass with tint + gradients + inset rims (see `shared.css`).
+- **Clipping:** the dock window is tall (~350 px) with no window region; icons were clipped by CSS
+  ancestors. `*:has(.weg-item){overflow:visible}` fixes it. Hover magnify uses `--mx/--my/--ms`
+  set on `.weg-item-drag-container` (static → no hover flicker); siblings via `+` and `:has(+ …)`.
+- **Bounce** uses the individual `translate` property so it composes with the hover `transform`.
+- **Auto-hide:** Seelen's hide/reveal waits for the `:root` opacity transition to finish. Keep a
+  real one (`1 → 0.99`, 260 ms) or the dock never reveals. While hidden, keep the dock partly in
+  place (opacity 0, `translateY(45%)`) — reveal is triggered by the cursor touching it.
+- **Preview close glitch:** live thumbnails are released the moment hiding starts — exit must be a
+  ~70 ms root fade only; no transforms, transparent image backgrounds.
+- **Per-monitor size:** use `@media (max-resolution: 1.05dppx)` to override
+  `--config-item-size` (e.g. 36px) on a 96-dpi secondary screen.
+- Seelen settings enums are PascalCase strings (`"Never"`, `"OnOverlap"`, `"Always"`).
+- Seelen data/settings live in `%APPDATA%\com.seelen.seelen-ui`; restart = kill `seelen-ui` and
+  start `shell:AppsFolder\<AppID from Get-StartApps>`.
+- Screenshots: call `SetProcessDpiAwarenessContext(-4)` first or captures are cropped at 125%+.
+- Cursor refresh: `SystemParametersInfo(SPI_SETCURSORS, 0, NULL, 0)` — fWinIni=3 fails.
+- Rainmeter .ini files are written UTF-16 so names like "Rocket League®" survive.
+
+## Undo
+`Documents\espresso-backup\*.reg` (double-click), `*.espresso-bak` next to merged configs,
+Seelen `settings.backup.json` / `espresso-backup-*` folders, ExplorerBlurMica `uninstall.cmd`,
+`optimize-services-UNDO.cmd`, Task Manager → Startup apps.

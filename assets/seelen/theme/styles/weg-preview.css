@@ -1,0 +1,63 @@
+.weg-item-preview-container {
+  background: var(--glass-spec), var(--glass-sheen), rgb(24 16 12 / 0.86) !important;
+  box-shadow: var(--glass-edge), 0 10px 26px -8px rgb(0 0 0 / 0.55);
+  border-radius: 18px;
+  padding: 8px;
+  transform-origin: 50% 100%;
+  animation: preview-in 260ms var(--spring) both;
+}
+@keyframes preview-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.94); }
+  to   { opacity: 1; transform: none; }
+}
+/* Closing: Seelen releases the live thumbnails as soon as hiding starts, so any
+   slow exit shows them blanking. Keep the exit a single, very short opacity fade
+   driven by :root, and remove everything that could flash underneath. */
+:root { transition: opacity 80ms ease-out !important; }
+:root[data-widget-hidden] { transition-duration: 70ms !important; }
+:root[data-widget-hidden] .weg-item-preview-container,
+:root[data-widget-hidden] .weg-item-preview {
+  animation: none !important;
+  transition: none !important;
+  pointer-events: none;
+}
+:root[data-widget-hidden] .weg-item-preview-image-container {
+  background-color: transparent !important;
+}
+:root[data-widget-hidden] .weg-preview-placeholder { visibility: hidden; }
+
+.weg-item-preview {
+  position: relative;
+  background: rgb(255 240 220 / 0.04) !important;
+  box-shadow: inset 0 1px 0 rgb(255 250 242 / 0.12), inset 0 0 0 1px rgb(255 240 220 / 0.06) !important;
+  border-radius: 13px !important;
+  transform: translateZ(0);
+  transition: background-color 140ms var(--snap), box-shadow 140ms var(--snap), transform 300ms var(--spring);
+  animation: preview-item-in 300ms var(--spring) both;
+}
+.weg-item-preview:nth-child(2) { animation-delay: 30ms; }
+.weg-item-preview:nth-child(3) { animation-delay: 60ms; }
+.weg-item-preview:nth-child(4) { animation-delay: 90ms; }
+.weg-item-preview:nth-child(n+5) { animation-delay: 120ms; }
+@keyframes preview-item-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+.weg-item-preview:hover {
+  background: rgb(200 162 122 / 0.14) !important;
+  box-shadow: inset 0 1px 0 rgb(255 250 242 / 0.22), inset 0 0 0 1px rgb(200 162 122 / 0.30) !important;
+  transform: scale(1.015);
+}
+.weg-item-preview:active { transform: scale(0.985); transition-duration: 90ms; }
+
+.weg-item-preview-image-container {
+  border-radius: 9px !important;
+  background-color: rgb(0 0 0 / 0.35) !important;
+}
+.weg-item-preview-image { transition: opacity 160ms var(--snap); }
+.weg-item-preview-title { color: var(--cream); font-weight: 600; }
+.weg-item-preview-topbar button {
+  border-radius: 50%;
+  transition: background-color 120ms var(--snap), transform 160ms var(--spring);
+}
+.weg-item-preview-topbar button:hover { background-color: rgb(201 112 95 / 0.85); transform: scale(1.08); }

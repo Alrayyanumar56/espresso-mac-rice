@@ -1,0 +1,58 @@
+:root {
+  --espresso-900: #120c09;
+  --espresso-800: #1a120e;
+  --espresso-700: #2a1c15;
+  --coffee: #6f4e37;
+  --caramel: #a47b55;
+  --latte: #c8a27a;
+  --cream: #eadbc8;
+
+  /* Liquid glass recipe (no backdrop-filter: widgets are separate transparent windows) */
+  --glass-tint: rgb(28 19 14 / 0.52);
+  --glass-sheen: linear-gradient(180deg,
+      rgb(255 244 228 / 0.20) 0%,
+      rgb(255 244 228 / 0.07) 38%,
+      rgb(255 244 228 / 0.02) 62%,
+      rgb(0 0 0 / 0.12) 100%);
+  --glass-spec: radial-gradient(120% 90% at 18% -10%, rgb(255 248 238 / 0.22), transparent 55%);
+  --glass-edge:
+    inset 0 1px 0 0 rgb(255 250 242 / 0.38),
+    inset 0 -1px 0 0 rgb(0 0 0 / 0.30),
+    inset 0 0 0 1px rgb(255 240 220 / 0.10),
+    inset 0 0 18px 0 rgb(200 162 122 / 0.08);
+  --glass-drop: 0 12px 34px -6px rgb(0 0 0 / 0.55), 0 2px 8px rgb(0 0 0 / 0.30);
+
+  --spring: cubic-bezier(0.34, 1.45, 0.55, 1);
+  --snap: cubic-bezier(0.2, 0.9, 0.25, 1);
+
+  --slu-std-fg-color: var(--cream);
+  --slu-std-fg-secondary-color: #cdb8a0;
+  --slu-std-fg-muted-color: #9a8270;
+  --slu-std-bg-dark-color: var(--espresso-900);
+  --slu-std-bg-color: var(--espresso-800);
+  --slu-std-bg-light-color: var(--espresso-700);
+  --slu-std-ui-color: var(--latte);
+  --slu-std-ui-fg-color: var(--espresso-900);
+  --slu-std-ui-hover-color: #d9b892;
+  --slu-std-ui-hover-overlay: rgb(255 236 210 / 0.12);
+  --slu-std-ui-pressed-overlay: rgb(255 236 210 / 0.20);
+  --slu-std-ui-selected-overlay: rgb(200 162 122 / 0.14);
+  font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* snappier widget show/hide */
+:root { transition: opacity 110ms var(--snap); }
+
+.slu-std-popover {
+  background: var(--glass-spec), var(--glass-sheen), rgb(26 18 14 / 0.86);
+  box-shadow: var(--glass-edge), var(--glass-drop);
+  border-radius: 16px;
+  transform-origin: 50% 100%;
+  animation: glass-pop 170ms var(--spring);
+}
+
+@keyframes glass-pop {
+  from { opacity: 0; transform: translateY(6px) scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}

@@ -1,0 +1,40 @@
+/* Clean modern menu bar: flat translucent espresso, hairline edge, no gradients */
+.ft-bar {
+  background: rgb(20 14 11 / 0.72) !important;
+  box-shadow: inset 0 -1px 0 rgb(255 240 220 / 0.07) !important;
+  color: rgb(242 232 220);
+  font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.005em;
+  -webkit-font-smoothing: antialiased;
+}
+.ft-bar[data-has-margin="true"] {
+  box-shadow: inset 0 0 0 1px rgb(255 240 220 / 0.08), 0 8px 24px -8px rgb(0 0 0 / 0.5) !important;
+}
+.ft-bar-item {
+  opacity: 0.92;
+}
+.ft-bar-item.ft-bar-item-clickable {
+  border-radius: 6px;
+  padding-inline: 2px;
+  transition: background-color 120ms var(--snap), opacity 120ms var(--snap);
+}
+.ft-bar-item.ft-bar-item-clickable:hover {
+  background-color: rgb(255 240 220 / 0.10);
+  opacity: 1;
+}
+.ft-bar-item.ft-bar-item-clickable:active {
+  background-color: rgb(255 240 220 / 0.16);
+}
+.ft-bar-item-content img { filter: none; }
+.ft-bar-item-content .ft-image-mask { background-color: rgb(242 232 220); }
+.ft-bar-item-badge {
+  background: var(--latte);
+  color: var(--espresso-900);
+}
+
+/* secondary 900p monitor: slightly smaller type to match */
+@media (max-resolution: 1.05dppx) {
+  .ft-bar { font-size: 12px; }
+}

@@ -1,0 +1,14 @@
+id: "@local/espresso"
+metadata:
+  displayName: Espresso Liquid Glass
+  description: Coffee premium accents, macOS liquid-glass feel
+  tags:
+    - toolbar
+    - weg
+styles:
+  "@seelen/fancy-toolbar": !include styles/toolbar.css
+  "@seelen/weg": !include styles/weg.css
+  "@seelen/weg-preview": !include styles/weg-preview.css
+  "@seelen/context-menu": !include styles/context-menu.css
+  "@seelen/tooltip": !include styles/tooltip.css
+sharedStyles: !include styles/shared.css
