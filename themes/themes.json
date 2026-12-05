@@ -1,80 +1,172 @@
 {
-  "_doc": "Each theme re-tints the coffee master palette. hue = target hue in degrees (null = original coffee), sat = saturation multiplier. Shades keep their lightness, so contrast stays identical.",
+  "_doc": "Each theme re-tints the coffee master palette. hue = target hue in degrees (null = original coffee), sat = saturation multiplier. Shades keep their lightness, so contrast stays identical. wall = the theme's own wallpaper style (walls.py); hue2/sat2 = second hue for multi-colour wallpapers.",
   "espresso": {
     "title": "Espresso",
     "emoji": "☕",
     "hue": null,
     "sat": 1.0,
-    "blurb": "warm coffee browns, latte accent"
+    "blurb": "warm coffee browns, latte accent",
+    "wall": "dunes"
   },
   "matcha": {
     "title": "Matcha",
     "emoji": "🍵",
     "hue": 98,
     "sat": 0.62,
-    "blurb": "soft tea greens"
+    "blurb": "soft tea greens",
+    "wall": "topo"
   },
   "midnight": {
     "title": "Midnight",
     "emoji": "🌙",
     "hue": 218,
     "sat": 0.85,
-    "blurb": "deep navy with a steel-blue accent"
+    "blurb": "deep navy with a steel-blue accent",
+    "wall": "orbit"
   },
   "rose": {
     "title": "Rosé",
     "emoji": "🌸",
     "hue": 346,
     "sat": 0.72,
-    "blurb": "dusty rose and blush"
+    "blurb": "dusty rose and blush",
+    "wall": "silk"
   },
   "lavender": {
     "title": "Lavender",
     "emoji": "💜",
     "hue": 266,
     "sat": 0.62,
-    "blurb": "muted violets"
+    "blurb": "muted violets",
+    "wall": "glass"
   },
   "graphite": {
     "title": "Graphite",
     "emoji": "🩶",
     "hue": 215,
     "sat": 0.1,
-    "blurb": "near-neutral greys, minimal"
+    "blurb": "near-neutral greys, minimal",
+    "wall": "ribbons"
   },
   "ocean": {
     "title": "Ocean",
     "emoji": "🌊",
     "hue": 188,
     "sat": 0.72,
-    "blurb": "deep teal and sea glass"
+    "blurb": "deep teal and sea glass",
+    "wall": "ribbons"
   },
   "ember": {
     "title": "Ember",
     "emoji": "🔥",
     "hue": 12,
     "sat": 1.15,
-    "blurb": "copper and terracotta"
+    "blurb": "copper and terracotta",
+    "wall": "horizon"
   },
   "crimson": {
     "title": "Crimson",
     "emoji": "🍷",
     "hue": 354,
     "sat": 0.95,
-    "blurb": "wine reds"
+    "blurb": "wine reds",
+    "wall": "mesh"
   },
   "forest": {
     "title": "Forest",
     "emoji": "🌲",
     "hue": 140,
     "sat": 0.55,
-    "blurb": "pine and moss"
+    "blurb": "pine and moss",
+    "wall": "topo"
   },
   "frost": {
     "title": "Frost",
     "emoji": "❄️",
     "hue": 202,
     "sat": 0.42,
-    "blurb": "icy, desaturated blue-grey"
+    "blurb": "icy, desaturated blue-grey",
+    "wall": "glass"
+  },
+  "sakura": {
+    "title": "Sakura",
+    "emoji": "🌸",
+    "hue": 338,
+    "sat": 0.7,
+    "hue2": 18,
+    "wall": "glass",
+    "blurb": "blossom pinks over warm peach"
+  },
+  "dusk": {
+    "title": "Dusk",
+    "emoji": "🌆",
+    "hue": 262,
+    "sat": 0.62,
+    "hue2": 18,
+    "wall": "horizon",
+    "blurb": "violet sky, a low amber sun"
+  },
+  "borealis": {
+    "title": "Borealis",
+    "emoji": "🌌",
+    "hue": 168,
+    "sat": 0.78,
+    "hue2": 222,
+    "wall": "nebula",
+    "blurb": "northern-light teals and blues"
+  },
+  "sahara": {
+    "title": "Sahara",
+    "emoji": "🏜️",
+    "hue": 34,
+    "sat": 1.15,
+    "hue2": 14,
+    "wall": "dunes",
+    "blurb": "sunlit sand and terracotta"
+  },
+  "nordic": {
+    "title": "Nordic",
+    "emoji": "🏔️",
+    "hue": 208,
+    "sat": 0.4,
+    "hue2": 188,
+    "wall": "topo",
+    "blurb": "cool slate and glacier blue"
+  },
+  "cosmos": {
+    "title": "Cosmos",
+    "emoji": "🪐",
+    "hue": 236,
+    "sat": 0.82,
+    "hue2": 290,
+    "wall": "orbit",
+    "blurb": "deep indigo with a violet glow"
+  },
+  "velvet": {
+    "title": "Velvet",
+    "emoji": "🍷",
+    "hue": 328,
+    "sat": 0.8,
+    "hue2": 275,
+    "wall": "silk",
+    "blurb": "wine-red satin and plum"
+  },
+  "citrus": {
+    "title": "Citrus",
+    "emoji": "🍋",
+    "hue": 46,
+    "sat": 1.05,
+    "hue2": 22,
+    "wall": "ribbons",
+    "blurb": "golden yellow and tangerine"
+  },
+  "lagoon": {
+    "title": "Lagoon",
+    "emoji": "🏝️",
+    "hue": 182,
+    "sat": 0.85,
+    "hue2": 150,
+    "wall": "mesh",
+    "blurb": "turquoise water, sea-glass green"
   }
 }

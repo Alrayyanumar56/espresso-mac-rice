@@ -131,7 +131,7 @@ def do_seelen(T, key, restart):
     if os.path.exists(mode_file) and read(mode_file).strip() == "clear":   # keep double-click clear mode
         tb = os.path.join(root, "styles", "toolbar.css")
         write(tb, read(tb).rstrip() + "\n\n" + read(os.path.join(A, "seelen", "theme", "topbar-clear.css")))
-    if restart:
+    if restart == "full":                       # Seelen reloads theme CSS live; restart only when asked
         app = ps("(Get-StartApps | ? Name -eq 'Seelen UI' | Select -First 1).AppID")
         subprocess.run(["taskkill", "/F", "/IM", "seelen-ui.exe"], capture_output=True, creationflags=NO_WINDOW)
         time.sleep(2)
@@ -159,7 +159,20 @@ def do_accent(T, key, restart):
     return "#" + accent
 
 def current_style():
-    return read(STYLE_STATE).strip() if os.path.exists(STYLE_STATE) else "waves"
+    """'auto' = each theme's own wallpaper style; or a fixed style; or 'custom:<path>'."""
+    return read(STYLE_STATE).strip() if os.path.exists(STYLE_STATE) else "auto"
+
+def style_for(key):
+    s = current_style()
+    return THEMES[key].get("wall", "dunes") if s == "auto" else s
+
+def screen_size():
+    import ctypes
+    try:
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    except Exception:
+        pass
+    return ctypes.windll.user32.GetSystemMetrics(0), ctypes.windll.user32.GetSystemMetrics(1)
 
 def wallpaper_path(key, style):
     d = os.path.join(HOME, "Pictures", "Wallpapers")
@@ -170,6 +183,13 @@ def wallpaper_path(key, style):
 
 def render_wallpaper(key, style):
     import ctypes
+    if style == "auto":
+        style = style_for(key)
+    if style not in ("waves", "aurora", "minimal"):        # the generated gallery (walls.py)
+        sys.path.insert(0, HERE)
+        import walls
+        w, h = screen_size()
+        return walls.save_for(key, THEMES[key], style, w, h)
     out = wallpaper_path(key, style)
     if os.path.exists(out):
         return out
@@ -201,7 +221,7 @@ def do_wallpaper(T, key, restart):
     style = current_style()
     if style.startswith("custom:"):
         return "kept your custom wallpaper"
-    out = render_wallpaper(key, style)
+    out = render_wallpaper(key, style_for(key))
     set_wallpaper(out)
     return os.path.basename(out) + " (+ lock screen)"
 
@@ -376,10 +396,16 @@ def apply(key, restart=True):
     if key not in THEMES or key.startswith("_"):
         sys.exit(f"unknown theme '{key}'. Try: python theme.py list")
     t = THEMES[key]; T = Tint(t)
-    print(f"{t['emoji']}  Switching to {t['title']}…")
-    for name, fn in TARGETS:
-        step(name, lambda fn=fn: fn(T, key, restart))
+    print(f"Switching to {t['title']}…")
     write(STATE, key)
+    # independent targets run side by side; the widgets go last (they capture stdout while rebuilding)
+    from concurrent.futures import ThreadPoolExecutor
+    later = [x for x in TARGETS if x[1] is do_rainmeter]
+    with ThreadPoolExecutor(6) as pool:
+        for f in [pool.submit(step, name, lambda fn=fn: fn(T, key, restart)) for name, fn in TARGETS if fn is not do_rainmeter]:
+            f.result()
+    for name, fn in later:
+        step(name, lambda fn=fn: fn(T, key, restart))
     print(f"Done. {t['title']} is live.")
 
 def install_shortcuts():
