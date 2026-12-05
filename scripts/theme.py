@@ -1,0 +1,310 @@
+"""Switch the whole Espresso Mac Rice to another colour theme.
+
+    python theme.py list
+    python theme.py <name>            # e.g. matcha, midnight, rose, lavender, graphite, espresso
+    python theme.py <name> --no-restart   (skip restarting Seelen/Flow/RGB)
+    python theme.py install-shortcuts     # Start-menu entries "Theme - <name>" (Flow Launcher finds them)
+
+The coffee assets in this skill are the master copy. Every coffee-family colour
+(hue ~5-50 deg, not grey) is re-tinted to the theme's hue, keeping its lightness, so
+contrast and polish stay identical. Semantic colours (terminal ANSI red/green/...)
+are left alone.
+"""
+import colorsys, json, os, re, shutil, subprocess, sys, tempfile, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SKILL = os.path.dirname(HERE)
+A = os.path.join(SKILL, "assets")
+THEMES = json.load(open(os.path.join(SKILL, "themes", "themes.json"), encoding="utf-8"))
+HOME = os.path.expanduser("~")
+APPDATA, LOCAL = os.environ["APPDATA"], os.environ["LOCALAPPDATA"]
+STATE = os.path.join(HOME, ".config", "espresso", "current-theme")
+NO_WINDOW = 0x08000000
+
+# ---------------------------------------------------------------- colour maths
+class Tint:
+    def __init__(self, theme):
+        self.hue, self.sat = theme.get("hue"), theme.get("sat", 1.0)
+
+    def rgb(self, r, g, b):
+        if self.hue is None:
+            return r, g, b
+        h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+        if s < 0.06 or not (5 / 360 <= h <= 50 / 360):   # greys and non-coffee hues stay
+            return r, g, b
+        nh = ((self.hue + (h * 360 - 28)) % 360) / 360   # keep the small hue spread of the shades
+        ns = min(1.0, s * self.sat)
+        nr, ng, nb = colorsys.hls_to_rgb(nh, l, ns)
+        return round(nr * 255), round(ng * 255), round(nb * 255)
+
+    def hex6(self, h):
+        r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+        return "%02X%02X%02X" % self.rgb(r, g, b)
+
+    # -- text recolouring ---------------------------------------------------
+    def text(self, s, kind="generic"):
+        if self.hue is None:
+            return s
+        if kind == "xaml":   # #AARRGGBB or #RRGGBB
+            s = re.sub(r"#([0-9A-Fa-f]{2})([0-9A-Fa-f]{6})(?![0-9A-Fa-f])", lambda m: "#" + m[1] + self.hex6(m[2]), s)
+            s = re.sub(r"#([0-9A-Fa-f]{6})(?![0-9A-Fa-f])", lambda m: "#" + self.hex6(m[1]), s)
+            return s
+        # #RRGGBB / #RRGGBBAA (CSS order)
+        s = re.sub(r"#([0-9A-Fa-f]{6})((?:[0-9A-Fa-f]{2})?)(?![0-9A-Fa-f])", lambda m: "#" + self.hex6(m[1]) + m[2], s)
+        # rgb(r g b / a)  and  rgb(r, g, b)
+        s = re.sub(r"rgb\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)", lambda m: "rgb(%d %d %d" % self.rgb(*map(int, m.groups())), s)
+        # ANSI truecolour 38;2;r;g;b
+        s = re.sub(r"38;2;(\d+);(\d+);(\d+)", lambda m: "38;2;%d;%d;%d" % self.rgb(*map(int, m.groups())), s)
+        if kind == "py":     # (r, g, b) tuples
+            s = re.sub(r"\((\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})\)",
+                       lambda m: "(%d, %d, %d)" % self.rgb(*map(int, m.groups())), s)
+        if kind == "rainmeter":
+            s = "\n".join(self._rm_line(l) for l in s.split("\n"))
+        return s
+
+    def _rm_line(self, line):
+        def tri(m):
+            v = list(map(int, m.groups()))
+            return "%d,%d,%d" % self.rgb(*v) if max(v) <= 255 else m[0]
+        pat = r"(?<![\d.])(\d{1,3}),(\d{1,3}),(\d{1,3})(?![\d.])"
+        if line.lstrip().startswith("Shape") and "|" in line:   # geometry before the first |
+            head, tail = line.split("|", 1)
+            return head + "|" + re.sub(pat, tri, tail)
+        return re.sub(pat, tri, line)
+
+    def json_colors(self, obj, skip=re.compile(r"ansi|^(bright)?(red|green|yellow|blue|purple|cyan|magenta)$", re.I)):
+        if isinstance(obj, dict):
+            return {k: (v if isinstance(v, str) and skip.search(k) else self.json_colors(v)) for k, v in obj.items()}
+        if isinstance(obj, list):
+            return [self.json_colors(v) for v in obj]
+        if isinstance(obj, str):
+            return self.text(obj)
+        return obj
+
+# ---------------------------------------------------------------- helpers
+def read(p): return open(p, encoding="utf-8-sig").read()
+def write(p, s, enc="utf-8"):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    open(p, "w", encoding=enc).write(s)
+def ps(cmd): return subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True, creationflags=NO_WINDOW).stdout.strip()
+def load_jsonc(p):
+    t = re.sub(r"(?m)^\s*//.*$", "", read(p)); t = re.sub(r",(\s*[}\]])", r"\1", t); return json.loads(t)
+def documents():
+    import ctypes
+    from ctypes import wintypes
+    buf = ctypes.create_unicode_buffer(wintypes.MAX_PATH)
+    ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf)
+    return buf.value
+
+def step(name, fn):
+    try:
+        msg = fn()
+        print(f"  ✓ {name}" + (f": {msg}" if msg else ""))
+    except Exception as e:
+        print(f"  · {name}: skipped ({e})")
+
+# ---------------------------------------------------------------- targets
+def do_seelen(T, key, restart):
+    root = os.path.join(APPDATA, "com.seelen.seelen-ui", "themes", "espresso")
+    if not os.path.isdir(os.path.dirname(root)):
+        raise RuntimeError("Seelen UI not set up")
+    for f in os.listdir(os.path.join(A, "seelen", "theme", "styles")):
+        write(os.path.join(root, "styles", f), T.text(read(os.path.join(A, "seelen", "theme", "styles", f))))
+    if restart:
+        app = ps("(Get-StartApps | ? Name -eq 'Seelen UI' | Select -First 1).AppID")
+        subprocess.run(["taskkill", "/F", "/IM", "seelen-ui.exe"], capture_output=True, creationflags=NO_WINDOW)
+        time.sleep(2)
+        if app:
+            subprocess.Popen(["explorer.exe", f"shell:AppsFolder\\{app}"])
+        return "restarted"
+
+def do_accent(T, key, restart):
+    import winreg, ctypes
+    base = ['F0DFC8', 'E6CBA8', 'D6B48E', 'C8A27A', 'A47B55', '7A5238', '4E3424', '8B5E3C']
+    pal = [T.hex6(h) for h in base]
+    data = b"".join(bytes([int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 0]) for h in pal)
+    abgr = lambda h: 0xFF000000 | int(h[4:6], 16) << 16 | int(h[2:4], 16) << 8 | int(h[0:2], 16)
+    argb = lambda h, a=0xC4: a << 24 | int(h, 16)
+    accent, start = pal[3], pal[6]
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent") as k:
+        winreg.SetValueEx(k, "AccentPalette", 0, winreg.REG_BINARY, data)
+        winreg.SetValueEx(k, "AccentColorMenu", 0, winreg.REG_DWORD, abgr(accent))
+        winreg.SetValueEx(k, "StartColorMenu", 0, winreg.REG_DWORD, abgr(start))
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\DWM") as k:
+        winreg.SetValueEx(k, "AccentColor", 0, winreg.REG_DWORD, abgr(accent))
+        winreg.SetValueEx(k, "ColorizationColor", 0, winreg.REG_DWORD, argb(accent))
+        winreg.SetValueEx(k, "ColorizationAfterglow", 0, winreg.REG_DWORD, argb(accent))
+    ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, "ImmersiveColorSet", 2, 3000, None)
+    return "#" + accent
+
+def do_wallpaper(T, key, restart):
+    import ctypes
+    out = os.path.join(HOME, "Pictures", "Wallpapers", f"{key}-waves.jpg")
+    if key == "espresso" and os.path.exists(os.path.join(HOME, "Pictures", "Wallpapers", "coffee-waves.jpg")):
+        out = os.path.join(HOME, "Pictures", "Wallpapers", "coffee-waves.jpg")
+    if not os.path.exists(out):
+        src = T.text(read(os.path.join(A, "wallpaper", "wall.py")))
+        w, h = ctypes.windll.user32.GetSystemMetrics(0), ctypes.windll.user32.GetSystemMetrics(1)
+        try:
+            ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+            w, h = ctypes.windll.user32.GetSystemMetrics(0), ctypes.windll.user32.GetSystemMetrics(1)
+        except Exception:
+            pass
+        src = re.sub(r"W, H = \d+, \d+", f"W, H = {w}, {h}", src)
+        tmp = os.path.join(tempfile.mkdtemp(), "wall_theme.py"); write(tmp, src)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        subprocess.run([sys.executable, tmp, out], check=True, capture_output=True, creationflags=NO_WINDOW)
+    ctypes.windll.user32.SystemParametersInfoW(20, 0, out, 3)
+    ps(f"""Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$t1=([System.WindowsRuntimeSystemExtensions].GetMethods() | ? {{ $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' }})[0]
+$t2=([System.WindowsRuntimeSystemExtensions].GetMethods() | ? {{ $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' }})[0]
+[Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]|Out-Null; [Windows.System.UserProfile.LockScreen,Windows.System.UserProfile,ContentType=WindowsRuntime]|Out-Null
+$f=$t1.MakeGenericMethod([Windows.Storage.StorageFile]).Invoke($null,@([Windows.Storage.StorageFile]::GetFileFromPathAsync('{out}'))); $f.Wait()
+$t2.Invoke($null,@([Windows.System.UserProfile.LockScreen]::SetImageFileAsync($f.Result))).Wait()""")
+    return os.path.basename(out) + " (+ lock screen)"
+
+def do_terminal(T, key, restart):
+    import glob
+    p = glob.glob(os.path.join(LOCAL, r"Packages\Microsoft.WindowsTerminal_*\LocalState\settings.json"))[0]
+    s, a = load_jsonc(p), json.load(open(os.path.join(A, "terminal", "windows-terminal.json")))
+    name = "Espresso" if key == "espresso" else f"Espresso {THEMES[key]['title']}"
+    sch = T.json_colors(a["schemes"][0]); sch["name"] = name
+    thm = T.json_colors(a["themes"][0]); thm["name"] = name
+    s["schemes"] = [x for x in s.get("schemes", []) if x.get("name") != name] + [sch]
+    s["themes"] = [x for x in s.get("themes", []) if x.get("name") != name] + [thm]
+    s["theme"] = name
+    s.setdefault("profiles", {}).setdefault("defaults", {})["colorScheme"] = name
+    write(p, json.dumps(s, indent=4))
+    return name
+
+def do_shell(T, key, restart):
+    write(os.path.join(HOME, ".config", "coffee", "espresso.omp.json"), T.text(read(os.path.join(A, "terminal", "espresso.omp.json"))))
+    ff = os.path.join(HOME, ".config", "fastfetch")
+    write(os.path.join(ff, "config.jsonc"), T.text(read(os.path.join(A, "terminal", "fastfetch.jsonc"))
+          .replace("~/.config/fastfetch/cup.txt", os.path.join(ff, "cup.txt").replace("\\", "/"))))
+    if not os.path.exists(os.path.join(ff, "cup.txt")):
+        shutil.copy2(os.path.join(A, "terminal", "cup.txt"), ff)
+    return "prompt + fastfetch"
+
+def do_vscode(T, key, restart):
+    p = os.path.join(APPDATA, "Code", "User", "settings.json")
+    s, a = load_jsonc(p), json.load(open(os.path.join(A, "vscode", "settings.json")))
+    s["workbench.colorCustomizations"] = T.json_colors(a["workbench.colorCustomizations"])
+    write(p, json.dumps(s, indent=4))
+
+def do_flow(T, key, restart):
+    sp = os.path.join(APPDATA, "FlowLauncher", "Settings", "Settings.json")
+    if not os.path.exists(sp):
+        raise RuntimeError("Flow Launcher not set up")
+    name = "Espresso" if key == "espresso" else f"Espresso{THEMES[key]['title'].replace('é', 'e')}"
+    write(os.path.join(APPDATA, "FlowLauncher", "Themes", name + ".xaml"), T.text(read(os.path.join(A, "flow", "Espresso.xaml")), "xaml"))
+    running = bool(ps("Get-Process Flow.Launcher -ErrorAction SilentlyContinue | Select -First 1 -Expand Id"))
+    if running:
+        subprocess.run(["taskkill", "/F", "/IM", "Flow.Launcher.exe"], capture_output=True, creationflags=NO_WINDOW); time.sleep(1.5)
+    s = json.load(open(sp, encoding="utf-8-sig")); s["Theme"] = name
+    write(sp, json.dumps(s, indent=2))
+    if running or restart:
+        exe = os.path.join(LOCAL, "FlowLauncher", "Flow.Launcher.exe")
+        if os.path.exists(exe):
+            subprocess.Popen([exe], creationflags=NO_WINDOW)
+    return name
+
+def do_explorer(T, key, restart):
+    p = os.path.join(LOCAL, "ExplorerBlurMica", "config.ini")
+    if not os.path.exists(p):
+        raise RuntimeError("ExplorerBlurMica not installed")
+    src = read(os.path.join(A, "explorer", "config.ini"))
+    out, sec, rgb = [], None, {}
+    for line in src.splitlines():          # recolour the [light]/[dark] r,g,b blocks
+        m = re.match(r"\[(\w+)\]", line)
+        if m: sec = m[1]
+        out.append(line)
+    text = "\n".join(out)
+    for sec in ("light", "dark"):
+        m = re.search(rf"\[{sec}\]\s*r=(\d+)\s*g=(\d+)\s*b=(\d+)", text)
+        if m:
+            r, g, b = T.rgb(*map(int, m.groups()))
+            text = text.replace(m[0], f"[{sec}]\nr={r}\ng={g}\nb={b}")
+    write(p, text + "\n", "ascii")
+    return "new Explorer windows"
+
+def do_rainmeter(T, key, restart):
+    cfg = os.path.join(HOME, ".config", "espresso", "shelves.json")
+    skins = os.path.join(documents(), "Rainmeter", "Skins", "Espresso")
+    if not os.path.exists(cfg) or not os.path.isdir(skins):
+        raise RuntimeError("no Rainmeter shelves set up")
+    env = dict(os.environ, ESPRESSO_SKINS=skins)
+    subprocess.run([sys.executable, os.path.join(HERE, "gen_rainmeter.py"), cfg], env=env, capture_output=True, creationflags=NO_WINDOW, check=True)
+    for dp, _, fs in os.walk(skins):
+        for f in fs:
+            if f.endswith((".ini", ".inc")):
+                p = os.path.join(dp, f)
+                write(p, T.text(open(p, encoding="utf-16").read(), "rainmeter"), "utf-16")
+    rm = os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Rainmeter", "Rainmeter.exe")
+    if os.path.exists(rm):
+        subprocess.run([rm, "!RefreshApp"], creationflags=NO_WINDOW)
+    return "widgets"
+
+def do_rgb(T, key, restart):
+    dst = os.path.join(LOCAL, "Espresso", "espresso_rgb.py")
+    if not os.path.exists(dst):
+        raise RuntimeError("RGB sync not installed")
+    write(dst, T.text(read(os.path.join(A, "rgb", "espresso_rgb.py")), "py"))
+    if restart:
+        ps("Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | ? CommandLine -match 'espresso_rgb' | % { Stop-Process -Id $_.ProcessId -Force }")
+        cmd = ps("(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run').EspressoRGB")
+        if cmd:
+            subprocess.Popen(cmd, creationflags=NO_WINDOW)
+    return "keyboard"
+
+def do_chrome(T, key, restart):
+    d = os.path.join(documents(), "espresso-themes", f"chrome-{key}")
+    m = json.load(open(os.path.join(A, "chrome", "manifest.json")))
+    def tint(v):
+        if isinstance(v, list) and len(v) >= 3 and all(isinstance(x, int) for x in v[:3]):
+            return list(T.rgb(*v[:3])) + v[3:]
+        return v
+    m["theme"]["colors"] = {k: tint(v) for k, v in m["theme"]["colors"].items()}
+    m["name"] = f"Espresso {THEMES[key]['title']}"
+    write(os.path.join(d, "manifest.json"), json.dumps(m, indent=2, ensure_ascii=False))
+    return f"load unpacked from {d} (manual)"
+
+TARGETS = [("Seelen top bar + dock", do_seelen), ("Windows accent", do_accent), ("Wallpaper", do_wallpaper),
+           ("Windows Terminal", do_terminal), ("Prompt & fastfetch", do_shell), ("VS Code", do_vscode),
+           ("Flow Launcher", do_flow), ("Explorer glass tint", do_explorer), ("Desktop widgets", do_rainmeter),
+           ("Keyboard RGB", do_rgb), ("Chrome theme", do_chrome)]
+
+def apply(key, restart=True):
+    if key not in THEMES or key.startswith("_"):
+        sys.exit(f"unknown theme '{key}'. Try: python theme.py list")
+    t = THEMES[key]; T = Tint(t)
+    print(f"{t['emoji']}  Switching to {t['title']}…")
+    for name, fn in TARGETS:
+        step(name, lambda fn=fn: fn(T, key, restart))
+    write(STATE, key)
+    print(f"Done. {t['title']} is live.")
+
+def install_shortcuts():
+    pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    if not os.path.exists(pyw):
+        pyw = sys.executable
+    folder = os.path.join(APPDATA, r"Microsoft\Windows\Start Menu\Programs\Espresso Themes")
+    os.makedirs(folder, exist_ok=True)
+    for key, t in THEMES.items():
+        if key.startswith("_"):
+            continue
+        lnk = os.path.join(folder, f"Theme - {t['title'].replace('é', 'e')}.lnk")
+        ps(f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}'); $s.TargetPath='{pyw}'; "
+           f"$s.Arguments='\"{os.path.abspath(__file__)}\" {key}'; $s.Description='Switch to the {t['title']} theme'; $s.Save()")
+    print("Start-menu shortcuts in", folder, "(search 'theme' with Alt+Space)")
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] == "list":
+        cur = read(STATE).strip() if os.path.exists(STATE) else "espresso"
+        for k, t in THEMES.items():
+            if not k.startswith("_"):
+                print(f"  {'>' if k == cur else ' '} {t['emoji']} {k:<9} {t['blurb']}")
+    elif sys.argv[1] == "install-shortcuts":
+        install_shortcuts()
+    else:
+        apply(sys.argv[1].lower().replace("é", "e"), restart="--no-restart" not in sys.argv)

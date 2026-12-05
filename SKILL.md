@@ -107,6 +107,18 @@ R110 G38 B6 ↔ R255 G214 B150).
   (DiagTrack, dmwappushservice, MapsBroker, RetailDemo, AMD AUEP startup) + the UNDO script.
   Leave SysMain/WSearch alone.
 
+### 11. Themes
+`scripts/theme.py <name>` (or `theme <name>` in PowerShell, or Start-menu "Theme - X" via
+Alt+Space after `theme.py install-shortcuts`) re-tints every coffee-family colour from the
+coffee master assets to the theme hue (themes/themes.json: hue, sat), keeping lightness, and
+re-applies: Seelen CSS (+restart), accent registry, wallpaper (rendered + cached per theme) and
+lock screen, Terminal scheme, prompt/fastfetch, VS Code, Flow theme, ExplorerBlurMica tint,
+Rainmeter skins (regenerated from ~/.config/espresso/shelves.json, then recoloured), RGB script,
+and a Chrome theme folder (manual load). ANSI colour keys are never shifted. Always edit the
+coffee assets, never the live files: the next switch overwrites live copies.
+- PowerShell's `$PROFILE` lives in the *real* Documents folder (often OneDrive) — never assume
+  `%USERPROFILE%\Documents`.
+
 ## Gotchas (learned the hard way)
 - **Seelen widgets are separate transparent WebView2 windows.** `backdrop-filter` can't see the
   desktop, only burns GPU. Fake glass with tint + gradients + inset rims (see `shared.css`).

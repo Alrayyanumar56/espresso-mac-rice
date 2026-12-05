@@ -17,6 +17,7 @@ Make Windows 11 look like a polished MacBook with warm coffee colours and froste
 | 🖱️ **Mac cursors & shortcuts** | macOS pointers, Spotlight search on **Alt + Space**, spacebar file preview |
 | 🧩 **Clean desktop with widgets** | Big clock, system stats, and glass panels holding *all* your apps (nothing gets lost) |
 | 💻 **Matching apps** | Windows Terminal, PowerShell, VS Code, Chrome themes |
+| 🎭 **6 themes, one click** | Espresso, Matcha, Midnight, Rosé, Lavender, Graphite: switch everything at once |
 | 🌈 **RGB sync (optional)** | Corsair keyboards glow in a slowly moving coffee gradient |
 | ⚡ **Speed-up (optional)** | Turns off junk that slows startup, with an undo |
 
@@ -60,6 +61,25 @@ itself. Claude tells you exactly when. You just:
 
 > **Can't see the pop-up?** The new dock replaces the old taskbar, where it normally flashes.
 > Press **Alt + Tab** and pick **User Account Control**.
+
+---
+
+## 🎨 Themes: switch the whole look in one go
+
+![All themes](assets/wallpaper/themes-preview.jpg)
+
+Six themes ship with it: ☕ **Espresso**, 🍵 **Matcha**, 🌙 **Midnight**, 🌸 **Rosé**,
+💜 **Lavender**, 🩶 **Graphite**. Switching recolours *everything* at once: dock and top
+bar, Windows accent, wallpaper and lock screen, desktop widgets, Terminal, VS Code,
+Flow Launcher, Explorer glass and your RGB keyboard.
+
+**Three ways to switch:**
+1. Press **Alt + Space**, type `theme`, pick one.
+2. In PowerShell: `theme matcha` (or `theme` alone to list them).
+3. Ask Claude: *"switch to the midnight theme"*.
+
+Want your own? Add a line to `themes/themes.json` with a `hue` (0-360) and a `sat`
+(saturation multiplier), then run `theme <yourname>`.
 
 ---
 

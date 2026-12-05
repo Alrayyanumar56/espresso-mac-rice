@@ -60,6 +60,7 @@ $env:POSH_DISABLE_UPDATE_CHECK=1
 oh-my-posh init powershell --config "$HOME\.config\coffee\espresso.omp.json" | Invoke-Expression
 Set-PSReadLineOption -Colors @{ Command="#C8A27A"; Parameter="#8FA6B8"; String="#A3B07A"; Operator="#E0B872"; Variable="#EADBC8"; Comment="#6B5446"; InlinePrediction="#6B5446" } -ErrorAction SilentlyContinue
 if ($Host.Name -eq "ConsoleHost" -and -not $env:TERM_PROGRAM) { fastfetch }
+function theme { param([string]$Name = "list") python "$HOME\.claude\skills\espresso-mac-rice\scripts\theme.py" $Name }
 # <<< espresso-mac-rice <<<
 '''
 
@@ -78,7 +79,7 @@ def shell():
         p = os.path.join(docs, sub, "Microsoft.PowerShell_profile.ps1")
         os.makedirs(os.path.dirname(p), exist_ok=True)
         cur = open(p, encoding="utf-8-sig").read() if os.path.exists(p) else ""
-        if "espresso-mac-rice" not in cur:
+        if ">>> espresso-mac-rice >>>" not in cur:
             backup(p); open(p, "a", encoding="utf-8").write(PROFILE_BLOCK); print("profile:", p)
 
 if __name__ == "__main__":
