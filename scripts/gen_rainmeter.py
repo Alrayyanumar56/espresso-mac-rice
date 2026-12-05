@@ -12,11 +12,25 @@ shelves.json:
   ]
 }
 Icons are read from <skins>/Espresso/@Resources/icons (see extract-icons.ps1).
-Groups alternate left / right columns; a System card is added under the shortest column.
+Groups fill the shorter column unless they set "side": "left"/"right";
+the System card does the same ("system_side"). Optional "scale" overrides the DPI scale.
 """
-import json, os, sys
+import json, os, sys, ctypes
+from ctypes import wintypes
 
-SKINS = os.environ.get("ESPRESSO_SKINS") or os.path.expandvars(r"%USERPROFILE%\Documents\Rainmeter\Skins\Espresso")
+def _documents():
+    buf = ctypes.create_unicode_buffer(wintypes.MAX_PATH)
+    ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf)  # CSIDL_PERSONAL (honours OneDrive redirect)
+    return buf.value or os.path.expandvars(r"%USERPROFILE%\Documents")
+
+def _dpi_scale():
+    try:
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+        return ctypes.windll.user32.GetDpiForSystem() / 96.0
+    except Exception:
+        return 1.0
+
+SKINS = os.environ.get("ESPRESSO_SKINS") or os.path.join(_documents(), "Rainmeter", "Skins", "Espresso")
 INI = os.environ.get("ESPRESSO_INI") or os.path.expandvars(r"%APPDATA%\Rainmeter\Rainmeter.ini")
 COLS, CELL_W, CELL_H, PAD, HEAD, ICON = 5, 100, 104, 22, 58, 60
 CARD_W = COLS * CELL_W + PAD * 2
@@ -28,8 +42,6 @@ Latte=200,162,122
 Muted=160,136,118
 Font=Segoe UI Variable Display
 FontText=Segoe UI Variable Text
-GlassFill=LinearGradient GlassGrad
-GlassGrad=90 | 255,244,228,34 ; 0.0 | 34,23,17,150 ; 0.28 | 24,16,12,170 ; 1.0
 GlassStroke=255,240,220,34
 """
 
@@ -50,7 +62,8 @@ Information=Coffee liquid-glass desktop suite (espresso-mac-rice)
 def card_bg(w, h, r=20):
     return f"""[Bg]
 Meter=Shape
-Shape=Rectangle 0.5,0.5,{w-1},{h-1},{r} | Fill #GlassFill# | StrokeWidth 1 | Stroke Color #GlassStroke#
+Shape=Rectangle 0.5,0.5,{w-1},{h-1},{r} | Fill LinearGradient GlassGrad | StrokeWidth 1 | Stroke Color #GlassStroke#
+GlassGrad=90 | 255,244,228,34 ; 0.0 | 34,23,17,150 ; 0.28 | 24,16,12,170 ; 1.0
 Shape2=Line {r},1.5,{w-r},1.5 | StrokeWidth 1 | Stroke Color 255,250,242,70
 Shape3=Rectangle 0,{h-26},{w},26,{r} | Fill LinearGradient Lip | StrokeWidth 0
 Lip=90 | 0,0,0,0 ; 0.0 | 200,162,122,14 ; 1.0
@@ -247,7 +260,13 @@ Plugin=UsageMonitor
 Alias=GPU
 Index=1
 MaxValue=100
-""", title_block("System"), bar(0, "CPU", "mCPU", 60), bar(1, "MEMORY", "mRAM", 98), bar(2, "GPU", "mGPU", 136)]), 196
+
+[mGPUv]
+Measure=Calc
+Formula=Clamp(mGPU,0,100)
+MinValue=0
+MaxValue=100
+""", title_block("System"), bar(0, "CPU", "mCPU", 60), bar(1, "MEMORY", "mRAM", 98), bar(2, "GPU", "mGPUv", 136)]), 196
 
 def write(rel, text):
     p = os.path.join(SKINS, rel)
@@ -259,6 +278,11 @@ def main():
     cfg = json.load(open(sys.argv[1], encoding="utf-8"))
     force = "--force-ini" in sys.argv
     sw, M, TOP, GAP = int(cfg.get("screen_width", 2560)), 56, 110, 24
+    # Rainmeter scales skins AND positions by the system DPI, so lay out in its
+    # scaled units: logical screen width = physical width / scale.
+    sc = float(cfg.get("scale") or _dpi_scale())
+    sw = round(sw / sc)
+    cw = CARD_W
     write("@Resources/Variables.inc", VARIABLES)
     write("Clock/Clock.ini", clock(cfg.get("name", "")))
     cols = {"L": TOP, "R": TOP}
@@ -270,14 +294,14 @@ def main():
         folder = "".join(ch for ch in g["title"] if ch.isalnum()) or f"Group{n}"
         txt, h = shelf(g["title"], g["items"])
         write(f"{folder}/{folder}.ini", txt)
-        side = "L" if cols["L"] <= cols["R"] else "R"
-        x = M if side == "L" else sw - M - CARD_W
+        side = (g.get("side") or ("L" if cols["L"] <= cols["R"] else "R")).upper()[0]
+        x = M if side == "L" else sw - M - cw
         layout[f"Espresso\\{folder}"] = dict(WindowX=str(x), WindowY=str(cols[side]))
         cols[side] += h + GAP
     txt, h = system()
     write("System/System.ini", txt)
-    side = "L" if cols["L"] <= cols["R"] else "R"
-    layout["Espresso\\System"] = dict(WindowX=str(M if side == "L" else sw - M - CARD_W), WindowY=str(cols[side]))
+    side = (cfg.get("system_side") or ("L" if cols["L"] <= cols["R"] else "R")).upper()[0]
+    layout["Espresso\\System"] = dict(WindowX=str(M if side == "L" else sw - M - cw), WindowY=str(cols[side]))
 
     if os.path.exists(INI) and not force:
         print("Rainmeter.ini exists; load the skins from Rainmeter Manage, or rerun with --force-ini")

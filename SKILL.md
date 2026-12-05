@@ -80,6 +80,9 @@ Before or after install:
 
 ### 9. Optional
 - Wallpaper Engine: Open from File → `assets/wallpaper-engine/index.html` (animated waves, 30 fps cap).
+- **Mac window animations:** Windows has no setting for open/close/minimize animations. Optional:
+  Windhawk (windhawk.net, admin install by the user) + its "macOS Minimize Animation" mod, installed
+  from inside Windhawk's UI. Warn about anti-cheat (Riot Vanguard etc.) with process-injection tools.
 - Startup clean-up (step below).
 
 ### 10. Optimise (ask first)
@@ -115,6 +118,19 @@ Before or after install:
 - Screenshots: call `SetProcessDpiAwarenessContext(-4)` first or captures are cropped at 125%+.
 - Cursor refresh: `SystemParametersInfo(SPI_SETCURSORS, 0, NULL, 0)` — fWinIni=3 fails.
 - Rainmeter .ini files are written UTF-16 so names like "Rocket League®" survive.
+
+- **Rainmeter + OneDrive:** Rainmeter's SkinPath follows the *real* Documents folder, which is
+  often `OneDrive\Documents`. The scripts resolve it via the shell (don't hardcode %USERPROFILE%\Documents).
+- **Rainmeter DPI:** skins *and* WindowX/WindowY are scaled by system DPI. `gen_rainmeter.py` lays
+  out in scaled units (screen width ÷ scale). Shape gradients must be defined inside the meter
+  section, not `[Variables]`, or the card renders solid white. UsageMonitor's string value is the
+  process name — display a Calc measure for GPU %.
+- `extract-icons.ps1` overwrites existing PNGs: re-apply any trimmed/custom icons afterwards.
+- **Hiding desktop icons** on recent builds: set `HKCU\...\Explorer\Advanced\HideIcons=1` and restart
+  Explorer (the old SHELLDLL_DefView 0x7402 toggle no longer hits the right window).
+- **Seelen preview window must fade :root to 0** on hide; parking it at 0.99 leaves an invisible
+  window over the dock that breaks the dock's auto-hide reveal. (The dock itself is the opposite:
+  it needs the 0.99 trick.) Keep dock `delayToHide` ≥ 200 ms.
 
 ## Undo
 `Documents\espresso-backup\*.reg` (double-click), `*.espresso-bak` next to merged configs,

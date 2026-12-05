@@ -1,6 +1,7 @@
 # Extract 256px icons for every .lnk/.url on the user's and the public desktop.
 # Writes <OutDir>\<sanitized-name>.png and prints "name|shortcut-path|icon-file" lines.
-param([string]$OutDir = "$env:USERPROFILE\Documents\Rainmeter\Skins\Espresso\@Resources\icons")
+# Documents may be redirected (e.g. to OneDrive): Rainmeter's skin path follows the real folder.
+param([string]$OutDir = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Rainmeter\Skins\Espresso\@Resources\icons'))
 Add-Type -ReferencedAssemblies System.Drawing @'
 using System; using System.Drawing; using System.Drawing.Imaging; using System.Runtime.InteropServices;
 public static class EspressoIcons {

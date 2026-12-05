@@ -1,28 +1,44 @@
+/* macOS-style preview motion.
+   Open: rise + grow on Apple's long deceleration (no overshoot), ~320ms.
+   Close: soft fade + slight shrink toward the dock, ~220ms, gentle ease.
+   The window (:root) does the fade, the card only the rise/shrink. */
+:root {
+  --mac-open: cubic-bezier(0.16, 1, 0.3, 1);
+  --mac-close: cubic-bezier(0.45, 0, 0.55, 1);
+  opacity: 1 !important;
+  transition: opacity 240ms var(--mac-open) !important;
+}
+/* the window itself must reach opacity 0, or Seelen leaves an invisible preview
+   window over the dock that swallows the cursor (breaks dock auto-hide reveal) */
+:root[data-widget-hidden] {
+  opacity: 0 !important;
+  transition: opacity 210ms var(--mac-close) !important;
+}
+
 .weg-item-preview-container {
   background: var(--glass-spec), var(--glass-sheen), rgb(24 16 12 / 0.86) !important;
   box-shadow: var(--glass-edge), 0 10px 26px -8px rgb(0 0 0 / 0.55);
   border-radius: 18px;
   padding: 8px;
   transform-origin: 50% 100%;
-  animation: preview-in 260ms var(--spring) both;
+  opacity: 1;
+  transform: none;
+  transition: opacity 240ms var(--mac-open), transform 320ms var(--mac-open);
+  @starting-style { opacity: 0; transform: translateY(12px) scale(0.92); }
 }
-@keyframes preview-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.94); }
-  to   { opacity: 1; transform: none; }
+:root[data-widget-hidden] .weg-item-preview-container {
+  transform: translateY(8px) scale(0.95);   /* fade comes from :root: no double fade */
+  transition: transform 220ms var(--mac-close);
+  pointer-events: none;
 }
-/* Closing: Seelen releases the live thumbnails as soon as hiding starts, so any
-   slow exit shows them blanking. Keep the exit a single, very short opacity fade
-   driven by :root, and remove everything that could flash underneath. */
-:root { transition: opacity 80ms ease-out !important; }
-:root[data-widget-hidden] { transition-duration: 70ms !important; }
-:root[data-widget-hidden] .weg-item-preview-container,
+/* live thumbnails are released the moment closing starts: show dark glass there
+   (not a hole) so the whole card fades out as one piece */
 :root[data-widget-hidden] .weg-item-preview {
   animation: none !important;
   transition: none !important;
-  pointer-events: none;
 }
 :root[data-widget-hidden] .weg-item-preview-image-container {
-  background-color: transparent !important;
+  background-color: rgb(20 14 11 / 0.6) !important;
 }
 :root[data-widget-hidden] .weg-preview-placeholder { visibility: hidden; }
 
@@ -32,8 +48,8 @@
   box-shadow: inset 0 1px 0 rgb(255 250 242 / 0.12), inset 0 0 0 1px rgb(255 240 220 / 0.06) !important;
   border-radius: 13px !important;
   transform: translateZ(0);
-  transition: background-color 140ms var(--snap), box-shadow 140ms var(--snap), transform 300ms var(--spring);
-  animation: preview-item-in 300ms var(--spring) both;
+  transition: background-color 140ms var(--snap), box-shadow 140ms var(--snap), transform 300ms var(--mac-open);
+  animation: preview-item-in 340ms var(--mac-open) both;
 }
 .weg-item-preview:nth-child(2) { animation-delay: 30ms; }
 .weg-item-preview:nth-child(3) { animation-delay: 60ms; }
