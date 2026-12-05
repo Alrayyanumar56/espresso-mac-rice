@@ -410,7 +410,7 @@ function mini(prev,wall){const m=el("div",{className:"mini"},el("div",{className
  prev.forEach(r=>{const w=el("div",{className:`w ${r.w}${r.v==="stage"||r.v==="line"?" c":""}`,style:`left:${r.x*100}%;top:${r.y*100}%;width:${r.W*100}%;height:${r.H*100}%`});
   if(r.w==="clock"&&r.v==="dial")w.append(el("div",{style:"width:100%;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)"}));
   else if(r.w==="clock")w.append(r.v==="line"?el("div",{className:"lines",style:"width:100%"},el("i",{style:"height:3px;width:80%"}))
-   :el("span",{textContent:r.v==="date"?"6":r.v==="digital"?"21:41":"9:41",style:`font-size:${r.v==="hero"?26:r.v==="stack"||r.v==="date"?16:14}px`}));
+   :el("span",{textContent:r.v==="date"?"6":r.v==="digital"?"21:41":r.v==="words"?"quarter to ten":"9:41",style:`font-size:${r.v==="hero"?26:r.v==="stack"||r.v==="date"?16:14}px`}));
   else if(r.w==="lyrics"){const L=el("div",{className:"lines",style:r.v==="stage"||r.v==="line"?"align-items:center":r.v==="side"?"align-items:flex-end":""});
    (r.v==="line"?[0,1]:[0,0,1,0,0]).forEach((b,i)=>L.append(el("i",{className:b?"b":"",style:`width:${b?70:50+((i*17)%35)}%`})));w.append(L)}
   else w.append(el("span",{textContent:LBL[r.w]}));m.append(w)});return m}
@@ -435,7 +435,8 @@ const ART={
   stack:'<div class="stk">09<br><em>41</em></div>',line:'<span class="ln">Sunday, December 6&nbsp;&nbsp; 9:41 PM</span>',
   dial:'<div class="dial"><i class="h"></i><i class="m"></i><i class="s"></i></div>',
   digital:'<span class="dig">21:41<small>07</small></span>',
-  date:'<div class="cal"><b>6</b><span><em>SUNDAY</em>December 2026<br>9:41 PM</span></div>'},
+  date:'<div class="cal"><b>6</b><span><em>SUNDAY</em>December 2026<br>9:41 PM</span></div>',
+  words:'<div style="text-align:left;color:#fff;font:300 17px/1.2 'Segoe UI Variable Display'"><span style="color:var(--accent)">it's</span> quarter<br>to ten<span class="dt" style="margin-top:4px">Sunday, December 6</span></div>'},
  system:{strip:'<div class="bars"><i style="--v:40%"></i><i style="--v:72%"></i><i style="--v:25%"></i></div>',
   rings:'<div class="rings"><i style="--v:40%"></i><i style="--v:72%"></i><i style="--v:25%"></i></div>',
   text:'<span class="ln" style="color:#999">CPU <b style="color:#eee">23%</b>&nbsp; RAM <b style="color:#eee">71%</b>&nbsp; GPU <b style="color:#eee">39%</b></span>',

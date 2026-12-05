@@ -927,6 +927,67 @@ FontColor=#Cream#,160
 AntiAlias=1
 """
 
+WORDS_LUA = """-- Espresso word clock: the time as a sentence, rounded to five minutes
+local N = {"twelve","one","two","three","four","five","six","seven","eight","nine","ten","eleven"}
+local MW = {[5]="five",[10]="ten",[20]="twenty",[25]="twenty-five"}
+function Update()
+  local t = os.date("*t")
+  local r = math.floor((t.min + 2) / 5) * 5
+  local h = t.hour
+  if r > 30 then h = h + 1 end
+  local name = N[(h % 12) + 1]
+  if r == 0 or r == 60 then return name .. " o'clock"
+  elseif r == 15 then return "quarter past " .. name
+  elseif r == 30 then return "half past " .. name
+  elseif r == 45 then return "quarter to " .. name
+  elseif r < 30 then return MW[r] .. " past " .. name
+  else return MW[60 - r] .. " to " .. name end
+end
+"""
+
+def clock_words(name):
+    """The time as a sentence: "quarter past three", with the date underneath."""
+    who = f", {name}" if name else ""
+    return header("Clock") + _box(460, 130) + f"""
+[mWords]
+Measure=Script
+ScriptFile=#CURRENTPATH#words.lua
+
+[mDate]
+Measure=Time
+Format=%A, %B %#d
+
+{_greet_measure(who)}
+{caption("Greet", "Hello" + who, 2, 0, 9, "#Latte#", "InlineSetting2=Shadow | 0 | 1 | 4 | 0,0,0,90\n")}
+[Words]
+Meter=String
+MeasureName=mWords
+Text=it's %1
+X=0
+Y=4R
+W=460
+ClipString=2
+FontFace=#Font#
+FontWeight=300
+FontSize=34
+FontColor=#CreamHi#
+InlineSetting=Shadow | 0 | 2 | 12 | 0,0,0,110
+InlineSetting2=Color | #Latte#
+InlinePattern2=^it's
+AntiAlias=1
+
+[Date]
+Meter=String
+MeasureName=mDate
+X=2
+Y=6R
+FontFace=#FontText#
+FontSize=12
+FontColor=#Cream#,190
+AntiAlias=1
+InlineSetting=Shadow | 0 | 1 | 4 | 0,0,0,90
+"""
+
 def system_graph(w=RIGHT_W, h=124):
     """A glass card with a live history graph of CPU and graphics load."""
     gw = w - PAD * 2
@@ -1128,7 +1189,8 @@ VERSIONS = {   # widget -> version id -> (title, description)
                 "line":    ("Line", "One quiet line of text"),
                 "dial":    ("Dial", "An analog clock on a glass dial"),
                 "digital": ("Digital", "24-hour time with seconds"),
-                "date":    ("Calendar", "A big day number with the month beside it")},
+                "date":    ("Calendar", "A big day number with the month beside it"),
+                "words":   ("Words", "The time as a sentence: quarter past three")},
     "system":  {"strip":   ("Strip", "Three slim bars in a glass strip"),
                 "rings":   ("Rings", "Three thin rings with the value inside"),
                 "text":    ("Text", "A single line of numbers"),
@@ -1195,6 +1257,21 @@ LAYOUTS = {    # creative presets: a version for each widget, which ones show, a
     "workbench": {"title": "Workbench", "blurb": "App rows, a live graph and a digital clock: a desk for getting things done.",
                   "arrange": "columns", "clock": "digital", "system": "graph", "lyrics": "card", "shelves": "row", "weather": "glance",
                   "show": {"clock": True, "system": True, "lyrics": True, "shelves": True, "weather": True}},
+    "lounge":    {"title": "Lounge", "blurb": "The time in words, lyrics down the side and the sky on one line.",
+                  "arrange": "hero", "clock": "words", "system": "text", "lyrics": "side", "shelves": "compact", "weather": "glance",
+                  "show": {"clock": True, "system": False, "lyrics": True, "shelves": False, "weather": True}},
+    "retro":     {"title": "Retro", "blurb": "A digital clock, big numbers and one karaoke line. Arcade energy.",
+                  "arrange": "center", "clock": "digital", "system": "numbers", "lyrics": "line", "shelves": "compact", "weather": "glance",
+                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": False, "weather": False}},
+    "breeze":    {"title": "Breeze", "blurb": "A calendar page and a weather card on the left, floating lyrics on the right.",
+                  "arrange": "columns", "clock": "date", "system": "text", "lyrics": "float", "shelves": "compact", "weather": "card",
+                  "show": {"clock": True, "system": False, "lyrics": True, "shelves": False, "weather": True}},
+    "command":   {"title": "Command", "blurb": "Every panel as a row, a live graph and the dial: mission control for your desk.",
+                  "arrange": "columns", "clock": "dial", "system": "graph", "lyrics": "card", "shelves": "row", "weather": "card",
+                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": True, "weather": True}},
+    "poet":      {"title": "Poet", "blurb": "Only words: the time as a sentence and the song on stage.",
+                  "arrange": "stage", "clock": "words", "system": "text", "lyrics": "stage", "shelves": "compact", "weather": "glance",
+                  "show": {"clock": True, "system": False, "lyrics": True, "shelves": False, "weather": False}},
 }
 for _L in LAYOUTS.values():          # layouts from before the weather widget: weather off, glance version
     _L.setdefault("weather", "glance"); _L["show"].setdefault("weather", False)
@@ -1239,7 +1316,7 @@ def lyrics(eff=None):
     return lyrics_float(header_on=on), RIGHT_W, 420
 
 CLOCK_SIZE = {"classic": (300, 140), "hero": (900, 230), "stack": (320, 210), "line": (420, 24),
-              "dial": (220, 220), "digital": (330, 112), "date": (380, 130)}
+              "dial": (220, 220), "digital": (330, 112), "date": (380, 130), "words": (460, 130)}
 SYSTEM_SIZE = {"strip": (RIGHT_W, 66), "rings": (260, 104), "text": (300, 20), "graph": (RIGHT_W, 124), "numbers": (330, 84)}
 WEATHER_SIZE = {"glance": (380, 26), "card": (260, 124)}
 ROW_COLS = 10
@@ -1314,7 +1391,9 @@ def main():
     name = cfg.get("name", "")
     write("@Resources/Variables.inc", VARIABLES)
     write("Clock/Clock.ini", {"hero": clock_hero, "stack": clock_stack, "line": clock_line, "dial": clock_dial,
-                              "digital": clock_digital, "date": clock_date}.get(eff["clock"], clock)(name))
+                              "digital": clock_digital, "date": clock_date, "words": clock_words}.get(eff["clock"], clock)(name))
+    os.makedirs(os.path.join(SKINS, "Clock"), exist_ok=True)
+    open(os.path.join(SKINS, "Clock", "words.lua"), "w", encoding="ascii").write(WORDS_LUA)
     write("System/System.ini", {"rings": system_rings, "text": system_text, "graph": system_graph,
                                 "numbers": system_numbers}.get(eff["system"], lambda: system()[0])())
     write("Weather/Weather.ini", weather_card() if eff["weather"] == "card" else weather_glance())
