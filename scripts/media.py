@@ -311,9 +311,15 @@ class Lyrics:
             stamp = (os.path.getmtime(self.skin), user32.FindWindowW("DummyRainWClass", None))
         except OSError:
             stamp = None
+        now = time.time()
         if stamp != self.stamp:
-            self.stamp, self.shown, self.art_key, self.visible = stamp, None, None, None
+            self.stamp = stamp
             self.mode = self.style(); self.cur = 3 if self.mode == "float" else 2
+            # Rainmeter refreshes a moment *after* the files change, wiping what we just sent: send again a few times
+            self.resend = [now, now + 1.2, now + 2.5, now + 5, now + 9]
+        if getattr(self, "resend", None) and now >= self.resend[0]:
+            self.resend.pop(0)
+            self.shown, self.art_key, self.visible = None, None, None
         st = self.m.now()
         if not st.get("active") or not st["title"]:
             self.key = None; return self.show(False)
