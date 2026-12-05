@@ -226,10 +226,54 @@ Shape2=Rectangle 0,0,(Clamp([{m}:%],3,100)*{col}/100),3,1.5 | Fill Color #Latte#
 """)
     return "\n".join(out), h
 
-def lyrics(w=RIGHT_W, h=440):
-    """Spotify-style lyrics card. `Espresso.exe --media` fills it: the card colour comes from the album
-    art, sung lines are dim white, the current line white, upcoming lines dark; it scrolls as you listen."""
-    top = 78                                   # lyrics start below the header
+HEADER_CARD = """[ArtMask]
+Meter=Shape
+X=18
+Y=18
+Shape=Rectangle 0,0,44,44,8 | Fill Color 255,255,255,255 | StrokeWidth 0
+
+[Art]
+Meter=Image
+ImageName=#Art#
+DynamicVariables=1
+Container=ArtMask
+W=44
+H=44
+PreserveAspectRatio=2
+
+[Title]
+Meter=String
+Text=#Title#
+DynamicVariables=1
+X=74
+Y=20
+W=@W96@
+ClipString=1
+FontFace=#Font#
+FontWeight=700
+FontSize=12
+FontColor=255,255,255,255
+AntiAlias=1
+
+[Artist]
+Meter=String
+Text=#Artist#
+DynamicVariables=1
+X=74
+Y=2R
+W=@W96@
+ClipString=1
+FontFace=#FontText#
+FontSize=10
+FontColor=255,255,255,170
+AntiAlias=1
+
+"""
+
+def lyrics_card(w=RIGHT_W, h=440, header_on=True):
+    """'Card' style: Spotify's lyrics view. `Espresso.exe --media` fills it: the card colour comes from the
+    album art, sung lines are dim white, the current line white, upcoming lines dark; it scrolls as you listen."""
+    top = 78 if header_on else 14              # lyrics start below the header
     lines = []
     for n in range(7):
         y = f"({top + 14}+#Shift#)" if n == 0 else "14R"
@@ -278,54 +322,104 @@ Shape=Rectangle 0,0,{w},{h},18 | Fill LinearGradient G | StrokeWidth 0
 G=90 | #Bg#,255 ; 0.0 | #Bg2#,255 ; 1.0
 Shape2=Rectangle 0.5,0.5,{w-1},{h-1},18 | Fill Color 0,0,0,0 | StrokeWidth 1 | Stroke Color 255,255,255,26
 
-[ArtMask]
-Meter=Shape
-X=18
-Y=18
-Shape=Rectangle 0,0,44,44,8 | Fill Color 255,255,255,255 | StrokeWidth 0
-
-[Art]
-Meter=Image
-ImageName=#Art#
-DynamicVariables=1
-Container=ArtMask
-W=44
-H=44
-PreserveAspectRatio=2
-
-[Title]
-Meter=String
-Text=#Title#
-DynamicVariables=1
-X=74
-Y=20
-W={w - 96}
-ClipString=1
-FontFace=#Font#
-FontWeight=700
-FontSize=12
-FontColor=255,255,255,255
-AntiAlias=1
-
-[Artist]
-Meter=String
-Text=#Artist#
-DynamicVariables=1
-X=74
-Y=2R
-W={w - 96}
-ClipString=1
-FontFace=#FontText#
-FontSize=10
-FontColor=255,255,255,170
-AntiAlias=1
-
+""" + (HEADER_CARD.replace("@W96@", str(w - 96)) if header_on else "") + """
 [Clip]
 Meter=Shape
 Shape=Rectangle 0,{top},{w},{h - top - 14},0 | Fill LinearGradient Fade | StrokeWidth 0
 Fade=90 | 255,255,255,0 ; 0.0 | 255,255,255,255 ; 0.06 | 255,255,255,255 ; 0.82 | 255,255,255,0 ; 1.0
 
 """ + "\n".join(lines)
+
+def lyrics_float(w=RIGHT_W, h=420, header_on=True):
+    """'Floating' style (default): no background, the current line large and centred, two-three lines
+    above and below that fade out at the edges, gliding up as the song plays."""
+    top = 34 if header_on else 0
+    mid = top + (h - top) // 2 - 22                  # where the current line sits
+    gap = 12
+    shadow = "StringEffect=Shadow\nFontEffectColor=0,0,0,140\n"
+    def line(n, y, size, color, weight):
+        return f"""[L{n}]
+Meter=String
+Text=#L{n}#
+DynamicVariables=1
+Container=Clip
+X=0
+Y={y}
+W={w}
+ClipString=2
+FontFace=#Font#
+FontWeight={weight}
+FontSize={size}
+FontColor={color}
+{shadow}AntiAlias=1
+"""
+    dim = "255,255,255,120"
+    above = lambda n: f"([L{n + 1}:Y]-[L{n}:H]-{gap})"
+    below = lambda n: f"([L{n - 1}:Y]+[L{n - 1}:H]+{gap})"
+    meters = [line(3, f"({mid}+#Shift#)", "#CurSize#", "255,255,255,#CurA#", 800)]
+    meters += [line(n, above(n), 15, dim, 600) for n in (2, 1, 0)]
+    meters += [line(n, below(n), 15, dim, 600) for n in (4, 5, 6)]
+    head = f"""[Song]
+Meter=String
+Text=#Title#  ·  #Artist#
+DynamicVariables=1
+X=0
+Y=0
+W={w}
+ClipString=1
+FontFace=#FontText#
+FontWeight=700
+FontSize=9
+FontColor=#Latte#
+StringCase=Upper
+InlineSetting=CharacterSpacing | 1.2
+InlineSetting2=Color | #Cream#,150
+InlinePattern2=·.*$
+{shadow}AntiAlias=1
+
+""" if header_on else ""
+    return header("Lyrics", -1) + f"""
+[Variables]
+Title=
+Artist=
+Art=
+Bg=0,0,0
+Bg2=0,0,0
+Shift=0
+CurSize=21
+CurA=255
+L0=
+L1=
+L2=
+L3=
+L4=
+L5=
+L6=
+
+[Hit]
+Meter=Image
+W={w}
+H={h}
+SolidColor=0,0,0,1
+
+{head}[Clip]
+Meter=Shape
+Shape=Rectangle 0,{top},{w},{h - top},0 | Fill LinearGradient Fade | StrokeWidth 0
+Fade=90 | 255,255,255,0 ; 0.0 | 255,255,255,255 ; 0.26 | 255,255,255,255 ; 0.72 | 255,255,255,0 ; 1.0
+
+""" + "\n".join(meters)
+
+def widget_settings():
+    p = os.path.join(os.path.expanduser("~"), ".config", "espresso", "widgets.json")
+    try:
+        return json.load(open(p, encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+def lyrics():
+    ly = widget_settings().get("lyrics", {})
+    on = ly.get("header", True)
+    return lyrics_card(header_on=on) if ly.get("style") == "card" else lyrics_float(header_on=on)
 
 def write(rel, text):
     p = os.path.join(SKINS, rel)

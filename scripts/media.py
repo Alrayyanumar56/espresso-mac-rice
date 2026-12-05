@@ -237,18 +237,28 @@ def art_colors(raw):
 
 class Lyrics:
     CFG = r"Espresso\Lyrics"
-    SLOTS = 7          # L0, L1 = sung · L2 = current · L3..L6 = coming up
+    SLOTS = 7          # L0..L6; which one is "current" depends on the style (see style())
 
     def __init__(self, media):
         self.m, self.key, self.lines, self.cache, self.shown, self.idx = media, None, None, {}, None, None
         self.skin = os.path.join(sys.modules["theme"].documents(), "Rainmeter", "Skins", "Espresso", "Lyrics", "Lyrics.ini")
         self.stamp, self.visible, self.art_key = None, None, None
+        self.mode, self.cur = "float", 3
         threading.Thread(target=self._run, daemon=True).start()
 
     def send(self, **v):
         c = self.CFG
+        # updated twice: line positions depend on the heights of their neighbours, which change with the text
         return bang("".join(f'[!SetVariable {k} "{clean(x)}" "{c}"]' for k, x in v.items()) +
-                    f'[!UpdateMeter * "{c}"][!Redraw "{c}"]')
+                    f'[!UpdateMeter * "{c}"][!UpdateMeter * "{c}"][!Redraw "{c}"]')
+
+    def style(self):
+        """'float' (default: current line centred, slot 3) or 'card' (Spotify card, slot 2)."""
+        try:
+            s = json.load(open(os.path.join(os.path.expanduser("~"), ".config", "espresso", "widgets.json"), encoding="utf-8"))
+            return "card" if s.get("lyrics", {}).get("style") == "card" else "float"
+        except (OSError, ValueError):
+            return "float"
 
     def show(self, on):
         if on != self.visible and bang(f'[!{"ShowFade" if on else "HideFade"} "{self.CFG}"]'):
@@ -304,6 +314,7 @@ class Lyrics:
             stamp = None
         if stamp != self.stamp:
             self.stamp, self.shown, self.art_key, self.visible = stamp, None, None, None
+            self.mode = self.style(); self.cur = 3 if self.mode == "float" else 2
         st = self.m.now()
         if not st.get("active") or not st["title"]:
             self.key = None; return self.show(False)
@@ -320,23 +331,35 @@ class Lyrics:
         L = self.lines
         if L == "loading" or not L:
             msg = "…" if L == "loading" else "Lyrics aren't available for this song"
-            return self.slots(["", "", msg, "", "", "", ""], None)
+            return self.slots([msg if n == self.cur else "" for n in range(self.SLOTS)], None)
         p = st["pos"] + LEAD
         i = max((n for n, (t, _) in enumerate(L) if t <= p), default=-1)
         line = lambda n: (L[n][1] or "♪") if 0 <= n < len(L) else ""
-        self.slots([line(i - 2), line(i - 1), line(i) if i >= 0 else "♪"] + [line(i + k) for k in range(1, 5)], i)
+        texts = [line(i - self.cur + n) for n in range(self.SLOTS)]
+        if i < 0:
+            texts[self.cur] = "♪"
+        self.slots(texts, i)
 
     def slots(self, texts, idx):
         sig = (self.key, tuple(texts))
         if sig == self.shown:
             return
         step = idx is not None and self.idx is not None and idx == self.idx + 1
-        if self.send(**{f"L{n}": t for n, t in enumerate(texts)}, Shift="30" if step else "0"):
+        c = self.CFG
+        if self.mode == "float":
+            # the new line starts where it was (one line lower, small and dim), then glides up and pops
+            frames = [(36, 15, 150), (24, 17, 185), (15, 18.5, 215), (8, 19.6, 235), (3, 20.4, 248), (1, 20.8, 253), (0, 21, 255)]
+        else:
+            frames = [(30, None, None), (22, None, None), (15, None, None), (10, None, None), (6, None, None), (3, None, None), (0, None, None)]
+        first = frames[0] if step else frames[-1]
+        extra = {"Shift": str(first[0])} | ({"CurSize": str(first[1]), "CurA": str(first[2])} if first[1] else {})
+        if self.send(**{f"L{n}": x for n, x in enumerate(texts)}, **extra):
             self.shown, self.idx = sig, idx
-            if step:   # glide up into place, like Spotify
-                for v in (22, 15, 10, 6, 3, 1, 0):
-                    time.sleep(0.022)
-                    bang(f'[!SetVariable Shift "{v}" "{self.CFG}"][!UpdateMeter * "{self.CFG}"][!Redraw "{self.CFG}"]')
+            if step:
+                for sh, size, a in frames[1:]:
+                    time.sleep(0.024)
+                    v = f'[!SetVariable Shift "{sh}" "{c}"]' + (f'[!SetVariable CurSize "{size}" "{c}"][!SetVariable CurA "{a}" "{c}"]' if size else "")
+                    bang(v + f'[!UpdateMeter * "{c}"][!UpdateMeter * "{c}"][!Redraw "{c}"]')
 
 # ----------------------------------------------------------------- dock chip finder (UI Automation)
 class Chip:

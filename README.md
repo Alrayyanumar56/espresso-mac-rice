@@ -96,13 +96,20 @@ Included in Setup (**Double-click clear top bar**).
 
 ---
 
+## 🧩 Widgets
+
+Espresso Studio has a **Widgets** tab: pick a style for each widget, or hide any of them (lyrics, clock, system, app panels).
+
 ## 🎵 Now Playing & lyrics
 
 Included in Setup (tick **Now Playing & lyrics**). Works with anything that shows in Windows' media controls: Spotify, YouTube in a browser, Apple Music and more.
 
 - **Hover the music chip in the dock:** a small glass card (blurred album art behind it) with a seek bar you can click or drag, and previous / play-pause / next.
 - **Click or tap the chip, or the card's art/title:** the app that's playing (Spotify, your browser...) comes to the front.
-- **Spotify-style lyrics on the desktop:** a card on the right coloured from the album art. Sung lines fade, the current line is white, upcoming lines are dark, and it glides along with the song.
+- **Lyrics on the desktop**, in two styles (Espresso Studio → **Widgets**):
+  - **Floating** (default): no background; the current line sits big in the middle and pops in, with lines above and below fading out at the edges.
+  - **Card**: Spotify's lyrics view, a card coloured from the album art.
+  Showing the song and artist is optional.
   Lyrics come from [LRCLIB](https://lrclib.net) (free, no account). Only the song's title, artist, album and length are sent.
 
 ## 🌈 Keyboard & mouse lighting
