@@ -1,0 +1,5 @@
+/* >>> espresso clear top bar >>>  (toggled by double-clicking the bar) */
+.ft-bar::before { opacity: 0.16; }
+.ft-bar::after  { opacity: 0.35; }
+.ft-bar { text-shadow: 0 1px 3px rgb(0 0 0 / 0.65); }
+/* <<< espresso clear top bar <<< */

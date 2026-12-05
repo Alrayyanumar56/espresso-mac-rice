@@ -112,6 +112,10 @@ def do_seelen(T, key, restart):
         raise RuntimeError("Seelen UI not set up")
     for f in os.listdir(os.path.join(A, "seelen", "theme", "styles")):
         write(os.path.join(root, "styles", f), T.text(read(os.path.join(A, "seelen", "theme", "styles", f))))
+    mode_file = os.path.join(HOME, ".config", "espresso", "topbar-mode")
+    if os.path.exists(mode_file) and read(mode_file).strip() == "clear":   # keep double-click clear mode
+        tb = os.path.join(root, "styles", "toolbar.css")
+        write(tb, read(tb).rstrip() + "\n\n" + read(os.path.join(A, "seelen", "theme", "topbar-clear.css")))
     if restart:
         app = ps("(Get-StartApps | ? Name -eq 'Seelen UI' | Select -First 1).AppID")
         subprocess.run(["taskkill", "/F", "/IM", "seelen-ui.exe"], capture_output=True, creationflags=NO_WINDOW)

@@ -19,7 +19,7 @@ and let **Claude do all the work for you**.
 
 | | |
 |---|---|
-| 🧭 **Mac-style top bar + dock** | Frosted dock that magnifies and bounces like macOS, hides when an app is full-screen |
+| 🧭 **Mac-style top bar + dock** | Floating glass top bar (**double-click it** to go clear, Omarchy-style) and a frosted dock that magnifies and bounces like macOS |
 | 🪟 **Frosted File Explorer** | Real blurred glass behind Explorer |
 | 🎭 **11 themes, one click** | Espresso, Matcha, Midnight, Rosé, Lavender, Graphite, Ocean, Ember, Crimson, Forest, Frost |
 | 🖼️ **Wallpapers** | Waves, Aurora and Minimal styles in every theme's colours, or your own pictures |
@@ -82,6 +82,13 @@ Open **Espresso Studio** from the Start menu (or press **Alt + Space** and type 
 Prefer typing? `theme midnight` in PowerShell, or ask Claude *"switch to the ocean theme"*.
 Make your own theme by adding a line to `themes/themes.json` with a `hue` (0-360) and a
 `sat` (colour strength), then pick it in the Studio.
+
+---
+
+## 🫧 Clear top bar
+Double-click an empty spot on the top bar to fade its glass away (text floats on your wallpaper).
+Double-click again to bring the glass back. It remembers your choice, even across theme switches.
+Claude sets this up for you; to do it yourself run `scripts/install-topbar-toggle.ps1`.
 
 ---
 

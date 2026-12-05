@@ -136,6 +136,14 @@ coffee assets, never the live files: the next switch overwrites live copies.
   Only bytes 53 (effect, 6 = Colorful Steady), 57-59 (steady colour) and 86-100 (5 LED colours)
   change; button blocks are written back as read. Backup + `--restore` included. GPL-3.0 file.
 
+### 13. Double-click clear top bar (Omarchy-style)
+`scripts/install-topbar-toggle.ps1` installs `assets/topbar/topbar_toggle.py` (pythonw, HKCU Run
+"EspressoTopbar"): a WH_MOUSE_LL hook that detects a double-click inside each monitor's reserved
+top strip (rcWork.top − rcMonitor.top) and adds/removes `assets/seelen/theme/topbar-clear.css`
+in the live toolbar.css. **Seelen hot-reloads theme CSS** (no restart), and the glass lives on
+`.ft-bar::before` with an opacity transition, so it fades. State: ~/.config/espresso/topbar-mode;
+theme.py re-applies clear mode after switches. Keep the hook callback tiny (file work in a thread).
+
 ## Gotchas (learned the hard way)
 - **Seelen widgets are separate transparent WebView2 windows.** `backdrop-filter` can't see the
   desktop, only burns GPU. Fake glass with tint + gradients + inset rims (see `shared.css`).
