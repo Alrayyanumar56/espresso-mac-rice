@@ -15,7 +15,7 @@ LOCAL = os.environ["LOCALAPPDATA"]
 CACHE = os.path.join(LOCAL, "Espresso", "studio-cache")
 NO_WINDOW = 0x08000000
 
-APP_VERSION = "2.3.0"
+APP_VERSION = "2.3.1"
 
 def skill_dir():
     if getattr(sys, "frozen", False):
@@ -209,7 +209,8 @@ class H(http.server.BaseHTTPRequestHandler):
             themes = [{"key": k, "title": t["title"], "blurb": t["blurb"], "wall": t.get("wall", "dunes"), "swatches": sw(t),
                        "hue": t.get("hue"), "sat": t.get("sat", 1.0), "hue2": t.get("hue2"), "mine": bool(t.get("mine")),
                        "accent": "#" + theme.Tint(t).hex6("C8A27A")} for k, t in theme.THEMES.items() if not k.startswith("_")]
-            styles = [{"key": k, "title": a, "blurb": b} for k, (a, b) in walls_mod().STYLES.items()]
+            wm_ = walls_mod()
+            styles = [{"key": k, "title": a, "blurb": b, "cat": getattr(wm_, "CATEGORY", {}).get(k, "abstract")} for k, (a, b) in wm_.STYLES.items()]
             customs = sorted(glob.glob(os.path.join(HOME, "Pictures", "Wallpapers", "custom", "*")))
             shelves = json.load(open(SHELVES, encoding="utf-8")) if os.path.exists(SHELVES) else {"name": "", "groups": []}
             return self._send(200, {"themes": themes, "current": cur, "style": theme.current_style(), "styles": styles,

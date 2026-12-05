@@ -867,6 +867,12 @@ STYLES.update({
 FUNCS.update({"lava": lava, "synth": synth, "clouds": clouds, "mosaic": mosaic, "seventies": seventies,
               "ripple": ripple, "neon": neon})
 
+CATEGORY = {**{k: "scene" for k in ("hills", "peaks", "pines", "dunes", "horizon", "sea", "skyline", "luna", "orbit", "veil",
+                                    "clouds", "synth", "ripple")},
+            **{k: "abstract" for k in ("tide", "marble", "smoke", "orb", "silk", "ribbons", "mesh", "glass", "bloom", "nebula",
+                                       "galaxy", "lava", "neon")},
+            **{k: "graphic" for k in ("arcs", "dots", "prism", "topo", "flow", "sound", "rain", "grain", "mosaic", "seventies")}}
+
 def render(theme, style, w, h):
     return FUNCS[style](palette(theme), int(w), int(h))
 
