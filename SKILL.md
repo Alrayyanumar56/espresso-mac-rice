@@ -155,6 +155,14 @@ the latest Espresso.exe from the GitHub release and opens it. Build command is i
 whenever bundled files change. If you're Claude helping a user who has the app, prefer telling them which Setup step
 to tick over re-running scripts by hand.
 
+## ⚠️ Never write mouse/keyboard firmware settings
+The Redragon M601 HID write (assets/rgb/redragon_m601.py) **corrupted the mouse's button mapping** on a
+real PC (left click became a macro → clicks turned into drags), likely from repeated writes on every
+theme switch colliding with Redragon's own OemDrv.exe. It is disabled everywhere. Only use vendor SDKs
+that set *live* lighting without touching stored settings (e.g. Corsair iCUE SDK). For other brands,
+tell the user the colour to set in the vendor app. Fix for affected users: vendor app → Restore defaults
+→ Apply (both modes), or restore `%LOCALAPPDATA%\Espresso\m601-backup.json` *with the user's OK*.
+
 ## Gotchas (learned the hard way)
 - **Seelen widgets are separate transparent WebView2 windows.** `backdrop-filter` can't see the
   desktop, only burns GPU. Fake glass with tint + gradients + inset rims (see `shared.css`).

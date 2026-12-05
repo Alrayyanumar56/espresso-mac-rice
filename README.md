@@ -27,7 +27,7 @@ Make Windows 11 look like a polished MacBook with frosted "liquid glass" and 11 
 | 🧩 **Clean desktop with widgets** | Big clock, system stats, and glass panels holding *all* your apps (nothing gets lost) |
 | 🖱️ **Mac cursors & shortcuts** | macOS pointers, Spotlight search on **Alt + Space**, spacebar file preview |
 | 💻 **Matching apps** | Windows Terminal, PowerShell, VS Code, Flow Launcher, Chrome |
-| 🌈 **RGB sync** | Corsair keyboards and the Redragon M601 mouse follow the theme |
+| 🌈 **RGB sync** | Corsair (iCUE) keyboards follow the theme |
 | ⚡ **Speed-up (optional)** | Turns off junk that slows startup, with an undo |
 
 ---
@@ -100,11 +100,11 @@ Included in Setup (tick **RGB sync**). It detects your devices automatically.
 
 - **Corsair (iCUE):** a slowly drifting gradient in your theme's colours that starts with Windows.
   Needs iCUE open. Add `-Static` for a still gradient.
-- **Redragon M601-RGB:** a 5-LED gradient saved into the mouse itself. Your DPI and buttons
-  are left untouched, and the original settings are backed up
-  (saved to `%LOCALAPPDATA%\Espresso\m601-backup.json`; Redragon's own app can reset it any time).
-- **Other brands:** set a static colour of **R 255 · G 150 · B 60** in that brand's app.
-- Both follow the theme when you switch.
+- **Other brands (Redragon, Razer, Logitech…):** set the colour in that brand's own app.
+  A Redragon M601 experiment was removed after it scrambled a mouse's button settings;
+  if that happened to you, open Redragon's app → **Restore defaults** → **Apply** (for both modes).
+- Suggested colour: **R 255 · G 150 · B 60** (warm latte).
+- Corsair follows the theme when you switch.
 
 ---
 
@@ -118,7 +118,6 @@ Included in Setup (tick **RGB sync**). It detects your devices automatically.
 | Service tweaks | Run `optimize-services-UNDO.cmd` as administrator |
 | Desktop icons | Right-click the desktop → View → Show desktop icons |
 | Dock / top bar | Quit **Seelen UI** from its tray icon |
-| Mouse lighting | Redragon's own app can reset it any time |
 
 ## ❓ Common problems
 

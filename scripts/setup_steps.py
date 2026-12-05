@@ -237,11 +237,7 @@ def step_rgb(opts):
         run_key("EspressoRGB", exe_cmd("--rgb"))
         sh("Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'espresso_rgb|--rgb' -and $_.ProcessId -ne $PID } | % { Stop-Process -Id $_.ProcessId -Force }", 60)
         subprocess.Popen(exe_cmd("--rgb"), creationflags=NO_WINDOW); did.append("Corsair")
-    code, out = sh("Get-PnpDevice -PresentOnly | ? InstanceId -match 'VID_258A&PID_1007' | Select -First 1 -Expand InstanceId", 60)
-    if out.strip():
-        shutil.copy2(os.path.join(th.A, "rgb", "redragon_m601.py"), ESP)
-        th.do_mouse(th.Tint(th.THEMES[th.read(th.STATE).strip() if os.path.exists(th.STATE) else "espresso"]), "espresso", False)
-        did.append("Redragon M601")
+    # Redragon M601 writes are disabled: they corrupted the button mapping on a real device.
     print("    " + (", ".join(did) + " synced" if did else "no supported RGB devices found (Corsair needs iCUE open)"))
 
 def step_topbar(opts):
@@ -286,7 +282,7 @@ STEPS = [
     ("appsthm",  "Theme your apps",             "Windows Terminal, PowerShell prompt, VS Code, Flow Launcher",              True,  False, step_apps_theme),
     ("explorer", "Frosted Explorer",            "Real blurred glass in File Explorer",                                      True,  True,  step_explorer),
     ("widgets",  "Desktop widgets & panels",    "Clock, system stats and glass panels with all your apps",                  True,  True,  step_widgets),
-    ("rgb",      "RGB sync",                    "Corsair (iCUE) keyboards and the Redragon M601 follow the theme",          True,  False, step_rgb),
+    ("rgb",      "RGB sync",                    "Corsair (iCUE) keyboards follow the theme",          True,  False, step_rgb),
     ("topbar",   "Double-click clear top bar",  "Double-click the top bar to make it clear",                               True,  False, step_topbar),
     ("shortcut", "Shortcuts",                   "Espresso and theme entries in the Start menu",                             True,  False, step_shortcuts),
     ("optimize", "Light clean-up",              "Turn off Windows ads, tips and background game recording",                 False, False, step_optimize),

@@ -302,6 +302,8 @@ def do_rgb(T, key, restart):
     return "keyboard"
 
 def do_mouse(T, key, restart):
+    # DISABLED: writing the M601 on Windows corrupted its button mapping for a user (see SKILL.md).
+    raise RuntimeError("Redragon M601 sync is disabled (set the colour in Redragon's app)")
     dst = os.path.join(LOCAL, "Espresso", "redragon_m601.py")
     if not os.path.exists(dst):
         raise RuntimeError("Redragon M601 sync not installed")
