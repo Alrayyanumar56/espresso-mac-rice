@@ -402,5 +402,68 @@
     "hue2": 330,
     "wall": "skyline",
     "blurb": "late-night purple city"
+  },
+  "synthwave": {
+    "title": "Synthwave",
+    "emoji": "🌇",
+    "hue": 300,
+    "sat": 0.9,
+    "hue2": 190,
+    "wall": "synth",
+    "blurb": "an 80s sunset over a neon grid"
+  },
+  "magma": {
+    "title": "Magma",
+    "emoji": "🌋",
+    "hue": 10,
+    "sat": 1.05,
+    "hue2": 40,
+    "wall": "lava",
+    "blurb": "molten orange cells"
+  },
+  "cathedral": {
+    "title": "Cathedral",
+    "emoji": "⛪",
+    "hue": 225,
+    "sat": 0.7,
+    "hue2": 30,
+    "wall": "mosaic",
+    "blurb": "stained glass in blue and amber"
+  },
+  "groovy": {
+    "title": "Groovy",
+    "emoji": "🕺",
+    "hue": 25,
+    "sat": 1.0,
+    "hue2": 340,
+    "wall": "seventies",
+    "blurb": "warm seventies stripes"
+  },
+  "nimbus": {
+    "title": "Nimbus",
+    "emoji": "☁️",
+    "hue": 210,
+    "sat": 0.55,
+    "hue2": 25,
+    "wall": "clouds",
+    "blurb": "blue-hour clouds with a warm edge"
+  },
+  "koi": {
+    "title": "Koi",
+    "emoji": "🎏",
+    "hue": 175,
+    "sat": 0.6,
+    "hue2": 20,
+    "wall": "ripple",
+    "blurb": "still teal water, a hint of orange"
+  },
+  "electric": {
+    "title": "Electric",
+    "emoji": "⚡",
+    "hue": 190,
+    "sat": 0.95,
+    "hue2": 300,
+    "wall": "neon",
+    "blurb": "cyan and magenta neon tubes"
   }
 }

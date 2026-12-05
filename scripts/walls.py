@@ -726,6 +726,147 @@ FUNCS = {"mesh": mesh, "silk": silk, "dunes": dunes, "glass": glass, "horizon": 
          "arcs": arcs, "smoke": smoke, "dots": dots, "galaxy": galaxy, "pines": pines, "skyline": skyline,
          "sound": sound, "luna": luna}
 
+# ----------------------------------------------------------------- collection 3 (v2.3)
+def lava(p, w, h):
+    """Soft glowing blobs drifting together, like a lava lamp seen up close."""
+    sw, sh = max(480, w // 3), max(270, h // 3)
+    u, v = _grid(sw, sh)
+    asp = sw / sh
+    rng = np.random.default_rng(64)
+    field = np.zeros((sh, sw), np.float32)
+    for _ in range(8):
+        cx, cy, r = rng.uniform(0.1, 0.9), rng.uniform(0.1, 0.9), rng.uniform(0.11, 0.22)
+        field += r ** 2 / (((u - cx) * asp) ** 2 + (v - cy) ** 2 + 1e-4)
+    img = _ramp([p["deep"], p["roast"]], v)
+    inside = np.clip((field - 1.0) * 2.2, 0, 1)
+    body = _ramp([p["roast2"], p["coffee2"], p["caramel"], p["latte2"]], np.clip((field - 1) / 6, 0, 1))
+    rim = np.exp(-((field - 1.05) / 0.12) ** 2) * 0.35
+    img = _blend(img, p["coffee2"], np.clip(field / 1.2, 0, 1) ** 2 * 0.35)
+    img = _blend(img, body, inside)
+    img = _blend(img, p["latte"], rim)
+    return _finish(_soft(img, w, h, 1.0), w, h, grain=2.0, vignette=0.3)
+
+def synth(p, w, h):
+    """A retro horizon: a striped sun over a glowing perspective grid."""
+    u, v = _grid(w, h)
+    asp = w / h
+    hz = 0.6
+    img = _ramp([p["deep"] * 0.6, p["roast2"], p["coffee2"], p["caramel2"]], np.clip(v / hz, 0, 1) ** 1.5)
+    img = _stars(img, w, h, v < hz - 0.2, 0.9994)
+    sd = np.sqrt(((u - 0.5) * asp) ** 2 + (v - hz + 0.02) ** 2)
+    R = 0.24
+    sun = _ramp([p["cream"], p["latte"], p["caramel"], p["coffee2"]], np.clip((v - (hz - 0.02 - R)) / (R * 1.1), 0, 1))
+    stripes = np.where(v > hz - 0.13, (np.sin((v - hz) * h / (h * 0.0085)) > -0.2 + (v - (hz - 0.13)) * 9), True)
+    img = _blend(img, p["latte"], np.exp(-np.clip(sd - R, 0, None) / 0.08) * 0.4)
+    img = _blend(img, sun, np.clip((R - sd) * h / 1.5, 0, 1) * stripes * (v < hz))
+    g = v > hz
+    z = 1 / np.maximum(v - hz, 1e-3)
+    gx = (u - 0.5) * z * 0.9
+    gz = z * 0.12
+    lines = np.maximum(np.clip(1 - np.abs(gx - np.round(gx)) / (0.03 * z * 0.12 + 0.02), 0, 1),
+                       np.clip(1 - np.abs(gz - np.round(gz)) / (0.06 * z * 0.04 + 0.02), 0, 1))
+    floor = _ramp([p["roast2"] * 0.6, p["deep"] * 0.7], np.clip((v - hz) / (1 - hz), 0, 1))
+    floor = floor + (lines * np.clip((v - hz) * 6, 0, 1) ** 0.5)[..., None] * p["latte2"] * 0.9
+    img = np.where(g[..., None], floor, img)
+    img = img + (np.exp(-np.abs(v - hz) * h / 6) * 0.5)[..., None] * p["latte"]
+    return _finish(img, w, h, grain=1.6, vignette=0.28)
+
+def clouds(p, w, h):
+    """Soft evening clouds catching the last light."""
+    sw, sh = max(640, w // 2), max(360, h // 2)
+    u, v = _grid(sw, sh)
+    img = _ramp([p["roast2"], p["coffee2"], p["caramel"], p["latte"]], np.clip(v / 0.95, 0, 1) ** 1.2)
+    sun = np.exp(-(((u - 0.3) * sw / sh) ** 2 + (v - 0.82) ** 2) / 0.06)
+    img = _blend(img, p["cream"], sun * 0.6)
+    for k, (y0, sc, sd, a) in enumerate([(0.25, 1.4, 3, 0.85), (0.45, 2.0, 5, 0.8), (0.65, 2.8, 7, 0.75)]):
+        n = _fwarp(u * 1.6 * sw / sh * sc / 2, v * sc, 300 + sd, 0.3, 4, 0.6)
+        band = np.exp(-((v - y0) / (0.13 + 0.03 * k)) ** 2)
+        dens = np.clip((n * band - 0.32) * 4, 0, 1)
+        lit = np.clip(1 - (v - (y0 - 0.06)) / 0.18, 0, 1)      # tops catch the light
+        col = p["roast"] * (1 - lit[..., None]) + (p["latte"] * 0.6 + p["cream"] * 0.4) * lit[..., None]
+        col = col * (1 - sun[..., None] * 0.2) + p["cream"] * sun[..., None] * 0.2
+        img = _blend(img, col, dens * a)
+    return _finish(_soft(img, w, h, 0.6), w, h, grain=1.8, vignette=0.24)
+
+def mosaic(p, w, h):
+    """Stained-glass cells, each lit a little differently, with dark leading between them."""
+    sw, sh = max(480, w // 3), max(270, h // 3)
+    rng = np.random.default_rng(52)
+    n = 110
+    pts = np.stack([rng.uniform(0, sw, n), rng.uniform(0, sh, n)], 1).astype(np.float32)
+    y, x = np.mgrid[0:sh, 0:sw].astype(np.float32)
+    d = (x[..., None] - pts[:, 0]) ** 2 + (y[..., None] - pts[:, 1]) ** 2
+    order = np.argsort(d, axis=2)
+    i1 = order[..., 0]
+    d1 = np.take_along_axis(d, order[..., :1], 2)[..., 0]
+    d2 = np.take_along_axis(d, order[..., 1:2], 2)[..., 0]
+    edge = np.clip((np.sqrt(d2) - np.sqrt(d1)) / 2.2, 0, 1)
+    U, V = pts[:, 0] / sw, pts[:, 1] / sh
+    light = np.exp(-(((U - 0.7) / 0.5) ** 2 + ((V - 0.3) / 0.6) ** 2)) * 0.8 + rng.uniform(0, 0.25, n)
+    cols = _ramp([p["roast"], p["coffee"], p["coffee2"], p["caramel"], p["latte"], p["latte2"]], np.clip(light, 0, 1))
+    img = cols[i1] * (0.82 + 0.18 * (1 - np.sqrt(d1) / 60).clip(0, 1))[..., None]
+    img = _blend(np.zeros_like(img) + p["deep"] * 0.6, img, edge)
+    return _finish(_soft(img, w, h, 0.5), w, h, grain=2.4, vignette=0.3)
+
+def seventies(p, w, h):
+    """Retro rounded stripes sweeping across, in warm stacked bands."""
+    u, v = _grid(w, h)
+    asp = w / h
+    x, y = (u - 0.08) * asp, v - 1.15
+    r = np.sqrt(x ** 2 + y ** 2)
+    cols = [p["deep"], p["roast"], p["coffee"], p["caramel"], p["latte"], p["cream"], p["latte2"], p["caramel2"], p["coffee2"], p["roast2"]]
+    band = 0.075
+    k = np.floor(r / band).astype(np.int32)
+    img = np.stack(cols)[np.clip(k - 6, 0, len(cols) - 1) % len(cols)]
+    img = np.where((k < 6)[..., None], np.zeros_like(img) + p["deep"], img)
+    img = np.where((k > 6 + len(cols) - 1)[..., None], np.zeros_like(img) + p["panel"], img)
+    edge = np.abs(r / band - np.round(r / band))
+    img = img * (1 - 0.25 * np.clip(1 - edge * h * band / 1.5, 0, 1))[..., None]
+    return _finish(img, w, h, grain=3.2, vignette=0.22)
+
+def ripple(p, w, h):
+    """Rings spreading across still water from a few falling drops."""
+    sw, sh = max(640, w // 2), max(360, h // 2)
+    u, v = _grid(sw, sh)
+    asp = sw / sh
+    hgt = np.zeros((sh, sw), np.float32)
+    for cx, cy, ph, a in [(0.62, 0.52, 0.0, 1.0), (0.3, 0.3, 1.7, 0.6), (0.82, 0.22, 3.1, 0.45)]:
+        r = np.sqrt(((u - cx) * asp) ** 2 + (v - cy) ** 2)
+        hgt += np.sin(r * 34 - ph) * np.exp(-r / 0.22) * np.clip(r * 30, 0, 1) * a
+    gy, gx = np.gradient(hgt)
+    k = (gx * -0.6 + gy * -0.8) * sh * 0.07
+    img = _ramp([p["deep"], p["roast2"], p["coffee2"]], np.clip(v * 0.6 + 0.25 * (1 - u), 0, 1))
+    img = _blend(img, p["latte"], np.clip(k, 0, 1) ** 1.5 * 0.55)
+    img = img * (1 - np.clip(-k, 0, 1) * 0.35)[..., None]
+    return _finish(_soft(img, w, h, 0.6), w, h, grain=1.6, vignette=0.3)
+
+def neon(p, w, h):
+    """Glowing neon tubes bending through the dark."""
+    sw, sh = max(640, w // 2), max(360, h // 2)
+    u, v = _grid(sw, sh)
+    img = np.zeros((sh, sw, 3), np.float32) + p["deep"] * 0.55
+    for i, (col, ph, y0, amp) in enumerate([(p["latte2"], 0.0, 0.38, 0.14), (p["caramel"], 1.9, 0.55, 0.11), (p["coffee2"], 3.4, 0.68, 0.16)]):
+        c = y0 + amp * np.sin(u * np.pi * (1.4 + i * 0.3) + ph) + 0.03 * np.sin(u * np.pi * 5 + ph)
+        d = np.abs(v - c)
+        core = np.exp(-(d / 0.0035) ** 2)
+        glow = np.exp(-d / 0.03) * 0.5 + np.exp(-d / 0.12) * 0.25
+        img = img + glow[..., None] * col * 0.9 + core[..., None] * (col * 0.4 + 255 * 0.6)
+    floor = np.exp(-((v - 0.9) / 0.12) ** 2) * 0.12
+    img = img + floor[..., None] * p["coffee2"]
+    return _finish(_soft(img, w, h, 0.4), w, h, grain=1.6, vignette=0.32)
+
+STYLES.update({
+    "lava":      ("Lava",      "Soft glowing blobs drifting together"),
+    "synth":     ("Retro",     "A striped sun over a glowing grid"),
+    "clouds":    ("Clouds",    "Evening clouds catching the last light"),
+    "mosaic":    ("Mosaic",    "Stained-glass cells with dark leading"),
+    "seventies": ("Seventies", "Rounded retro stripes in warm bands"),
+    "ripple":    ("Ripple",    "Rings spreading across still water"),
+    "neon":      ("Neon",      "Glowing tubes bending through the dark"),
+})
+FUNCS.update({"lava": lava, "synth": synth, "clouds": clouds, "mosaic": mosaic, "seventies": seventies,
+              "ripple": ripple, "neon": neon})
+
 def render(theme, style, w, h):
     return FUNCS[style](palette(theme), int(w), int(h))
 
