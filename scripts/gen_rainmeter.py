@@ -988,6 +988,120 @@ AntiAlias=1
 InlineSetting=Shadow | 0 | 1 | 4 | 0,0,0,90
 """
 
+MONTH_LUA = """-- Espresso calendar: this month as a grid (or this week as a strip), today highlighted
+local mode = "grid"
+local last = nil
+function Initialize()
+  mode = SELF:GetOption("Mode", "grid")
+end
+local function today_pattern(d)
+  return "(?<![0-9])" .. d .. "(?![0-9])"
+end
+function Update()
+  local t = os.date("*t")
+  if last ~= t.day then
+    last = t.day
+    SKIN:Bang("!SetOption", "Days", "InlinePattern2", today_pattern(t.day))
+    SKIN:Bang("!SetOption", "Days", "InlinePattern3", today_pattern(t.day))
+  end
+  local first = os.time{year = t.year, month = t.month, day = 1}
+  local lead = (tonumber(os.date("%w", first)) + 6) % 7
+  local days = tonumber(os.date("%d", os.time{year = t.year, month = t.month + 1, day = 0}))
+  if mode == "strip" then
+    local wd = (t.wday + 5) % 7
+    local out = {}
+    for i = 0, 6 do
+      local d = os.date("*t", os.time{year = t.year, month = t.month, day = t.day - wd + i})
+      out[#out + 1] = string.format("%3d ", d.day)
+    end
+    return table.concat(out)
+  end
+  local out, line = {}, string.rep("    ", lead)
+  local col = lead
+  for d = 1, days do
+    line = line .. string.format("%3d ", d)
+    col = col + 1
+    if col == 7 then out[#out + 1] = line; line = ""; col = 0 end
+  end
+  if line ~= "" then out[#out + 1] = line end
+  return table.concat(out, "\\n")
+end
+"""
+
+def month_grid(w=270, h=232):
+    """A glass card with this month's calendar, today in bold."""
+    return header("Calendar", 1000) + card_bg(w, h) + f"""
+[mMonth]
+Measure=Time
+Format=%B %Y
+
+[mCal]
+Measure=Script
+ScriptFile=#CURRENTPATH#calendar.lua
+Mode=grid
+
+{caption("Title", "[mMonth]", PAD + 4, 13, 9, "#Latte#", "DynamicVariables=1\n")}
+[Head]
+Meter=String
+Text=" Mo  Tu  We  Th  Fr  Sa  Su"
+X={PAD}
+Y=40
+FontFace=Cascadia Mono
+FontSize=9
+FontColor=#Muted#
+AntiAlias=1
+
+[Days]
+Meter=String
+MeasureName=mCal
+X={PAD}
+Y=8R
+FontFace=Cascadia Mono
+FontSize=9
+FontColor=#Cream#,200
+InlineSetting=Shadow | 0 | 1 | 3 | 0,0,0,60
+InlineSetting2=Color | #CreamHi#
+InlinePattern2=(?!)
+InlineSetting3=Weight | 800
+InlinePattern3=(?!)
+AntiAlias=1
+"""
+
+def month_strip(w=320, h=58):
+    """This week on one line, today in bold."""
+    return header("Calendar", 1000) + _box(w, h) + f"""
+[mCal]
+Measure=Script
+ScriptFile=#CURRENTPATH#calendar.lua
+Mode=strip
+
+[Head]
+Meter=String
+Text=" Mo  Tu  We  Th  Fr  Sa  Su"
+X=0
+Y=0
+FontFace=Cascadia Mono
+FontSize=10
+FontColor=#Muted#
+AntiAlias=1
+InlineSetting=Shadow | 0 | 1 | 4 | 0,0,0,90
+
+[Days]
+Meter=String
+MeasureName=mCal
+X=0
+Y=4R
+FontFace=Cascadia Mono
+FontSize=12
+FontColor=#Cream#,190
+InlineSetting=Shadow | 0 | 1 | 4 | 0,0,0,90
+InlineSetting2=Color | #CreamHi#
+InlinePattern2=(?!)
+InlineSetting3=Weight | 800
+InlinePattern3=(?!)
+AntiAlias=1
+"""
+
 def system_graph(w=RIGHT_W, h=124):
     """A glass card with a live history graph of CPU and graphics load."""
     gw = w - PAD * 2
@@ -1206,6 +1320,8 @@ VERSIONS = {   # widget -> version id -> (title, description)
                 "row":     ("Row", "Each panel as one wide row of icons")},
     "weather": {"glance":  ("Glance", "Temperature, sky and place on one line"),
                 "card":    ("Card", "A glass card with feels-like, humidity and wind")},
+    "month":   {"grid":    ("Month", "This month in a glass card, today in bold"),
+                "strip":   ("Week", "This week on one line")},
 }
 
 LAYOUTS = {    # creative presets: a version for each widget, which ones show, and how they're arranged
@@ -1257,6 +1373,9 @@ LAYOUTS = {    # creative presets: a version for each widget, which ones show, a
     "workbench": {"title": "Workbench", "blurb": "App rows, a live graph and a digital clock: a desk for getting things done.",
                   "arrange": "columns", "clock": "digital", "system": "graph", "lyrics": "card", "shelves": "row", "weather": "glance",
                   "show": {"clock": True, "system": True, "lyrics": True, "shelves": True, "weather": True}},
+    "planner":   {"title": "Planner", "blurb": "A calendar page, this month, the weather and your apps: plan the week.",
+                  "arrange": "columns", "clock": "date", "system": "text", "lyrics": "card", "shelves": "labeled", "weather": "card", "month": "grid",
+                  "show": {"clock": True, "system": False, "lyrics": True, "shelves": True, "weather": True, "month": True}},
     "lounge":    {"title": "Lounge", "blurb": "The time in words, lyrics down the side and the sky on one line.",
                   "arrange": "hero", "clock": "words", "system": "text", "lyrics": "side", "shelves": "compact", "weather": "glance",
                   "show": {"clock": True, "system": False, "lyrics": True, "shelves": False, "weather": True}},
@@ -1273,8 +1392,11 @@ LAYOUTS = {    # creative presets: a version for each widget, which ones show, a
                   "arrange": "stage", "clock": "words", "system": "text", "lyrics": "stage", "shelves": "compact", "weather": "glance",
                   "show": {"clock": True, "system": False, "lyrics": True, "shelves": False, "weather": False}},
 }
-for _L in LAYOUTS.values():          # layouts from before the weather widget: weather off, glance version
+for _L in LAYOUTS.values():          # layouts from before the weather/calendar widgets: off by default
     _L.setdefault("weather", "glance"); _L["show"].setdefault("weather", False)
+    _L.setdefault("month", "grid"); _L["show"].setdefault("month", False)
+for _k, _m in (("morning", "strip"), ("breeze", "grid"), ("command", "grid"), ("observatory", "strip")):
+    LAYOUTS[_k]["month"] = _m; LAYOUTS[_k]["show"]["month"] = True
 
 def widget_settings():
     p = os.path.join(os.path.expanduser("~"), ".config", "espresso", "widgets.json")
@@ -1291,7 +1413,7 @@ def effective():
     for w, vs in VERSIONS.items():       # custom layouts saved before a widget existed
         if eff.get(w) not in vs:
             eff[w] = next(iter(vs))
-        eff["show"].setdefault(w, False if w == "weather" else True)
+        eff["show"].setdefault(w, w not in ("weather", "month"))
     for w in VERSIONS:
         if isinstance(s.get(w), dict) and s[w].get("style") in VERSIONS[w]:
             eff[w] = s[w]["style"]
@@ -1319,6 +1441,7 @@ CLOCK_SIZE = {"classic": (300, 140), "hero": (900, 230), "stack": (320, 210), "l
               "dial": (220, 220), "digital": (330, 112), "date": (380, 130), "words": (460, 130)}
 SYSTEM_SIZE = {"strip": (RIGHT_W, 66), "rings": (260, 104), "text": (300, 20), "graph": (RIGHT_W, 124), "numbers": (330, 84)}
 WEATHER_SIZE = {"glance": (380, 26), "card": (260, 124)}
+MONTH_SIZE = {"grid": (270, 232), "strip": (320, 58)}
 ROW_COLS = 10
 
 def write(rel, text):
@@ -1340,6 +1463,7 @@ def arrange(eff, sw, sh, sizes):
     a, pos = eff["arrange"], {}
     cw, ch = sizes["clock"]; sysw, sysh = sizes["system"]; lw, lh = sizes["lyrics"]
     ww, wh = sizes.get("weather", WEATHER_SIZE["glance"])
+    mw, mh = sizes.get("month", MONTH_SIZE["grid"])
     rx = sw - M - max(RIGHT_W, sysw)
     if a == "columns":
         pos["clock"] = (M, TOP)
@@ -1347,36 +1471,42 @@ def arrange(eff, sw, sh, sizes):
         pos["system"] = (sw - M - sysw, TOP)
         pos["lyrics"] = (sw - M - lw, TOP + sysh + GAP + 6)
         pos["weather"] = (sw - M - ww, sh - wh - 110)
+        pos["month"] = (sw - M - ww - GAP * 2 - mw, sh - mh - 110) if eff["show"].get("weather") else (sw - M - mw, sh - mh - 110)
     elif a == "center":
         pos["clock"] = ("c", round(sh * 0.24))
         pos["lyrics"] = ("c", sh - 210)
         pos["system"] = ("c", round(sh * 0.24) + ch + 20)
         pos["shelves"] = (M, TOP)
         pos["weather"] = (sw - M - ww, TOP)
+        pos["month"] = (M, sh - mh - 110)
     elif a == "stage":
         pos["clock"] = (M, TOP + 6)
         pos["lyrics"] = ("c", round(sh * 0.22))
         pos["system"] = (sw - M - sysw, TOP + 8)
         pos["shelves"] = (M, TOP + 60)
         pos["weather"] = (M, sh - wh - 110)
+        pos["month"] = (sw - M - mw, sh - mh - 110)
     elif a == "hero":
         pos["clock"] = ("c", round(sh * 0.12))
         pos["system"] = ("c", round(sh * 0.12) + ch + 14)
         pos["lyrics"] = (sw - M - lw, round(sh * 0.40))
         pos["shelves"] = (M, TOP)
         pos["weather"] = (M, sh - wh - 110)
+        pos["month"] = (M, TOP)
     elif a == "corner":
         pos["clock"] = (sw - M - cw, sh - 150)
         pos["system"] = (M, sh - 150)
         pos["lyrics"] = ("c", sh - 220)
         pos["shelves"] = (M, TOP)
         pos["weather"] = (sw - M - ww, TOP)
+        pos["month"] = (sw - M - mw, TOP + wh + GAP * 2)
     else:   # minimal
         pos["clock"] = (M, sh - 360)
         pos["system"] = (M, sh - 130)
         pos["lyrics"] = ("c", sh - 210)
         pos["shelves"] = (M, TOP)
         pos["weather"] = (sw - M - ww, TOP)
+        pos["month"] = (sw - M - mw, TOP + wh + GAP * 2)
     return pos
 
 def main():
@@ -1397,10 +1527,12 @@ def main():
     write("System/System.ini", {"rings": system_rings, "text": system_text, "graph": system_graph,
                                 "numbers": system_numbers}.get(eff["system"], lambda: system()[0])())
     write("Weather/Weather.ini", weather_card() if eff["weather"] == "card" else weather_glance())
+    write("Calendar/Calendar.ini", month_strip() if eff["month"] == "strip" else month_grid())
+    open(os.path.join(SKINS, "Calendar", "calendar.lua"), "w", encoding="ascii").write(MONTH_LUA)
     ltxt, lw, lh = lyrics(eff)
     write("Lyrics/Lyrics.ini", ltxt)
     sizes = {"clock": CLOCK_SIZE[eff["clock"]], "system": SYSTEM_SIZE[eff["system"]], "lyrics": (lw, lh),
-             "weather": WEATHER_SIZE[eff["weather"]]}
+             "weather": WEATHER_SIZE[eff["weather"]], "month": MONTH_SIZE[eff["month"]]}
     pos = arrange(eff, sw, sh, sizes)
     cell = lambda w, xy: (str(round((sw - w) / 2)) if xy[0] == "c" else str(xy[0]), str(xy[1]))
     layout = {}
@@ -1408,6 +1540,7 @@ def main():
     layout["Espresso\\System"] = (cell(sizes["system"][0], pos["system"]), eff["show"]["system"])
     layout["Espresso\\Lyrics"] = (cell(lw, pos["lyrics"]), eff["show"]["lyrics"])
     layout["Espresso\\Weather"] = (cell(sizes["weather"][0], pos["weather"]), eff["show"]["weather"])
+    layout["Espresso\\Calendar"] = (cell(sizes["month"][0], pos["month"]), eff["show"]["month"])
     sx, sy = pos["shelves"]
     for n, g in enumerate(cfg["groups"]):
         for it in g["items"]:

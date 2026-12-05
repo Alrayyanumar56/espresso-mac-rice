@@ -350,7 +350,7 @@ def layout_preview(g, eff):
     sw, sh = 1600, 900
     lw, lh = {"card": (g.RIGHT_W, 440), "line": (900, 96), "stage": (880, 460), "side": (440, 440)}.get(eff["lyrics"], (g.RIGHT_W, 420))
     sizes = {"clock": g.CLOCK_SIZE[eff["clock"]], "system": g.SYSTEM_SIZE[eff["system"]], "lyrics": (lw, lh),
-             "weather": g.WEATHER_SIZE[eff["weather"]]}
+             "weather": g.WEATHER_SIZE[eff["weather"]], "month": g.MONTH_SIZE[eff["month"]]}
     shelf = {"compact": (g.CARD_W, 560), "row": (g.ROW_COLS * g.CELL + 28, 300)}.get(eff["shelves"], (g.LABEL_COLS * g.LABEL_CELL + 28, 640))
     pos = g.arrange(eff, sw, sh, sizes)
     out = []

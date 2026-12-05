@@ -410,7 +410,7 @@ $("#rot").onchange=e=>{api("/api/rotate",{every:e.target.value});pill("Wallpaper
 $("#rotnow").onclick=()=>run("/api/rotate-now",{},load);
 
 /* ---------- layouts ---------- */
-const LBL={clock:"",system:"Stats",lyrics:"",shelves:"Apps",weather:"15°"};
+const LBL={clock:"",system:"Stats",lyrics:"",shelves:"Apps",weather:"15°",month:"Dec"};
 function mini(prev,wall){const m=el("div",{className:"mini"},el("div",{className:"top"}),el("div",{className:"bar"}));
  prev.forEach(r=>{const w=el("div",{className:`w ${r.w}${r.v==="stage"||r.v==="line"?" c":""}`,style:`left:${r.x*100}%;top:${r.y*100}%;width:${r.W*100}%;height:${r.H*100}%`});
   if(r.w==="clock"&&r.v==="dial")w.append(el("div",{style:"width:100%;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)"}));
@@ -433,7 +433,7 @@ $("#limport").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{cons
  catch(err){pill("Couldn't read that file","It should be an Espresso layouts .json",true)}e.target.value=""};
 
 /* ---------- widgets ---------- */
-const NAMES={clock:["Clock","Time, date and a greeting"],system:["System","CPU, memory and graphics load"],lyrics:["Lyrics","Synced lyrics for whatever is playing"],shelves:["App panels","Your app shortcuts, grouped"],weather:["Weather","Local weather, refreshed every 20 minutes"]};
+const NAMES={clock:["Clock","Time, date and a greeting"],system:["System","CPU, memory and graphics load"],lyrics:["Lyrics","Synced lyrics for whatever is playing"],shelves:["App panels","Your app shortcuts, grouped"],weather:["Weather","Local weather, refreshed every 20 minutes"],month:["Calendar","This month or this week, today in bold"]};
 const ART={
  clock:{classic:'<div style="text-align:left"><span class="g">Good evening</span><span class="clk">9:41</span><span class="dt">Sunday, December 6</span></div>',
   hero:'<div style="text-align:center"><span class="clk big">9:41</span><span class="dt">Sunday, December 6</span></div>',
@@ -454,6 +454,8 @@ const ART={
   side:'<div class="lyr" style="text-align:right"><span>Where you and I</span><span>had to say goodbye</span><b>But since I survived</b><span>Wherever you go</span><span>that\'s where I\'ll follow</span></div>'},
  shelves:{compact:'<div class="apps">'+'<i></i>'.repeat(12)+'</div>',labeled:'<div class="apps lb">'+'<i></i>'.repeat(8)+'</div>',
   row:'<div class="apps" style="grid-template-columns:repeat(10,12px);gap:4px">'+'<i style="width:12px;height:12px"></i>'.repeat(10)+'</div>'},
+ month:{grid:'<div style="font:9px/1.5 Cascadia Mono,monospace;color:#bbb;white-space:pre;text-align:left;display:block"><span style="color:var(--accent)">December 2026</span><br> Mo Tu We Th Fr Sa Su<br>     1  2  3  4  5 <b style="color:#fff">6</b><br>  7  8  9 10 11 12 13</div>',
+  strip:'<div style="font:11px/1.6 Cascadia Mono,monospace;color:#bbb;white-space:pre;text-align:left;display:block"><span style="color:#888">Mo Tu We Th Fr Sa Su</span><br> 30  1  2  3  4  5  <b style="color:#fff">6</b></div>'},
  weather:{glance:'<span class="wx"><b>15°</b>Patchy rain <s>· Faisalabad</s></span>',
   card:'<div class="wxc"><small>Faisalabad</small><b>15°</b>Patchy rain<small style="margin-top:4px">Feels 14° · Humidity 84%</small></div>'}};
 async function loadWidgets(){WG=await api("/api/widgets");renderLayouts();renderWidgets()}

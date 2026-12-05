@@ -332,7 +332,7 @@ def do_rainmeter(T, key, restart):
     try:   # anything that moves widgets (layout, arrangement, which ones show, versions) re-places them once
         ws = json.load(open(os.path.join(HOME, ".config", "espresso", "widgets.json"), encoding="utf-8"))
         want += "|" + json.dumps([ws.get(k) for k in ("layout", "arrange", "show", "custom_layouts")] +
-                                 [(ws.get(w) or {}).get("style") for w in ("clock", "system", "lyrics", "shelves", "weather")], sort_keys=True)
+                                 [(ws.get(w) or {}).get("style") for w in ("clock", "system", "lyrics", "shelves", "weather", "month")], sort_keys=True)
     except (OSError, ValueError):
         pass
     fresh = not os.path.exists(marker) or read(marker).strip() != want
