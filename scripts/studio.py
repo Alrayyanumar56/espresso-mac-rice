@@ -15,7 +15,7 @@ LOCAL = os.environ["LOCALAPPDATA"]
 CACHE = os.path.join(LOCAL, "Espresso", "studio-cache", "v24")   # new folder when theme colours change
 NO_WINDOW = 0x08000000
 
-APP_VERSION = "2.4.0"
+APP_VERSION = "2.5.0"
 
 def skill_dir():
     if getattr(sys, "frozen", False):
@@ -48,41 +48,45 @@ SKILL = skill_dir()
 GALLERY_DIR = os.path.join(SKILL, "assets", "wallpaper", "gallery")
 ARTWORK = os.path.join(HOME, "Pictures", "Wallpapers", "Artwork")
 
-def gallery():
-    """The Artwork collection: 8K pictures by the credited artists. Thumbnails ship with the app; an original is
-    downloaded only when someone picks it."""
-    try:
-        return json.load(open(os.path.join(GALLERY_DIR, "gallery.json"), encoding="utf-8"))
-    except (OSError, ValueError):
-        return {"base_url": "", "items": []}
+def artfx_mod():
+    sys.path.insert(0, os.path.join(SKILL, "scripts"))
+    import artfx
+    return artfx
 
-def use_artwork(art_id):
-    g = gallery()
-    item = next((i for i in g["items"] if i["id"] == art_id), None)
-    if not item:
-        raise SystemExit("unknown picture")
+def gallery():
+    return artfx_mod().gallery()
+
+def use_artwork(art_id, fx=None):
+    """Set an artwork picture as the wallpaper, with its effects (saved per picture)."""
+    af = artfx_mod(); st = af.load_state()
+    if fx is not None:
+        st["fx"][art_id] = {k: fx[k] for k in af.DEFAULT if k in fx}
+    st["current"] = art_id; af.save_state(st)
     w, h = theme.screen_size()
-    out = os.path.join(ARTWORK, f"{art_id}-{w}x{h}.jpg")
-    if not os.path.exists(out):
-        src = os.path.join(ARTWORK, "originals", item["file"])
-        if not os.path.exists(src):
-            os.makedirs(os.path.dirname(src), exist_ok=True)
-            print(f"  · Downloading {item['title']} by {item['artist']} ({item['bytes'] / 1e6:.0f} MB)")
-            req = urllib.request.Request(g["base_url"] + item["file"], headers={"User-Agent": "Espresso"})
-            with urllib.request.urlopen(req, timeout=60) as r, open(src + ".part", "wb") as f:
-                shutil.copyfileobj(r, f)
-            os.replace(src + ".part", src)
-        from PIL import Image
-        im = Image.open(src).convert("RGB")
-        iw, ih = im.size
-        if iw / ih > w / h:                     # crop to the screen's shape around the centre, then to its exact size
-            cw = round(ih * w / h); im = im.crop(((iw - cw) // 2, 0, (iw - cw) // 2 + cw, ih))
-        else:
-            ch = round(iw * h / w); im = im.crop((0, (ih - ch) // 2, iw, (ih - ch) // 2 + ch))
-        im.resize((w, h), Image.LANCZOS).save(out, quality=95, subsampling=0)
+    out = af.render(art_id, af.fx_for(art_id, st), theme.THEMES[current_theme()], w, h)
     theme.write(theme.STYLE_STATE, "custom:" + out)
     theme.set_wallpaper(out)
-    print(f"  ✓ Wallpaper: {item['title']} by {item['artist']}")
+    it = af.item(art_id)
+    print(f"  \u2713 Wallpaper: {it['title']} by {it['artist']}")
+
+def art_theme(art_id):
+    """Make (or refresh) a theme from a picture's colours, with the picture as its wallpaper, and switch to it."""
+    af = artfx_mod()
+    from PIL import Image
+    it = af.item(art_id)
+    try:
+        img = af.base(art_id, 960, 540)            # the part that shows on a screen, not the whole square original
+    except Exception:
+        img = af.preview_base(art_id)
+    t = af.theme_from(img, it["title"])
+    t.update(wall="art:" + art_id, art=art_id, blurb=f"from {it['title']} by {it['artist']}")
+    key = "my-" + art_id[:40]
+    mine = user_themes(); mine[key] = t; save_user_themes(mine); forget_renders(key)
+    theme.load_user_themes()
+    st = af.load_state(); st["current"] = art_id; af.save_state(st)
+    theme.write(theme.STYLE_STATE, "auto")         # the theme's own wallpaper is the picture (with its effects)
+    theme.apply(key, background=True)
+    return key
 sys.path.insert(0, os.path.join(SKILL, "scripts"))
 import importlib.util
 _spec = importlib.util.spec_from_file_location("theme", os.path.join(SKILL, "scripts", "theme.py"))
@@ -142,11 +146,16 @@ def thumb(key, style, w=480):
     """Small previews are drawn directly at preview size: instant, no full-size render."""
     if style == "auto":
         style = theme.THEMES[key].get("wall", "dunes")
+    if style.startswith("art:"):
+        return os.path.join(artfx_mod().GALLERY_DIR, "thumbs", re.sub(r"[^a-z0-9-]", "", style[4:]) + ".jpg")
     os.makedirs(CACHE, exist_ok=True)
-    out = os.path.join(CACHE, f"v2-{key}-{style}-{w}.jpg")
+    out = os.path.join(CACHE, f"v2-{key}-{style.replace('|pal:', '~')}-{w}.jpg")
     if not os.path.exists(out):
         wm = walls_mod()
-        if style in wm.STYLES:
+        if "|pal:" in style:
+            st, art = style.split("|pal:", 1)
+            wm.render(artfx_mod().with_palette(theme.THEMES[key], art), st, w, w * 9 // 16).save(out, quality=86)
+        elif style in wm.STYLES:
             wm.render(theme.THEMES[key], style, w, w * 9 // 16).save(out, quality=86)
         else:
             from PIL import Image
@@ -167,7 +176,8 @@ def prewarm():
         for k in [k for k in theme.THEMES if not k.startswith("_")]:
             if JOB["busy"]:
                 time.sleep(3)
-            wm.save_for(k, theme.THEMES[k], theme.THEMES[k].get("wall", "dunes"), w, h)
+            if not theme.THEMES[k].get("wall", "dunes").startswith("art:"):     # pictures download on use
+                wm.save_for(k, theme.THEMES[k], theme.THEMES[k].get("wall", "dunes"), w, h)
     except Exception:
         pass
 
@@ -256,7 +266,9 @@ class H(http.server.BaseHTTPRequestHandler):
             return self._send(200, {"themes": themes, "current": cur, "style": theme.current_style(), "styles": styles,
                                     "accent": "#" + T.hex6("C8A27A"), "deep": "#" + T.hex6("120C09"), "panel": "#" + T.hex6("1A120E"),
                                     "line": "#" + T.hex6("3B271B"), "cream": "#" + T.hex6("EADBC8"),
-                                    "customs": customs, "gallery": [{k: i[k] for k in ("id", "title", "artist")} for i in gallery()["items"]], "shelves": shelves, "job": JOB, "rotate": rotate_cfg().get("every", "off"),
+                                    "customs": customs, "gallery": [{k: i[k] for k in ("id", "title", "artist")} for i in gallery()["items"]],
+                                    "art": {"current": artfx_mod().load_state().get("current"), "fx": artfx_mod().load_state().get("fx", {}),
+                                            "colours": [{"key": k, "title": a, "blurb": b} for k, (a, b) in artfx_mod().COLOURS.items()]}, "shelves": shelves, "job": JOB, "rotate": rotate_cfg().get("every", "off"),
                                     "schedule": {k: v for k, v in schedule_cfg().items() if k != "done"}})
         if u.path == "/api/widgets":
             return self._send(200, widget_state())
@@ -272,6 +284,21 @@ class H(http.server.BaseHTTPRequestHandler):
             return self._send(200, JOB)
         if u.path == "/api/apps":
             return self._send(200, discover_apps())
+        if u.path == "/artprev":    # live preview of an artwork with effects, in the current theme
+            af = artfx_mod(); art = re.sub(r"[^a-z0-9-]", "", q.get("id", ""))
+            fx = {**af.DEFAULT, **{k: (q[k] if k == "colour" else int(float(q[k]))) for k in af.DEFAULT if k in q}}
+            try:
+                im = af.apply(af.preview_base(art), fx, theme.THEMES[current_theme()])
+                buf = io.BytesIO(); im.save(buf, "JPEG", quality=84); data = buf.getvalue()
+                self.send_response(200); self.send_header("Content-Type", "image/jpeg"); self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(data); return
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
+        if u.path == "/artpalette":  # the theme a picture would make, as swatches
+            af = artfx_mod(); art = re.sub(r"[^a-z0-9-]", "", q.get("id", ""))
+            t = af.theme_from(af.preview_base(art)); T = theme.Tint(t)
+            return self._send(200, {"swatches": ["#" + T.hex6(h) for h in ("1A120E", "4E3424", "A47B55", "C8A27A", "EADBC8")],
+                                    "palette": ["#" + c for c in (t.get("pal", []) + t.get("pal2", []))][:8]})
         if u.path == "/galthumb":
             name = re.sub(r"[^a-z0-9-]", "", q.get("id", ""))
             return self._file(os.path.join(GALLERY_DIR, "thumbs", name + ".jpg"), "image/jpeg")
@@ -319,8 +346,11 @@ class H(http.server.BaseHTTPRequestHandler):
             theme.write(theme.STYLE_STATE, "custom:" + p); theme.set_wallpaper(p)
             return self._send(200, {"path": p})
         if u.path == "/api/artwork":
+            b = self._json(); art = b.get("id", "")
+            return self._send(200, {"started": run_job("Setting artwork", lambda: use_artwork(art, b.get("fx")))})
+        if u.path == "/api/art-theme":
             art = self._json().get("id", "")
-            return self._send(200, {"started": run_job("Setting artwork", lambda: use_artwork(art))})
+            return self._send(200, {"started": run_job("Making a theme from the picture", lambda: art_theme(art))})
         if u.path == "/api/usecustom":
             p = self._json()["path"]
             if os.path.dirname(os.path.abspath(p)) == os.path.join(HOME, "Pictures", "Wallpapers", "custom") and os.path.exists(p):
@@ -585,8 +615,8 @@ def main():
     if args[:1] == ["--startup"]:                 # the logon task: start everything, then get out of the way
         import setup_steps
         return setup_steps.launch_all()
-    if args[:1] != ["--theme"]:
-        threading.Thread(target=heal_autostart, daemon=True).start()
+    if args[:1] != ["--theme"] and getattr(sys, "frozen", False):   # only the installed app repairs startup:
+        threading.Thread(target=heal_autostart, daemon=True).start()   # a dev run would point it at the scripts
     if args[:1] == ["--rgb"]:
         return daemon("espresso_rgb.py")
     if args[:1] == ["--topbar"]:

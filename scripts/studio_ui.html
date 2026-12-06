@@ -177,6 +177,17 @@ select.field option{background:var(--s2);color:var(--text)}
 .maker{position:fixed;inset:0 0 0 auto;width:440px;background:var(--side);border-left:1px solid var(--line);box-shadow:-30px 0 60px rgba(0,0,0,.5);
  transform:translateX(105%);transition:transform .3s var(--ease);padding:22px;display:flex;flex-direction:column;gap:14px;z-index:6;overflow:auto}
 .maker.on{transform:none}
+.maker.wide{width:580px}
+.maker .pvw{position:relative}
+.maker .pvw .spin{position:absolute;right:12px;bottom:12px;opacity:0;transition:opacity .15s}.maker .pvw.busy .spin{opacity:1}
+.aelbl{font-size:12.5px;color:var(--dim);margin-bottom:7px}
+.aecols{display:flex;gap:8px;flex-wrap:wrap}
+.aetheme{display:flex;gap:14px;align-items:flex-end;padding:14px;border-radius:12px;background:var(--s1);box-shadow:inset 0 0 0 1px var(--line)}
+.aetheme b{font-size:13.5px}
+.aesw{display:flex;gap:6px}.aesw i{width:26px;height:26px;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.wtabs .chip{padding:9px 18px;font-size:13.5px}.wtabs .chip small{opacity:.6;margin-left:6px;font-weight:500}
+.wpane{display:none}.wpane.on{display:block}
+#agrid .card .tag{position:absolute;top:10px;left:10px}
 .maker h3{margin:0;font:650 18px "Segoe UI Variable Display"}
 .maker .pvw{aspect-ratio:16/9;border-radius:12px;background:var(--s2) center/cover;box-shadow:inset 0 0 0 1px var(--line2);transition:background-image .2s}
 .maker label.sl{display:flex;flex-direction:column;gap:7px;font-size:12.5px;color:var(--dim)}
@@ -247,19 +258,26 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
  <section class="page" id="walls">
   <div class="ph"><div><h1>Wallpapers</h1><p class="sub">Hand-made 8K artwork from independent artists, or styles generated in your theme's colours. Pick one, or let each theme use its own.</p></div>
    <button class="btn ghost" id="k8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Save an 8K copy</button></div>
-  <div class="tools" id="wchips"></div>
-  <div class="tools"><span class="hint">Change by itself</span>
-   <select class="field" id="rot"><option value="off">Never</option><option value="hour">Every hour</option><option value="day">Every day</option></select>
-   <button class="btn ghost" id="rotnow">Next wallpaper</button><span class="grow"></span><span class="count" id="wcount"></span></div>
-  <h2>Artwork</h2>
-  <div class="row"><span class="hint">8K pictures by independent artists, credited under each one. Downloaded the first time you pick one; it stays when you switch themes.</span></div>
-  <div class="grid" id="agrid"></div>
-  <h2>Generated in your theme's colours</h2>
-  <div class="grid" id="wgrid"></div>
-  <h2>Your pictures</h2>
-  <div class="row"><label class="btn ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>Add a picture<input type="file" id="up" accept="image/*" hidden></label>
-   <span class="hint">Your own pictures stay put when you switch themes. Pick a style above to go back.</span></div>
-  <div class="grid sm" id="pgrid"></div>
+  <div class="tools wtabs" id="wtabs"></div>
+  <div class="wpane" data-tab="art">
+   <p class="hint" style="margin:0 0 14px">8K pictures by independent artists, credited under each one. Open one to recolour it into your theme,
+    dim or blur it behind your widgets, or turn its colours into a theme.</p>
+   <div class="grid" id="agrid"></div>
+  </div>
+  <div class="wpane" data-tab="gen">
+   <div class="tools" id="wchips"></div>
+   <div class="tools"><span class="hint">Colours from</span><select class="field" id="wpal" style="min-width:260px"></select>
+    <span class="hint">Paint every style in your theme's colours, or in the palette of one of the artworks.</span></div>
+   <div class="tools"><span class="hint">Change by itself</span>
+    <select class="field" id="rot"><option value="off">Never</option><option value="hour">Every hour</option><option value="day">Every day</option></select>
+    <button class="btn ghost" id="rotnow">Next wallpaper</button><span class="grow"></span><span class="count" id="wcount"></span></div>
+   <div class="grid" id="wgrid"></div>
+  </div>
+  <div class="wpane" data-tab="mine">
+   <div class="row"><label class="btn ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>Add a picture<input type="file" id="up" accept="image/*" hidden></label>
+    <span class="hint">Your own pictures stay put when you switch themes.</span></div>
+   <div class="grid sm" id="pgrid"></div>
+  </div>
  </section>
  <!-- WIDGETS -->
  <section class="page" id="widgets">
@@ -298,6 +316,17 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
  <label class="sl"><span>Wallpaper</span><select class="field" id="mkwall"></select></label>
  <div class="acts"><button class="btn" id="mksave">Save and use</button><button class="btn ghost" id="mkrand">Randomise</button></div>
  <p class="hint" style="margin:0">Your theme recolours everything the built-in ones do: bar, dock, widgets, apps, keyboard lighting and wallpaper.</p></div>
+<div class="maker wide" id="arted"><div class="row" style="margin:0"><div style="flex:1"><h3 id="aeh"></h3><small class="hint" id="aeby"></small></div><button class="btn ghost" id="aeclose">Close</button></div>
+ <div class="pvw" id="aepv"><span class="spin" id="aespin"></span></div>
+ <div><div class="aelbl">Colours</div><div class="aecols" id="aecols"></div><p class="hint" id="aecolhint" style="margin:6px 0 0"></p></div>
+ <label class="sl"><span>Dim <b id="aedimv"></b></span><input type="range" id="aedim" min="0" max="100" value="0"></label>
+ <label class="sl"><span>Blur <b id="aeblurv"></b></span><input type="range" id="aeblur" min="0" max="100" value="0"></label>
+ <label class="sl"><span>Saturation <b id="aesatv"></b></span><input type="range" id="aesat" min="0" max="200" value="100"></label>
+ <label class="sl"><span>Vignette <b id="aevigv"></b></span><input type="range" id="aevig" min="0" max="100" value="0"></label>
+ <div class="acts"><button class="btn" id="aeset">Set as wallpaper</button><button class="btn ghost" id="aereset">Reset</button></div>
+ <div class="aetheme"><div style="flex:1"><b>Theme from this picture</b><p class="hint" style="margin:2px 0 8px">Your bar, dock, widgets and apps in the picture's own colours, with the picture as the wallpaper.</p>
+  <div class="aesw" id="aesw"></div></div><button class="btn ghost" id="aemk">Use these colours</button></div>
+</div>
 <div class="pill" id="pill"><div class="ic"><span class="spin"></span><svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
  <div><b id="ptitle"></b><small id="pline"></small><pre id="plog"></pre></div></div>
 <script>
@@ -334,7 +363,7 @@ async function load(){S=await api("/api/state");shelves=JSON.parse(JSON.stringif
  renderThemes();renderWalls();renderShelves()}
 
 /* ---------- themes ---------- */
-const FAM=[["all","All"],["warm","Warm"],["nature","Nature"],["cool","Cool"],["violet","Violet"],["neutral","Neutral"]];
+const FAM=[["all","All"],["art","From artwork"],["warm","Warm"],["nature","Nature"],["cool","Cool"],["violet","Violet"],["neutral","Neutral"]];
 let fam="all";
 function family(t){if(t.sat<0.35)return"neutral";if(t.hue==null)return"warm";const h=t.hue;
  if(h>=330||h<70)return"warm";if(h<190)return"nature";if(h<260)return"cool";return"violet"}
@@ -343,7 +372,7 @@ function renderChips(){const box=$("#tchips");box.querySelectorAll(".chip").forE
  fams.slice().reverse().forEach(([k,l])=>{const c=el("button",{className:"chip"+(k===fam?" on":""),textContent:l,onclick:()=>{fam=k;renderChips();filterThemes()}});box.prepend(c)})}
 function filterThemes(){const q=$("#tq").value.trim().toLowerCase();let n=0;
  $$("#tgrid .card").forEach(c=>{const t=S.themes.find(x=>x.key===c.dataset.key);
-  const ok=(fam==="all"||(fam==="mine"?t.mine:family(t)===fam))&&(!q||(t.title+" "+t.blurb).toLowerCase().includes(q));c.style.display=ok?"":"none";if(ok)n++});
+  const ok=(fam==="all"||(fam==="mine"?t.mine:fam==="art"?(t.wall||"").startsWith("art:"):family(t)===fam))&&(!q||(t.title+" "+t.blurb).toLowerCase().includes(q));c.style.display=ok?"":"none";if(ok)n++});
  $("#tcount").textContent=n+" of "+S.themes.length}
 $("#tq").oninput=filterThemes;
 $("#tsurprise").onclick=()=>{const pool=S.themes.filter(t=>t.key!==S.current&&(fam==="all"||family(t)===fam));
@@ -390,32 +419,62 @@ $("#mksave").onclick=async()=>{const title=$("#mkname").value.trim()||"My theme"
  if(r.key){$("#maker").classList.remove("on");await load();run("/api/theme",{key:r.key},load)}};
 
 /* ---------- wallpapers ---------- */
+let wpal=(S&&S.style||"").includes("|pal:")?S.style.split("|pal:")[1]:"";
 function renderWalls(){const cur=S.current,th=S.themes.find(x=>x.key===cur);
+ if(S.style.includes("|pal:"))wpal=S.style.split("|pal:")[1];
+ $("#wpal").replaceChildren(el("option",{value:"",textContent:"Your theme ("+th.title+")"}),...S.gallery.map(a=>el("option",{value:a.id,textContent:a.title+" · "+a.artist})));
+ $("#wpal").value=wpal;const sk=k=>wpal?k+"|pal:"+wpal:k;
  const auto=el("div",{className:"card"+(S.style==="auto"?" on":"")},el("div",{className:"img",style:`background-image:url(/thumb?theme=${cur}&style=auto)`}),
   el("div",{className:"meta"},el("b",{textContent:"Match the theme"}),el("p",{textContent:`Each theme uses its own style. ${th.title} uses ${(S.styles.find(s=>s.key===th.wall)||{}).title||th.wall}.`})),el("div",{className:"check",html:CHECK}));
  auto.onclick=()=>pickStyle("auto",auto);
- $("#wgrid").replaceChildren(auto,...S.styles.map(s=>{const c=el("div",{className:"card"+(S.style===s.key?" on":"")},
-  el("div",{className:"img",style:`background-image:url(/thumb?theme=${cur}&style=${s.key})`}),
+ $("#wgrid").replaceChildren(auto,...S.styles.map(s=>{const c=el("div",{className:"card"+(S.style===sk(s.key)?" on":"")},
+  el("div",{className:"img",style:`background-image:url("/thumb?theme=${cur}&style=${encodeURIComponent(sk(s.key))}")`}),
   el("div",{className:"meta"},el("b",{textContent:s.title}),el("p",{textContent:s.blurb})),el("div",{className:"check",html:CHECK}));
-  c.onclick=()=>pickStyle(s.key,c);c.dataset.style=s.key;return c}));auto.dataset.style="auto";wallMeta();
- $("#agrid").replaceChildren(...(S.gallery||[]).map(a=>{const on=S.style.startsWith("custom:")&&S.style.includes("\\Artwork\\"+a.id+"-");
+  c.onclick=()=>pickStyle(sk(s.key),c);c.dataset.style=s.key;return c}));auto.dataset.style="auto";wallMeta();
+ $("#agrid").replaceChildren(...(S.gallery||[]).map(a=>{const on=S.style.startsWith("custom:")&&S.style.includes("\\Artwork\\"+a.id+"-")||(S.style==="auto"&&(S.themes.find(t=>t.key===S.current)||{}).wall==="art:"+a.id);
   const c=el("div",{className:"card"+(on?" on":"")},el("div",{className:"img",style:`background-image:url(/galthumb?id=${a.id})`}),
    el("div",{className:"meta"},el("b",{textContent:a.title}),el("p",{className:"credit",textContent:"by "+a.artist})),el("div",{className:"check",html:CHECK}));
-  c.dataset.art=a.id;c.onclick=()=>{$$("#wgrid .card,#pgrid .card,#agrid .card").forEach(x=>x.classList.toggle("on",x===c));run("/api/artwork",{id:a.id},load)};return c}));
+  const fx=(S.art.fx||{})[a.id];if(fx&&fx.colour&&fx.colour!=="original")c.querySelector(".img").append(el("span",{className:"tag acc",textContent:(S.art.colours.find(x=>x.key===fx.colour)||{}).title}));
+  c.dataset.art=a.id;c.onclick=()=>openArt(a);return c}));
  $("#pgrid").replaceChildren(...(S.customs.length?S.customs.map(p=>{const c=el("div",{className:"card"+(S.style==="custom:"+p?" on":"")},
   el("div",{className:"img",style:`background-image:url("/custom?path=${encodeURIComponent(p)}")`}),el("div",{className:"check",html:CHECK}));
   c.onclick=async()=>{$$("#wgrid .card,#pgrid .card,#agrid .card").forEach(x=>x.classList.toggle("on",x===c));await api("/api/usecustom",{path:p});S.style="custom:"+p};return c}):[el("div",{className:"empty",textContent:"No pictures yet."})]))}
-let wcat="all";
-function wallChips(){$("#wchips").replaceChildren(...[["all","All"],["art","Artwork"],["scene","Scenes"],["abstract","Abstract"],["graphic","Graphic"]].map(([k,l])=>
+let wcat="all",wtab=localStorage.wtab||"art";
+function wallTabs(){const n={art:S.gallery.length,gen:S.styles.length,mine:S.customs.length};
+ $("#wtabs").replaceChildren(...[["art","Artwork"],["gen","Generated"],["mine","Your pictures"]].map(([k,l])=>
+  el("button",{className:"chip"+(k===wtab?" on":""),onclick:()=>{wtab=k;localStorage.wtab=k;wallTabs()}},document.createTextNode(l),el("small",{textContent:n[k]}))));
+ $$(".wpane").forEach(p=>p.classList.toggle("on",p.dataset.tab===wtab))}
+function wallChips(){$("#wchips").replaceChildren(...[["all","All"],["scene","Scenes"],["abstract","Abstract"],["graphic","Graphic"]].map(([k,l])=>
  el("button",{className:"chip"+(k===wcat?" on":""),textContent:l,onclick:()=>{wcat=k;wallChips();filterWalls()}})))}
-function filterWalls(){$$("#agrid .card").forEach(c=>c.style.display=wcat==="all"||wcat==="art"?"":"none");
- $$("#wgrid .card").forEach(c=>{c.style.display=wcat==="art"?"none":"";if(wcat==="art")return;const k=c.dataset.style;c.style.display=(wcat==="all"||k==="auto"||(S.styles.find(s=>s.key===k)||{}).cat===wcat)?"":"none"})}
-function wallMeta(){wallChips();filterWalls();$("#rot").value=S.rotate||"off";$("#wcount").textContent=S.styles.length+" styles · "+S.themes.length+" themes"}
+function filterWalls(){$$("#wgrid .card").forEach(c=>{const k=c.dataset.style;c.style.display=(wcat==="all"||k==="auto"||(S.styles.find(s=>s.key===k)||{}).cat===wcat)?"":"none"})}
+/* ---------- artwork editor ---------- */
+let AE=null,aeT=0,aeSeq=0;
+const AEDEF={colour:"original",dim:0,blur:0,sat:100,vignette:0};
+function openArt(a){AE={a,fx:{...AEDEF,...((S.art.fx||{})[a.id]||{})}};
+ $("#aeh").textContent=a.title;$("#aeby").textContent="by "+a.artist;
+ $("#aecols").replaceChildren(...S.art.colours.map(c=>el("button",{className:"chip",name:c.key,textContent:c.title,onclick:()=>{AE.fx.colour=c.key;aeSync()}})));
+ $("#aesw").replaceChildren();api("/artpalette?id="+a.id).then(r=>$("#aesw").replaceChildren(...r.swatches.map(c=>el("i",{style:"background:"+c}))));
+ aeSync(true);$("#arted").classList.add("on")}
+function aeSync(now){const f=AE.fx;
+ $$("#aecols .chip").forEach(b=>b.classList.toggle("on",b.name===f.colour));
+ $("#aecolhint").textContent=(S.art.colours.find(c=>c.key===f.colour)||{}).blurb||"";
+ [["dim","dim"],["blur","blur"],["sat","sat"],["vig","vignette"]].forEach(([id,k])=>{$("#ae"+id).value=f[k];$("#ae"+id+"v").textContent=f[k]+"%"});
+ clearTimeout(aeT);aeT=setTimeout(aePreview,now?0:160)}
+function aePreview(){const f=AE.fx,seq=++aeSeq,q=new URLSearchParams({id:AE.a.id,...f,n:Date.now()});$("#aepv").classList.add("busy");
+ const img=new Image();img.onload=()=>{if(seq!==aeSeq)return;$("#aepv").style.backgroundImage=`url(${img.src})`;$("#aepv").classList.remove("busy")};
+ img.onerror=()=>$("#aepv").classList.remove("busy");img.src="/artprev?"+q}
+[["dim","dim"],["blur","blur"],["sat","sat"],["vig","vignette"]].forEach(([id,k])=>$("#ae"+id).oninput=e=>{AE.fx[k]=+e.target.value;aeSync()});
+$("#aeclose").onclick=()=>$("#arted").classList.remove("on");
+$("#aereset").onclick=()=>{AE.fx={...AEDEF};aeSync(true)};
+$("#aeset").onclick=()=>{$("#arted").classList.remove("on");(S.art.fx=S.art.fx||{})[AE.a.id]={...AE.fx};run("/api/artwork",{id:AE.a.id,fx:AE.fx},load)};
+$("#aemk").onclick=()=>{$("#arted").classList.remove("on");run("/api/art-theme",{id:AE.a.id},load)};
+function wallMeta(){wallTabs();wallChips();filterWalls();$("#rot").value=S.rotate||"off";$("#wcount").textContent=S.styles.length+" styles · "+S.themes.length+" themes"}
 function pickStyle(key,c){$$("#wgrid .card,#pgrid .card,#agrid .card").forEach(x=>x.classList.toggle("on",x===c));S.style=key;run("/api/style",{style:key})}
 $("#up").onchange=async e=>{const f=e.target.files[0];if(!f)return;pill("Setting wallpaper","",false);
  await fetch("/api/custom",{method:"POST",headers:{"X-Name":encodeURIComponent(f.name)},body:f});pill("Wallpaper set",f.name,true);load()};
 $("#k8").onclick=()=>run("/api/export8k",{});
 $("#rot").onchange=e=>{api("/api/rotate",{every:e.target.value});pill("Wallpaper rotation",e.target.selectedOptions[0].textContent,true)};
+$("#wpal").onchange=e=>{wpal=e.target.value;renderWalls()};
 $("#rotnow").onclick=()=>run("/api/rotate-now",{},load);
 
 /* ---------- layouts ---------- */
@@ -525,5 +584,7 @@ $("#install").onclick=()=>{const sel=$$("#steps input:checked").map(i=>i.value);
  run("/api/setup",{selected:sel,opts:{name:$("#uname").value,hide_icons:$("#hideicons").checked}},()=>setTimeout(()=>loadSetup(false),1500))};
 
 setInterval(()=>fetch("/api/ping"),5000);
-load().then(()=>loadWidgets());loadSetup(true);
+load().then(()=>{loadWidgets();const pg=location.hash.slice(1).split("/");   // #walls, #walls/art/<id>: open a page (or a picture) directly
+ const nb=pg[0]&&$(`#nav button[data-p="${pg[0]}"]`);if(nb)nb.click();
+ if(pg[1]){wtab=pg[1];wallTabs()}if(pg[2]){const a=S.gallery.find(x=>x.id===pg[2]);if(a)openArt(a)}});loadSetup(true);
 </script></body></html>

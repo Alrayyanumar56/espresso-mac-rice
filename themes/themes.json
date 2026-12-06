@@ -260,5 +260,260 @@
     "vivid": 0.0,
     "wall": "sound",
     "blurb": "neutral greys, minimal"
+  },
+  "tahoe": {
+    "title": "Tahoe",
+    "emoji": "🏞️",
+    "hue": 219,
+    "sat": 0.95,
+    "vivid": 0.55,
+    "wall": "art:tahoe-twilight-mahim",
+    "blurb": "night-blue lake, pink sky",
+    "ahue": 318,
+    "hue2": 318,
+    "pal": [
+      "011F59",
+      "0E2868",
+      "042B7B",
+      "143C92",
+      "423E8A",
+      "324DB1",
+      "7054A4"
+    ],
+    "pal2": [
+      "9B5FAB",
+      "CE67AE"
+    ],
+    "art": "tahoe-twilight-mahim"
+  },
+  "kyoto": {
+    "title": "Kyoto",
+    "emoji": "⛩️",
+    "hue": 233,
+    "sat": 0.75,
+    "vivid": 0.81,
+    "wall": "art:autumn-advent-vectorystore",
+    "blurb": "deep navy with warm coral",
+    "ahue": 18,
+    "hue2": 18,
+    "pal": [
+      "372952",
+      "3B4276",
+      "5987BF",
+      "BCCCD2"
+    ],
+    "pal2": [
+      "9B3855",
+      "9D7E82",
+      "D9CFC1",
+      "F4BFA9",
+      "F9D4B2"
+    ],
+    "art": "autumn-advent-vectorystore"
+  },
+  "liftoff": {
+    "title": "Liftoff",
+    "emoji": "🚀",
+    "hue": 217,
+    "sat": 1.15,
+    "vivid": 0.89,
+    "wall": "art:stellar-sojourn-splashylocket",
+    "blurb": "midnight sky, rocket orange",
+    "ahue": 22,
+    "hue2": 22,
+    "pal": [
+      "091B36",
+      "0B1F3E",
+      "112444",
+      "14294D",
+      "122D5B",
+      "234579"
+    ],
+    "pal2": [
+      "5A4645",
+      "A86345",
+      "EF8040"
+    ],
+    "art": "stellar-sojourn-splashylocket"
+  },
+  "blossom": {
+    "title": "Blossom",
+    "emoji": "🌸",
+    "hue": 238,
+    "sat": 0.74,
+    "vivid": 0.7,
+    "wall": "art:serene-sakura-lu6y",
+    "blurb": "dusty pink with cherry red",
+    "ahue": 343,
+    "hue2": 343,
+    "pal": [
+      "262746"
+    ],
+    "pal2": [
+      "5E4761",
+      "985F75",
+      "DF6285",
+      "C28997",
+      "E0ADB1",
+      "E8C4C3",
+      "F2D7D1",
+      "FBF7F6"
+    ],
+    "art": "serene-sakura-lu6y"
+  },
+  "marble": {
+    "title": "Marble",
+    "emoji": "🪨",
+    "hue": 180,
+    "sat": 1.15,
+    "vivid": 0.85,
+    "wall": "art:marble-maze-lu6y",
+    "blurb": "teal stone veined with light",
+    "hue2": 179,
+    "pal": [
+      "0C4F51",
+      "0C5C5E",
+      "0C6769",
+      "0D7676",
+      "0E8786"
+    ],
+    "pal2": [
+      "2E766D",
+      "109D9A",
+      "4F816E",
+      "6D9579"
+    ],
+    "art": "marble-maze-lu6y"
+  },
+  "gravity": {
+    "title": "Gravity",
+    "emoji": "🔴",
+    "hue": 359,
+    "sat": 1.15,
+    "vivid": 0.9,
+    "wall": "art:glossy-gravity-michael-swengel",
+    "blurb": "black glass, glossy red",
+    "hue2": 357,
+    "pal": [
+      "330202"
+    ],
+    "pal2": [
+      "020000",
+      "500305",
+      "7F0C12",
+      "B3141C",
+      "DA1B24",
+      "FC262F",
+      "FE3842",
+      "F8555F"
+    ],
+    "art": "glossy-gravity-michael-swengel"
+  },
+  "drive": {
+    "title": "Drive",
+    "emoji": "🛣️",
+    "hue": 256,
+    "sat": 0.98,
+    "vivid": 0.77,
+    "wall": "art:lovely-lanes-wallrod",
+    "blurb": "lavender coast road",
+    "ahue": 306,
+    "hue2": 306,
+    "pal": [
+      "3A276C",
+      "5D43A6",
+      "8677A9",
+      "7D6DDC",
+      "9E82DA",
+      "BB97E1",
+      "8D89F7"
+    ],
+    "pal2": [
+      "F6C4F1",
+      "FEFBFE"
+    ],
+    "art": "lovely-lanes-wallrod"
+  },
+  "pixel": {
+    "title": "Pixel",
+    "emoji": "👾",
+    "hue": 325,
+    "sat": 1.15,
+    "vivid": 0.89,
+    "wall": "art:pixel-pictures-lu6y",
+    "blurb": "magenta pixel sunset",
+    "hue2": 344,
+    "pal": [
+      "2B0A3F",
+      "440E50",
+      "681265",
+      "90186E",
+      "AF1F72"
+    ],
+    "pal2": [
+      "D42971",
+      "EE3A6A",
+      "F5426A",
+      "FB767E"
+    ],
+    "art": "pixel-pictures-lu6y"
+  },
+  "canyon": {
+    "title": "Canyon",
+    "emoji": "🏜️",
+    "hue": 301,
+    "sat": 1.01,
+    "vivid": 0.87,
+    "wall": "art:moody-mountains-artifex",
+    "blurb": "violet ranges, sunset orange",
+    "ahue": 2,
+    "hue2": 2,
+    "pal": [
+      "471A46",
+      "652548"
+    ],
+    "pal2": [
+      "883146",
+      "A03F43",
+      "AD324C",
+      "BE5243",
+      "D93547",
+      "EE514C",
+      "F08B68"
+    ],
+    "art": "moody-mountains-artifex"
+  },
+  "ultraviolet": {
+    "title": "Ultraviolet",
+    "emoji": "🔮",
+    "hue": 268,
+    "sat": 1.09,
+    "vivid": 0.63,
+    "wall": "art:gleaming-glass-wallmedia",
+    "blurb": "liquid purple glass",
+    "hue2": 268,
+    "pal": [
+      "1A0541",
+      "280B57",
+      "341167",
+      "401775",
+      "4C1E83",
+      "5A2695",
+      "6E32AA",
+      "8F4FC3",
+      "C791E6"
+    ],
+    "pal2": [
+      "1A0541",
+      "280B57",
+      "341167",
+      "401775",
+      "4C1E83",
+      "5A2695",
+      "6E32AA",
+      "8F4FC3",
+      "C791E6"
+    ],
+    "art": "gleaming-glass-wallmedia"
   }
 }

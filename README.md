@@ -32,8 +32,9 @@ from one app, **Espresso Studio**.
 | | |
 |---|---|
 | 🧭 **macOS-style top bar and dock** | A glass top bar (double-click it to go clear) and a dock that magnifies and bounces, with fast, smooth app previews |
-| 🎨 **22 vivid themes** | Every theme is clearly its own colour, and some have a second accent colour (navy with gold, teal with orange). One click recolours the whole desktop in about a second |
-| 🖼️ **68 hand-made 8K wallpapers** | Artwork by 19 independent artists, plus 20 styles generated in your theme's colours at any resolution |
+| 🎨 **32 vivid themes** | Every theme is clearly its own colour; 10 are taken straight from the artwork, and any picture can become a theme in one click. Switching takes about a second |
+| 🖼️ **68 hand-made 8K wallpapers you can restyle** | Artwork by 19 independent artists: recolour it into your theme (it follows theme switches), make it a duotone poster, or dim and blur it behind your widgets |
+| 🌈 **Generated wallpapers in artwork colours** | 20 styles drawn at any resolution, in your theme's colours or in the palette of any artwork |
 | 🧩 **Desktop widgets that look good together** | 34 widget versions, big and small: flip and poster clocks, an analog dial, CPU/RAM/GPU gauges, weather, a calendar, a photo frame and Now Playing |
 | 🎵 **Synced lyrics on your desktop** | Floating, stage, karaoke or a Spotify-style card, for Spotify, YouTube Music, Apple Music and anything else in Windows' media controls |
 | 🪟 **Frosted File Explorer** | Real blurred glass behind Explorer |
@@ -67,12 +68,17 @@ irm https://raw.githubusercontent.com/Alrayyanumar56/espresso-mac-rice/main/get.
 
 ## 🎨 Themes
 
-![All 22 Espresso themes for Windows 11](assets/wallpaper/themes-preview.jpg)
+![Espresso themes for Windows 11](assets/wallpaper/themes-preview.jpg)
 
 **Single colour:** Espresso, Magma, Saffron, Matcha, Emerald, Lagoon, Ocean, Cobalt, Indigo, Lavender,
 Orchid, Sakura, Crimson, Nordic, Graphite.
 **Two-tone (a separate accent colour):** Midnight (navy, gold), Koi (teal, orange), Dusk (violet, coral),
 Aurora (night blue, green), Sonoma (rose, apricot), Synthwave (purple, hot pink), Electric (dark blue, neon cyan).
+**From artwork** (the picture's own colours, with the picture as the wallpaper): Tahoe, Kyoto, Liftoff, Blossom,
+Marble, Gravity, Drive, Pixel, Canyon, Ultraviolet.
+
+- **Theme from any picture:** open an artwork and press **Use these colours**. Espresso reads the picture's surface and
+  accent colours and builds a theme for the bar, dock, widgets and apps.
 
 - **Create theme:** pick a colour, an intensity, a second colour and a wallpaper, with a live preview.
 - **Day & night:** one theme by day, another by night, switched by the clock.
@@ -80,13 +86,21 @@ Aurora (night blue, green), Sonoma (rose, apricot), Synthwave (purple, hot pink)
 
 ## 🖼️ Wallpapers
 
-- **Artwork:** 68 hand-made wallpapers in true 8K by independent artists, with the artist named under
-  each one in Studio. Studio downloads a picture only when you pick it, then fits it to your screen exactly.
-  It stays when you switch themes.
-- **Generated:** 20 crisp styles (Dunes, Tide, Hills, Peaks, Sea, Pines, Skyline, Synth, Mosaic, Seventies,
-  Bauhaus, Prism, Orbit, Horizon, Galaxy, Luna, Neon, Contour, Soundwave, Aurora) in your theme's colours.
-  **Save an 8K copy** renders 7680 × 4320.
-- **Your pictures:** add any image. **Change by itself:** a new wallpaper every hour or every day.
+Three tabs in Studio: **Artwork**, **Generated** and **Your pictures**.
+
+![Espresso Studio: restyle an 8K artwork with theme colours, dim, blur and vignette, or turn it into a theme](assets/screenshots/studio-artwork.jpg)
+
+- **Artwork:** 68 hand-made wallpapers in true 8K by independent artists, credited under each one. Open one to style it:
+  - **Colours:** *Original*, *Theme colours* (re-hued into your theme while keeping the picture's shading, and
+    re-coloured by itself when you switch themes), *Duotone* (a two-tone poster in your theme's colours) or *Mono*.
+  - **Dim**, **Blur**, **Saturation** and **Vignette**, with a live preview, so widgets stay readable on any picture.
+  - **Use these colours:** turn the picture's palette into a theme.
+
+  A picture downloads the first time you use it and is fitted to your screen exactly.
+- **Generated:** 20 crisp styles (Dunes, Tide, Hills, Peaks, Sea, Pines, Skyline, Synth, Mosaic, Seventies, Bauhaus,
+  Prism, Orbit, Horizon, Galaxy, Luna, Neon, Contour, Soundwave, Aurora). **Colours from** paints them in your theme's
+  colours or in any artwork's palette. **Save an 8K copy** renders 7680 × 4320; **Change by itself** rotates hourly or daily.
+- **Your pictures:** add any image.
 
 ## 🧩 Layouts and widgets
 

@@ -221,6 +221,18 @@ def render_wallpaper(key, style):
     import ctypes
     if style == "auto":
         style = style_for(key)
+    if style.startswith("art:"):                           # a theme paired with an artwork picture
+        sys.path.insert(0, HERE)
+        import artfx
+        art = style[4:]
+        w, h = screen_size()
+        return artfx.render(art, artfx.fx_for(art), THEMES[key], w, h)
+    if "|pal:" in style:                                   # a generated style in an artwork's colours
+        sys.path.insert(0, HERE)
+        import walls, artfx
+        st, art = style.split("|pal:", 1)
+        w, h = screen_size()
+        return walls.save_for(f"{key}~{art}", artfx.with_palette(THEMES[key], art), st, w, h)
     if style not in ("waves", "aurora", "minimal"):        # the generated gallery (walls.py)
         sys.path.insert(0, HERE)
         import walls
@@ -261,6 +273,12 @@ $t2.Invoke($null,@([Windows.System.UserProfile.LockScreen]::SetImageFileAsync($f
 def do_wallpaper(T, key, restart):
     style = current_style()
     if style.startswith("custom:"):
+        sys.path.insert(0, HERE)
+        import artfx
+        out = artfx.follow_theme(key)        # an artwork in theme colours / duotone / mono re-colours itself
+        if out:
+            write(STYLE_STATE, "custom:" + out); set_wallpaper(out, lock=False)
+            return os.path.basename(out)
         return "kept your custom wallpaper"
     out = render_wallpaper(key, style_for(key))
     set_wallpaper(out, lock=False)          # the lock screen follows in the background (do_lockscreen)
@@ -269,7 +287,8 @@ def do_wallpaper(T, key, restart):
 def do_lockscreen(T, key, restart):
     style = current_style()
     if style.startswith("custom:"):
-        return "kept"
+        set_lockscreen(style[7:])
+        return "matches the wallpaper"
     set_lockscreen(render_wallpaper(key, style_for(key)))
     return "updated"
 

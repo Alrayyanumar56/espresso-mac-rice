@@ -41,8 +41,33 @@ def _shift(rgb, hue, sat=1.0):
     h = ((hue + (h * 360 - 28)) % 360) / 360
     return np.array(colorsys.hls_to_rgb(h, l, min(1, s * sat)), np.float32) * 255
 
+def _lramp(hexes):
+    """A palette as a lightness ramp [(l, rgb)], stretched to reach near-black and near-white in its own hue."""
+    cols = sorted(((colorsys.rgb_to_hls(*(_hex(h) / 255))[1], _hex(h)) for h in hexes), key=lambda c: c[0])
+    lo_h, _, lo_s = colorsys.rgb_to_hls(*(cols[0][1] / 255)); hi_h, _, hi_s = colorsys.rgb_to_hls(*(cols[-1][1] / 255))
+    if cols[0][0] > 0.06:
+        cols.insert(0, (0.05, np.array(colorsys.hls_to_rgb(lo_h, 0.05, min(1, lo_s)), np.float32) * 255))
+    if cols[-1][0] < 0.9:
+        cols.append((0.92, np.array(colorsys.hls_to_rgb(hi_h, 0.92, min(1, hi_s * 0.6)), np.float32) * 255))
+    return cols
+
+def _at(ramp, l):
+    for (l0, c0), (l1, c1) in zip(ramp, ramp[1:]):
+        if l <= l1:
+            t = 0 if l1 == l0 else max(0.0, (l - l0) / (l1 - l0))
+            return c0 + (c1 - c0) * t
+    return ramp[-1][1]
+
 def palette(theme):
-    """Main colours from the theme hue, plus a second hue ('hue2') for depth in multi-colour styles."""
+    """Main colours from the theme hue, plus a second hue ('hue2') for depth in multi-colour styles.
+    A theme taken from a picture carries that picture's real colours ('pal', 'pal2'): each role is then
+    picked from them at the same lightness, so generated wallpapers get the artwork's own palette."""
+    if theme.get("pal"):
+        r1, r2 = _lramp(theme["pal"]), _lramp(theme.get("pal2") or theme["pal"])
+        light = {k: colorsys.rgb_to_hls(*(_hex(v) / 255))[1] for k, v in BASE.items()}
+        p = {k: _at(r1, l) for k, l in light.items()}
+        p.update({k + "2": _at(r2, l) for k, l in light.items()})
+        return p
     hue, sat = theme.get("hue"), theme.get("sat", 1.0)
     hue2 = theme.get("hue2", (hue - 32) % 360 if hue is not None else 352)
     sat2 = theme.get("sat2", max(sat, 0.7))

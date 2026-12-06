@@ -1,5 +1,10 @@
-"""Writes themes/themes.json: 22 themes, each clearly its own colour."""
-import json, sys
+"""Writes themes/themes.json: 22 hand-tuned themes, plus 10 taken from the artwork gallery's best palettes.
+
+    python build_themes.py ../themes/themes.json"""
+import json, os, sys
+from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import artfx
 
 T = [  # key, title, emoji, hue, sat, vivid, ahue, hue2 (wallpaper), wall, blurb
     ("espresso", "Espresso", "☕", None, 1.0, 0, None, None, "dunes", "the original: coffee browns, latte accent"),
@@ -46,6 +51,22 @@ for key, title, emoji, hue, sat, vivid, ahue, hue2, wall, blurb in T:
     if hue2 is not None: t["hue2"] = hue2
     t.update(wall=wall, blurb=blurb)
     out[key] = t
-assert not set(ALIASES) & {k for k, *_ in T}
+ART = [  # key, title, emoji, picture, blurb: colours read from the picture (artfx.theme_from), the picture as wallpaper
+    ("tahoe", "Tahoe", "🏞️", "tahoe-twilight-mahim", "night-blue lake, pink sky"),
+    ("kyoto", "Kyoto", "⛩️", "autumn-advent-vectorystore", "deep navy with warm coral"),
+    ("liftoff", "Liftoff", "🚀", "stellar-sojourn-splashylocket", "midnight sky, rocket orange"),
+    ("blossom", "Blossom", "🌸", "serene-sakura-lu6y", "dusty pink with cherry red"),
+    ("marble", "Marble", "🪨", "marble-maze-lu6y", "teal stone veined with light"),
+    ("gravity", "Gravity", "🔴", "glossy-gravity-michael-swengel", "black glass, glossy red"),
+    ("drive", "Drive", "🛣️", "lovely-lanes-wallrod", "lavender coast road"),
+    ("pixel", "Pixel", "👾", "pixel-pictures-lu6y", "magenta pixel sunset"),
+    ("canyon", "Canyon", "🏜️", "moody-mountains-artifex", "violet ranges, sunset orange"),
+    ("ultraviolet", "Ultraviolet", "🔮", "gleaming-glass-wallmedia", "liquid purple glass"),
+]
+for key, title, emoji, art, blurb in ART:
+    th = artfx.theme_from(Image.open(os.path.join(artfx.GALLERY_DIR, "thumbs", art + ".jpg")).convert("RGB"), title)
+    th.update(emoji=emoji, blurb=blurb, wall="art:" + art, art=art)
+    out[key] = th
+assert not set(ALIASES) & ({k for k, *_ in T} | {k for k, *_ in ART})
 json.dump(out, open(sys.argv[1], "w", encoding="utf-8", newline="\n"), indent=2, ensure_ascii=False)
-print(len(T), "themes")
+print(len(T) + len(ART), "themes")

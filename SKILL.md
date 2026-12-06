@@ -222,6 +222,15 @@ tell the user the colour to set in the vendor app. Fix for affected users: vendo
   walls.path_for and studio.CACHE whenever palettes change, or users keep old colours.
 - **Artwork gallery:** thumbnails + gallery.json ship in assets/wallpaper/gallery (scripts/build_gallery.py);
   originals live on the `artwork-1` GitHub release and download on pick. Never stamp credits on images.
+- **Artwork styling (scripts/artfx.py):** picture → screen-size base (cached) → recolour (original / theme / duotone /
+  mono) → dim, blur, sat, vignette; per-picture settings in ~/.config/espresso/artwork.json. "Theme colours" uses a
+  continuous hue *warp* (picture's surface→theme hue, accent→theme accent), never a per-pixel choice between two
+  rotations: that left fringes on every anti-aliased edge. One-colour themes pull the picture's accent to within 40°.
+  A recoloured artwork re-renders on theme switch (theme.do_wallpaper → artfx.follow_theme).
+- **Themes from pictures:** artfx.theme_from reads the 16:9 crop (not the square original) and favours a contrasting
+  accent; it stores the picture's real palette as `pal`/`pal2`, which walls.palette uses (each colour role picked
+  at its lightness) so generated wallpapers get the artwork's colours. `dunes|pal:<id>` = a style in a picture's palette.
+  Theme `wall: "art:<id>"` = the picture is that theme's wallpaper.
 
 ## Undo
 `Documents\espresso-backup\*.reg` (double-click), `*.espresso-bak` next to merged configs,
