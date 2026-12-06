@@ -1,5 +1,5 @@
 # Espresso: dark mode, latte accent palette, neutral title bars, wallpaper and lock screen.
-# No admin needed. Backs up the touched registry keys first.
+# No admin needed. Backs up the touched registry keys the first time it runs (never overwrites that backup).
 param(
   [string]$Wallpaper = "$env:USERPROFILE\Pictures\Wallpapers\coffee-waves.jpg",
   [string]$BackupDir = "$env:USERPROFILE\Documents\espresso-backup"
@@ -12,7 +12,9 @@ foreach ($k in 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personaliz
                'HKCU\Control Panel\Cursors',
                'HKCU\Control Panel\Desktop') {
   $name = ($k -split '\\')[-1]
-  reg export $k "$BackupDir\$name.reg" /y 2>$null | Out-Null
+  # write-once: the first export holds the user's own Windows settings; re-running Setup must not
+  # replace it with Espresso's (that would make "undo" put Espresso back)
+  if (!(Test-Path "$BackupDir\$name.reg")) { reg export $k "$BackupDir\$name.reg" /y 2>$null | Out-Null }
 }
 
 # Dark mode + transparency; accent NOT painted on taskbar/title bars (colored title bars look dated)

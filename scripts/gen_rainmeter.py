@@ -1516,8 +1516,10 @@ InlineSetting=Shadow | 0 | 1 | 4 | 0,0,0,110
 AntiAlias=1
 """
 
-NP_ROOT = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Espresso", "nowplaying")
-MEDIA_CMD = os.path.join(NP_ROOT, "cmd.ini")
+# Rainmeter's !WriteKeyValue only writes into a file that already exists inside the Skins folder,
+# so the buttons write next to the skin and write() creates the file with it.
+MEDIA_CMD = "#CURRENTPATH#cmd.ini"
+CMD_INI = "[Variables]\nCmd=\n"
 
 def _media_btn(name, x, y, glyph, cmd, size=15):
     """A control the media helper carries out: the click writes a numbered command it watches for."""
@@ -1536,9 +1538,26 @@ Padding=8,6,8,6
 AntiAlias=1
 MouseOverAction=[!SetOption {name} FontColor "#Latte#"][!UpdateMeter {name}][!Redraw]
 MouseLeaveAction=[!SetOption {name} FontColor "#CreamHi#,230"][!UpdateMeter {name}][!Redraw]
-LeftMouseUpAction=[!SetVariable CmdN (#CmdN#+1)][!WriteKeyValue Variables Cmd "{cmd}|#CmdN#" "{MEDIA_CMD}"]
+LeftMouseUpAction={_media_act(cmd)}
 
 """
+
+def _media_act(cmd):
+    return f'[!SetVariable CmdN (#CmdN#+1)][!WriteKeyValue Variables Cmd "{cmd}|#CmdN#" "{MEDIA_CMD}"]'
+
+def _media_seek(x, y, w):
+    """A click anywhere on the progress bar jumps to that point of the song."""
+    return f"""[Seek]
+Meter=Shape
+X={x}
+Y={y - 7}
+Shape=Rectangle 0,0,{w},18 | Fill Color 0,0,0,1 | StrokeWidth 0
+LeftMouseUpAction={_media_act("seek:$MouseX:%$")}
+ToolTipText=Click to jump to this point
+
+"""
+
+OPEN_PLAYER = f"LeftMouseUpAction={_media_act('open')}\nToolTipText=Open the player\n"
 
 MUSIC_VARS = """[Variables]
 Title=Nothing playing
@@ -1546,6 +1565,8 @@ Artist=Play something and it shows up here
 Art=
 Prog=0
 Time=
+Cur=
+Dur=
 Playing=0
 Glyph=\ue768
 CmdN=0
@@ -1577,6 +1598,12 @@ W={a}
 H={a}
 PreserveAspectRatio=2
 
+[ArtHit]
+Meter=Shape
+X=20
+Y=20
+Shape=Rectangle 0,0,{a},{a},16 | Fill Color 0,0,0,1 | StrokeWidth 0
+{OPEN_PLAYER}
 [Title]
 Meter=String
 Text=#Title#
@@ -1613,11 +1640,35 @@ Y={h - 70}
 Shape=Rectangle 0,0,{a - 4},4,2 | Fill Color 255,240,220,40 | StrokeWidth 0
 Shape2=Rectangle 0,0,(Max(#Prog#,0.01)*{a - 4}),4,2 | Fill Color #Latte# | StrokeWidth 0
 
-""" + _media_btn("Prev", w // 2 - 62, h - 34, "\ue892", "prev") + _media_btn("Play", w // 2, h - 34, "#Glyph#", "toggle", 20) \
-        + _media_btn("Next", w // 2 + 62, h - 34, "\ue893", "next")
+[Cur]
+Meter=String
+Text=#Cur#
+DynamicVariables=1
+X=22
+Y={h - 62}
+FontFace=#FontText#
+FontSize=8
+FontColor=#Cream#,140
+AntiAlias=1
 
-def music_mini(w=380, h=78):
-    """Now Playing as a slim pill: small cover, song, artist, a thin progress line and play/pause."""
+[Dur]
+Meter=String
+Text=#Dur#
+DynamicVariables=1
+X={w - 22}
+Y={h - 62}
+StringAlign=Right
+FontFace=#FontText#
+FontSize=8
+FontColor=#Cream#,140
+AntiAlias=1
+
+""" + _media_seek(22, h - 70, a - 4) + _media_btn("Prev", w // 2 - 62, h - 30, "\ue892", "prev") + _media_btn("Play", w // 2, h - 30, "#Glyph#", "toggle", 20) \
+        + _media_btn("Next", w // 2 + 62, h - 30, "\ue893", "next")
+
+def music_mini(w=400, h=78):
+    """Now Playing as a slim pill: small cover, song, artist, a progress line you can click, and controls."""
+    tw = w - h - 128
     return header("Music", 1000) + MUSIC_VARS + glass("Bg", w, h, h // 2) + f"""[ArtMask]
 Meter=Shape
 X=12
@@ -1639,13 +1690,21 @@ W={h - 24}
 H={h - 24}
 PreserveAspectRatio=2
 
+[ArtHit]
+Meter=Shape
+X=12
+Y=12
+Shape=Ellipse {(h - 24) // 2},{(h - 24) // 2},{(h - 24) // 2} | Fill Color 0,0,0,1 | StrokeWidth 0
+{OPEN_PLAYER}
 [Title]
 Meter=String
 Text=#Title#
 DynamicVariables=1
 X={h}
-Y=16
-W={w - h - 70}
+Y=14
+W={tw}
+SolidColor=0,0,0,1
+{OPEN_PLAYER}
 ClipString=1
 FontFace=#Font#
 FontWeight=700
@@ -1659,7 +1718,7 @@ Text=#Artist#
 DynamicVariables=1
 X={h}
 Y=1R
-W={w - h - 70}
+W={tw}
 ClipString=1
 FontFace=#FontText#
 FontWeight=600
@@ -1671,11 +1730,12 @@ AntiAlias=1
 Meter=Shape
 DynamicVariables=1
 X={h}
-Y={h - 14}
-Shape=Rectangle 0,0,{w - h - 70},3,1.5 | Fill Color 255,240,220,36 | StrokeWidth 0
-Shape2=Rectangle 0,0,(Max(#Prog#,0.01)*{w - h - 70}),3,1.5 | Fill Color #Latte# | StrokeWidth 0
+Y={h - 17}
+Shape=Rectangle 0,0,{tw},3,1.5 | Fill Color 255,240,220,36 | StrokeWidth 0
+Shape2=Rectangle 0,0,(Max(#Prog#,0.01)*{tw}),3,1.5 | Fill Color #Latte# | StrokeWidth 0
 
-""" + _media_btn("Play", w - 36, h // 2, "#Glyph#", "toggle", 18)
+""" + _media_seek(h, h - 17, tw) + _media_btn("Prev", w - 110, h // 2, "\ue892", "prev", 13) \
+        + _media_btn("Play", w - 70, h // 2, "#Glyph#", "toggle", 18) + _media_btn("Next", w - 30, h // 2, "\ue893", "next", 13)
 
 PHOTO_EXTS = "*.jpg;*.jpeg;*.png;*.bmp"
 
@@ -1859,7 +1919,7 @@ CLOCK_SIZE = {"classic": (300, 140), "hero": (900, 230), "stack": (320, 210), "l
               "dial": (220, 220), "digital": (330, 112), "date": (380, 130), "words": (460, 130)}
 SYSTEM_SIZE = {"gauges": (456, 176), "strip": (RIGHT_W, 66), "rings": (260, 104), "text": (300, 20), "graph": (RIGHT_W, 124), "numbers": (330, 84)}
 WEATHER_SIZE = {"glance": (380, 26), "card": (260, 124), "hero": (360, 190)}
-MUSIC_SIZE = {"album": (320, 440), "mini": (380, 78)}
+MUSIC_SIZE = {"album": (320, 440), "mini": (400, 78)}
 PHOTO_SIZE = {"frame": (640, 400), "portrait": (340, 470), "polaroid": (300, 360)}
 MONTH_SIZE = {"grid": (270, 232), "strip": (320, 58)}
 ROW_COLS = 10
@@ -1984,6 +2044,7 @@ def main():
                                 "numbers": system_numbers}.get(eff["system"], lambda: system()[0])())
     write("Weather/Weather.ini", {"card": weather_card, "hero": weather_hero}.get(eff["weather"], weather_glance)())
     write("Music/Music.ini", music_album() if eff["music"] == "album" else music_mini())
+    open(os.path.join(SKINS, "Music", "cmd.ini"), "w", encoding="utf-16").write(CMD_INI)
     folder = (widget_settings().get("photo") or {}).get("folder") or os.path.join(os.path.expanduser("~"), "Pictures")
     write("Photo/Photo.ini", photo(folder, eff["photo"]))
     write("Calendar/Calendar.ini", month_strip() if eff["month"] == "strip" else month_grid())

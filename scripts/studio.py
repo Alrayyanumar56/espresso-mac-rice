@@ -6,6 +6,7 @@ Closes itself a few seconds after the window is closed.
     python studio.py            # or the packaged "Espresso Studio.exe"
 """
 # stdlib modules used by theme.py are imported here so a frozen exe bundles them
+import secrets
 import base64, colorsys, contextlib, glob, hashlib, http.server, io, json, os, re, shutil, socket
 import subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request, webbrowser, winreg, ctypes  # noqa: F401
 from ctypes import wintypes  # noqa: F401
@@ -15,7 +16,7 @@ LOCAL = os.environ["LOCALAPPDATA"]
 CACHE = os.path.join(LOCAL, "Espresso", "studio-cache", "v24")   # new folder when theme colours change
 NO_WINDOW = 0x08000000
 
-APP_VERSION = "2.5.0"
+APP_VERSION = "2.5.1"
 
 def skill_dir():
     if getattr(sys, "frozen", False):
@@ -69,8 +70,9 @@ def use_artwork(art_id, fx=None):
     it = af.item(art_id)
     print(f"  \u2713 Wallpaper: {it['title']} by {it['artist']}")
 
-def art_theme(art_id):
-    """Make (or refresh) a theme from a picture's colours, with the picture as its wallpaper, and switch to it."""
+def art_theme(art_id, variant=0):
+    """Make (or refresh) a theme from a picture's colours, with the picture as its wallpaper, and switch to it.
+    variant picks one of artfx.theme_variants (0 = the signature mix)."""
     af = artfx_mod()
     from PIL import Image
     it = af.item(art_id)
@@ -78,7 +80,9 @@ def art_theme(art_id):
         img = af.base(art_id, 960, 540)            # the part that shows on a screen, not the whole square original
     except Exception:
         img = af.preview_base(art_id)
-    t = af.theme_from(img, it["title"])
+    vs = af.theme_variants(img, it["title"])
+    name, _, t = vs[max(0, min(int(variant), len(vs) - 1))]
+    t = dict(t, title=it["title"] if name == "Signature" else f"{it['title']} · {name}")
     t.update(wall="art:" + art_id, art=art_id, blurb=f"from {it['title']} by {it['artist']}")
     key = "my-" + art_id[:40]
     mine = user_themes(); mine[key] = t; save_user_themes(mine); forget_renders(key)
@@ -229,13 +233,57 @@ def save_shelves(cfg):
     print("Saved.")
 
 # ---------------------------------------------------------------- http
+# Studio's server is only for its own window: the window opens /?t=TOKEN, which swaps the token for a
+# SameSite=Strict cookie. Other web pages can't send that cookie (127.0.0.1 is another site to them), and a
+# Host check stops DNS rebinding, so nothing but the Studio window can call the API.
+TOKEN = secrets.token_urlsafe(24)
+PORT = [0]
+
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
+
+    def _allowed(self):
+        host = (self.headers.get("Host") or "").lower()
+        if PORT[0] and host not in (f"127.0.0.1:{PORT[0]}", f"localhost:{PORT[0]}"):
+            return False
+        if self.command == "POST":
+            ct = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if ct != "application/json" and urllib.parse.urlparse(self.path).path != "/api/custom":
+                return False
+        u = urllib.parse.urlparse(self.path)
+        if self.command == "GET" and u.path == "/" and dict(urllib.parse.parse_qsl(u.query)).get("t") == TOKEN:
+            return True
+        cookies = dict(c.strip().split("=", 1) for c in (self.headers.get("Cookie") or "").split(";") if "=" in c)
+        return secrets.compare_digest(cookies.get("esp", ""), TOKEN)
+
+    def do_GET(self):
+        if not self._allowed():
+            return self._send(403, {"error": "forbidden"})
+        try:
+            return self._get()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except (Exception, SystemExit) as e:      # artfx.item() exits on an unknown picture
+            try: self._send(500, {"error": str(e)})
+            except Exception: pass
+
+    def do_POST(self):
+        if not self._allowed():
+            return self._send(403, {"error": "forbidden"})
+        try:
+            return self._post()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except (Exception, SystemExit) as e:      # artfx.item() exits on an unknown picture
+            try: self._send(500, {"error": str(e)})
+            except Exception: pass
 
     def _send(self, code, body, ctype="application/json"):
         if isinstance(body, (dict, list)): body = json.dumps(body, ensure_ascii=False).encode()
         if isinstance(body, str): body = body.encode()
         self.send_response(code); self.send_header("Content-Type", ctype)
+        if getattr(self, "_cookie", False):
+            self.send_header("Set-Cookie", f"esp={TOKEN}; Path=/; HttpOnly; SameSite=Strict")
         self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(body)
 
     def _file(self, path, ctype):
@@ -245,13 +293,17 @@ class H(http.server.BaseHTTPRequestHandler):
     def _json(self):
         n = int(self.headers.get("Content-Length", 0)); return json.loads(self.rfile.read(n) or b"{}")
 
-    def do_GET(self):
+    def _get(self):
         u = urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query))
         LAST_PING[0] = time.time()
         if u.path == "/":
+            self._cookie = True
             return self._file(os.path.join(SKILL, "scripts", "studio_ui.html"), "text/html; charset=utf-8")
         if u.path == "/api/ping":
             return self._send(200, {"ok": True})
+        if u.path == "/api/bar":
+            import bar
+            return self._send(200, {"cfg": bar.load()})
         if u.path == "/api/state":
             cur = current_theme(); T = theme.Tint(theme.THEMES[cur])
             sw = lambda t: ["#" + theme.Tint(t).hex6(h) for h in ("1A120E", "6F4E37", "C8A27A", "EADBC8")]
@@ -286,7 +338,7 @@ class H(http.server.BaseHTTPRequestHandler):
             return self._send(200, discover_apps())
         if u.path == "/artprev":    # live preview of an artwork with effects, in the current theme
             af = artfx_mod(); art = re.sub(r"[^a-z0-9-]", "", q.get("id", ""))
-            fx = {**af.DEFAULT, **{k: (q[k] if k == "colour" else int(float(q[k]))) for k in af.DEFAULT if k in q}}
+            fx = af.clean_fx({k: q[k] for k in af.DEFAULT if k in q})
             try:
                 im = af.apply(af.preview_base(art), fx, theme.THEMES[current_theme()])
                 buf = io.BytesIO(); im.save(buf, "JPEG", quality=84); data = buf.getvalue()
@@ -296,9 +348,14 @@ class H(http.server.BaseHTTPRequestHandler):
                 return self._send(500, {"error": str(e)})
         if u.path == "/artpalette":  # the theme a picture would make, as swatches
             af = artfx_mod(); art = re.sub(r"[^a-z0-9-]", "", q.get("id", ""))
-            t = af.theme_from(af.preview_base(art)); T = theme.Tint(t)
-            return self._send(200, {"swatches": ["#" + T.hex6(h) for h in ("1A120E", "4E3424", "A47B55", "C8A27A", "EADBC8")],
-                                    "palette": ["#" + c for c in (t.get("pal", []) + t.get("pal2", []))][:8]})
+            try:
+                img = af.base(art, 960, 540)
+            except (Exception, SystemExit):
+                img = af.preview_base(art)
+            sw = lambda t: ["#" + theme.Tint(t).hex6(h) for h in ("1A120E", "4E3424", "A47B55", "C8A27A", "EADBC8")]
+            vs = af.theme_variants(img)
+            return self._send(200, {"swatches": sw(vs[0][2]), "variants": [{"name": n, "note": d, "swatches": sw(t)} for n, d, t in vs],
+                                    "palette": ["#" + c for c in (vs[0][2].get("pal", []) + vs[0][2].get("pal2", []))][:8]})
         if u.path == "/galthumb":
             name = re.sub(r"[^a-z0-9-]", "", q.get("id", ""))
             return self._file(os.path.join(GALLERY_DIR, "thumbs", name + ".jpg"), "image/jpeg")
@@ -325,7 +382,7 @@ class H(http.server.BaseHTTPRequestHandler):
             return self._file(os.path.join(icons_dir(), os.path.basename(q.get("name", ""))), "image/png")
         self._send(404, {"error": "not found"})
 
-    def do_POST(self):
+    def _post(self):
         u = urllib.parse.urlparse(self.path); LAST_PING[0] = time.time()
         if u.path == "/api/theme":
             key = self._json()["key"]
@@ -345,12 +402,21 @@ class H(http.server.BaseHTTPRequestHandler):
             p = os.path.join(d, name); open(p, "wb").write(data)
             theme.write(theme.STYLE_STATE, "custom:" + p); theme.set_wallpaper(p)
             return self._send(200, {"path": p})
+        if u.path == "/api/bar":
+            import bar
+            b = self._json()
+            cfg = dict(bar.DEFAULT) if b.get("reset") else (b.get("cfg") or {})
+            tint = theme.Tint(theme.THEMES[current_theme()]).text
+            if b.get("reset"):
+                bar.save(dict(bar.DEFAULT))
+            return self._send(200, {"started": run_job("Updating the bar and dock", lambda: bar.apply(cfg, tint))})
         if u.path == "/api/artwork":
             b = self._json(); art = b.get("id", "")
-            return self._send(200, {"started": run_job("Setting artwork", lambda: use_artwork(art, b.get("fx")))})
+            fx = artfx_mod().clean_fx(b["fx"]) if b.get("fx") else None
+            return self._send(200, {"started": run_job("Setting artwork", lambda: use_artwork(art, fx))})
         if u.path == "/api/art-theme":
-            art = self._json().get("id", "")
-            return self._send(200, {"started": run_job("Making a theme from the picture", lambda: art_theme(art))})
+            p = self._json(); art, v = p.get("id", ""), int(p.get("variant", 0) or 0)
+            return self._send(200, {"started": run_job("Making a theme from the picture", lambda: art_theme(art, v))})
         if u.path == "/api/usecustom":
             p = self._json()["path"]
             if os.path.dirname(os.path.abspath(p)) == os.path.join(HOME, "Pictures", "Wallpapers", "custom") and os.path.exists(p):
@@ -633,8 +699,9 @@ def main():
     threading.Thread(target=prewarm, daemon=True).start()
     port = free_port()
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), H)
+    PORT[0] = port
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    url = f"http://127.0.0.1:{port}/"
+    url = f"http://127.0.0.1:{port}/?t={TOKEN}"
     try:
         import webview
         webview.create_window("Espresso", url, width=1240, height=840, min_size=(900, 640), background_color="#120C09")

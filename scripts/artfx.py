@@ -50,6 +50,21 @@ def save_state(s):
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
     json.dump(s, open(STATE, "w", encoding="utf-8"), indent=1)
 
+LIMITS = {"dim": (0, 100), "blur": (0, 100), "sat": (0, 200), "vignette": (0, 100)}
+
+def clean_fx(fx):
+    """Effects from outside (Studio requests, saved state), clamped to the sliders' ranges."""
+    out = dict(DEFAULT)
+    for k, v in (fx or {}).items():
+        if k == "colour":
+            out[k] = v if v in COLOURS else "original"
+        elif k in LIMITS:
+            try:
+                out[k] = max(LIMITS[k][0], min(LIMITS[k][1], int(float(v))))
+            except (TypeError, ValueError):
+                pass
+    return out
+
 def fx_for(art_id, s=None):
     s = s or load_state()
     return {**DEFAULT, **(s["fx"].get(art_id) or {})}
@@ -166,6 +181,38 @@ def theme_from(img, title="From a picture"):
     t["pal"] = [_hex(p[0]) for p in sorted([p for p in pal if not fam(p)] or pal, key=lambda p: p[2][1])]
     t["pal2"] = [_hex(p[0]) for p in sorted([p for p in pal if fam(p)] or pal, key=lambda p: p[2][1])]
     return t
+
+def theme_variants(img, title="From a picture"):
+    """Several themes from one picture: [(name, note, theme)]. The first is theme_from()'s pick; the rest
+    swap roles, use the picture's other colours, or turn the intensity up or down."""
+    base = theme_from(img, title)
+    if "hue2" not in base:                              # a colourless picture: one neutral theme and a warm one
+        return [("Signature", "neutral, like the picture", base),
+                ("Warm", "the picture with a coffee warmth", {**base, "hue": 28, "sat": 0.35, "vivid": 0.2})]
+    surf, acc = base["hue"], base["hue2"]
+    one = {k: v for k, v in base.items() if k != "ahue"}
+    out = [("Signature", "the picture's darks with its boldest colour", base)]
+    if _hue_dist(surf, acc) > 28:
+        out.append(("Flipped", "its boldest colour as the background", {**base, "hue": acc, "ahue": surf,
+                    "pal": base.get("pal2", []), "pal2": base.get("pal", [])}))
+    seen = [surf, acc]                                    # the picture's other colours, strongest first
+    for rgb, w, (h, l, s) in sorted(palette(img), key=lambda p: -(p[1] ** 0.5) * p[2][2]):
+        if s > 0.25 and 0.12 < l < 0.88 and w > 0.02 and all(_hue_dist(h, x) > 30 for x in seen):
+            seen.append(h)
+            out.append(("Third colour" if len(seen) == 3 else "Fourth colour", "another colour from the picture as the accent",
+                        {**base, "ahue": round(h) % 360, "hue2": round(h) % 360}))
+            if len(seen) == 4:
+                break
+    if "ahue" in base:
+        out.append(("One colour", "just the picture's main tone", one))
+    elif len(seen) == 2:                                  # a one-colour picture: offer an accent that sets it off
+        out.append(("Contrast", "a complementary accent against the picture's tone",
+                    {**base, "ahue": round(surf + 180) % 360, "hue2": round(surf + 180) % 360}))
+        out.append(("Neighbour", "an accent one step round the colour wheel",
+                    {**base, "ahue": round(acc + 45) % 360, "hue2": round(acc + 45) % 360}))
+    out.append(("Soft", "the same colours, calmer", {**base, "sat": round(max(0.3, base["sat"] * 0.6), 2), "vivid": 0.3}))
+    out.append(("Electric", "the same colours, turned up", {**base, "sat": round(min(1.25, base["sat"] * 1.3), 2), "vivid": 0.95}))
+    return out
 
 # ----------------------------------------------------------------- recolouring
 _PAL = {}
@@ -287,7 +334,7 @@ def fx_key(fx, theme):
 
 def render(art_id, fx, theme, w, h, log=print):
     """The finished wallpaper file for this picture, effects and theme (cached)."""
-    fx = {**DEFAULT, **(fx or {})}
+    fx = clean_fx(fx)
     out = os.path.join(ARTWORK, f"{art_id}-{w}x{h}-{fx_key(fx, theme)}.jpg")
     if not os.path.exists(out):
         im = base(art_id, w, h, log)

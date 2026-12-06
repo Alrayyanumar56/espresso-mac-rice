@@ -417,6 +417,9 @@ class Lyrics:
                     v = f'[!SetVariable Shift "{sh}" "{c}"]' + (f'[!SetVariable CurA "{a}" "{c}"]' if a else "")
                     bang(v + f'[!UpdateMeter * "{c}"][!UpdateMeter * "{c}"][!Redraw "{c}"]')
 
+def mmss(s):
+    s = int(max(0, s)); return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
+
 class Music:
     """Feeds the Now Playing widget (Espresso/Music): song, artist, cover, progress, and carries out its buttons.
     A button click writes 'cmd|n' to cmd.ini (n counts up, so the same button twice still registers)."""
@@ -424,12 +427,14 @@ class Music:
 
     def __init__(self, media, lyrics):
         self.m, self.ly, self.sent, self.cmd_seen = media, lyrics, None, None
-        self.cmd_file = os.path.join(NP_DIR, "cmd.ini")
+        self.cmd_file = os.path.join(os.path.dirname(self.ly.skin), "..", "Music", "cmd.ini")
         self.stamp = None
         threading.Thread(target=self._run, daemon=True).start()
 
     def _run(self):
         time.sleep(3)
+        if os.path.isdir(os.path.dirname(self.cmd_file)) and not os.path.exists(self.cmd_file):
+            open(self.cmd_file, "w", encoding="utf-16").write("[Variables]\nCmd=\n")   # the skin can only write to it if it exists
         try: self.cmd_seen = os.path.getmtime(self.cmd_file)
         except OSError: pass
         while True:
@@ -449,10 +454,19 @@ class Music:
         self.cmd_seen = m
         raw = open(self.cmd_file, "rb").read()
         txt = raw.decode("utf-16") if raw[:2] == b"\xff\xfe" else raw.decode("utf-8", "ignore")
-        c = re.search(r"Cmd=(\w+)", txt)
-        if c and c[1] in ("toggle", "next", "prev"):
+        c = re.search(r"Cmd=(\w+)(?::([\d.]+))?", txt)
+        if not c:
+            return
+        if c[1] in ("toggle", "next", "prev"):
             self.m.act(c[1])
-            self.sent = None
+        elif c[1] == "seek" and c[2]:
+            st = self.m.now()
+            if st.get("can_seek"):
+                self.m.act("seek", st["dur"] * min(100.0, float(c[2])) / 100)
+        elif c[1] == "open":
+            st = self.m.now()
+            threading.Thread(target=open_app, args=(st.get("app"), st.get("title", "")), daemon=True).start()
+        self.sent = None
 
     def tick(self):
         self.command()
@@ -471,9 +485,11 @@ class Music:
             title, artist = tidy(st["title"], st["artist"])
             art = getattr(self.ly, "art_path", "") if self.ly.art_key == st["key"] else ""
             prog = f"{st['pos'] / st['dur']:.3f}" if st.get("dur") else "0"
-            v = dict(Title=title, Artist=artist or " ", Art=art, Prog=prog, Glyph="\ue769" if st["playing"] else "\ue768")
+            v = dict(Title=title, Artist=artist or " ", Art=art, Prog=prog, Glyph="\ue769" if st["playing"] else "\ue768",
+                     Cur=mmss(st["pos"]) if st.get("dur") else " ", Dur=mmss(st["dur"]) if st.get("dur") else " ")
         else:
-            v = dict(Title="Nothing playing", Artist="Play something and it shows up here", Art="", Prog="0", Glyph="\ue768")
+            v = dict(Title="Nothing playing", Artist="Play something and it shows up here", Art="", Prog="0", Glyph="\ue768",
+                     Cur=" ", Dur=" ")
         if v == self.sent:
             return
         c = self.CFG

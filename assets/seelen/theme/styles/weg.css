@@ -134,15 +134,61 @@
 }
 .weg-separator { opacity: 0.22; }
 
-/* --- media chip: static glass, no magnify --- */
+/* --- media chip: a rounded glass card with the cover inset, no magnify ---
+   (the icon rules above un-clip every dock item; the chip has to clip again or the square art pokes out) */
 .weg-item.media-session-container,
 .weg-item-drag-container:hover .weg-item.media-session-container {
   --mx: 0px; --my: 0px; --ms: 1;
-  background: var(--glass-sheen), rgb(255 240 220 / 0.06) !important;
-  box-shadow: inset 0 1px 0 rgb(255 250 242 / 0.25), inset 0 0 0 1px rgb(255 240 220 / 0.08) !important;
+  overflow: hidden !important;
+  border-radius: calc(var(--config-item-size) * 0.34) !important;
+  background: rgb(20 14 11 / 0.55) !important;
+  box-shadow: inset 0 1px 0 rgb(255 250 242 / 0.22), inset 0 0 0 1px rgb(255 240 220 / 0.10),
+              0 4px 14px -6px rgb(0 0 0 / 0.6) !important;
   animation: none !important;
+  transition: box-shadow 200ms var(--snap) !important;
+}
+.weg-item.media-session-container:hover {
+  box-shadow: inset 0 1px 0 rgb(255 250 242 / 0.30), inset 0 0 0 1px rgb(200 162 122 / 0.45),
+              0 6px 18px -6px rgb(0 0 0 / 0.65) !important;
 }
 .weg-item.media-session-container::before { display: none; }
+.media-session-container .media-session,
+.media-session-container .media-session-blurred-thumbnail-container { border-radius: inherit; overflow: hidden !important; }
+.media-session-container .media-session-blurred-thumbnail-container { background: rgb(20 14 11) !important; }
+.media-session-container .media-session-blurred-thumbnail {
+  filter: blur(14px) saturate(1.4) brightness(0.7) !important;
+  transform: scale(1.3);
+}
+.media-session-container .media-session-blurred-thumbnail-container::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.10), rgb(0 0 0 / 0.42));
+}
+.media-session-container .media-session-thumbnail-container {
+  padding: calc(var(--config-item-size) * 0.12);
+  flex-shrink: 0;
+}
+.media-session-container .media-session-thumbnail {
+  width: 100% !important; height: 100% !important;
+  object-fit: cover;
+  border-radius: calc(var(--config-item-size) * 0.2);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+.media-session-container .media-session-app-icon {
+  inset: auto calc(var(--config-item-size) * 0.04) calc(var(--config-item-size) * 0.04) auto !important;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6));
+}
+.media-session-container .media-session-info { padding: 4px 10px 4px 2px !important; }
+.media-session-container .media-session-title {
+  font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  font-weight: 650; letter-spacing: 0.01em;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+}
+.media-session-container .media-session-actions button {
+  border-radius: 50% !important;
+  transition: background-color 120ms var(--snap), transform 100ms var(--snap);
+}
+.media-session-container .media-session-actions button:hover { background: rgb(255 240 220 / 0.16) !important; }
+.media-session-container .media-session-actions button:active { transform: scale(0.88); }
 
 @media (prefers-reduced-motion: reduce) {
   .weg-item, .weg-item-badge { transition-duration: 1ms !important; animation: none !important; }

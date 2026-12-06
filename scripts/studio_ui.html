@@ -168,6 +168,9 @@ input[type=time].field{color-scheme:dark}.layoutbar .lt small{display:block;colo
 .chip:hover{color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}
 .chip.on{background:color-mix(in srgb,var(--accent) 18%,var(--s1));color:var(--text);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent)}
 .tools .grow{flex:1}
+.bopt{display:grid;grid-template-columns:190px 1fr;gap:10px 18px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.bopt:first-of-type{border-top:0}.bopt>div:first-child b{display:block;font-size:13.5px;font-weight:600}.bopt>div:first-child small{color:var(--faint);font-size:11.5px;line-height:1.35}
+.bopt .chips{display:flex;flex-wrap:wrap;gap:6px}.bopt input[type=range]{width:min(320px,100%);accent-color:var(--accent)}.bopt .val{color:var(--dim);font-size:12.5px;margin-left:10px}
 .tools .field{min-width:200px;padding:7px 12px}
 .count{color:var(--faint);font-size:12px;margin-left:4px}
 select.field{appearance:none;cursor:pointer;min-width:150px;padding-right:28px;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);
@@ -184,7 +187,11 @@ select.field option{background:var(--s2);color:var(--text)}
 .aecols{display:flex;gap:8px;flex-wrap:wrap}
 .aetheme{display:flex;gap:14px;align-items:flex-end;padding:14px;border-radius:12px;background:var(--s1);box-shadow:inset 0 0 0 1px var(--line)}
 .aetheme b{font-size:13.5px}
-.aesw{display:flex;gap:6px}.aesw i{width:26px;height:26px;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.aesw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.aevar{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:7px;padding:9px 10px;border-radius:12px;background:var(--s2);box-shadow:inset 0 0 0 1px var(--line2);transition:box-shadow .15s,transform .1s}
+.aevar:hover{box-shadow:inset 0 0 0 1.5px var(--accent)}.aevar:active{transform:scale(.97)}
+.aevar .sw{display:flex;border-radius:7px;overflow:hidden;height:22px}.aevar .sw i{flex:1}
+.aevar b{font-size:12.5px;font-weight:600}.aevar small{font-size:11px;color:var(--dim);line-height:1.3}
 .wtabs .chip{padding:9px 18px;font-size:13.5px}.wtabs .chip small{opacity:.6;margin-left:6px;font-weight:500}
 .wpane{display:none}.wpane.on{display:block}
 #agrid .card .tag{position:absolute;top:10px;left:10px}
@@ -229,6 +236,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   <button data-p="walls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg>Wallpapers</button>
   <button data-p="widgets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg>Widgets</button>
   <button data-p="apps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="6" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="12" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg>App panels</button>
+  <button data-p="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 7.5h18"/><rect x="7" y="15.5" width="10" height="3" rx="1.5"/></svg>Bar &amp; dock</button>
   <div class="navsep"></div>
   <button data-p="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3.5"/></svg>Setup</button>
  </nav>
@@ -292,6 +300,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
    <button class="btn ghost" id="addg">New panel</button><button class="btn" id="save">Save panels</button></div>
   <div class="shelves" id="shelves"></div>
  </section>
+ <!-- BAR & DOCK -->
+ <section class="page" id="bar">
+  <div class="ph"><div><h1>Bar &amp; dock</h1><p class="sub">What the top bar shows, and how the dock looks and behaves. Looks change straight away; dock position, size and hiding restart the dock (a few seconds).</p></div>
+   <button class="btn ghost" id="bareset">Reset</button></div>
+  <div id="barsecs"></div>
+ </section>
  <!-- SETUP -->
  <section class="page" id="setup">
   <div class="ph"><div><h1>Setup</h1><p class="sub">Pick what you want and press Install. Finished steps are skipped, so it's safe to run again. Windows may ask for permission twice (Explorer glass and widgets): choose Yes.</p></div>
@@ -324,8 +338,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
  <label class="sl"><span>Saturation <b id="aesatv"></b></span><input type="range" id="aesat" min="0" max="200" value="100"></label>
  <label class="sl"><span>Vignette <b id="aevigv"></b></span><input type="range" id="aevig" min="0" max="100" value="0"></label>
  <div class="acts"><button class="btn" id="aeset">Set as wallpaper</button><button class="btn ghost" id="aereset">Reset</button></div>
- <div class="aetheme"><div style="flex:1"><b>Theme from this picture</b><p class="hint" style="margin:2px 0 8px">Your bar, dock, widgets and apps in the picture's own colours, with the picture as the wallpaper.</p>
-  <div class="aesw" id="aesw"></div></div><button class="btn ghost" id="aemk">Use these colours</button></div>
+ <div class="aetheme"><div style="flex:1"><b>Theme from this picture</b><p class="hint" style="margin:2px 0 8px">Your bar, dock, widgets and apps in the picture's own colours, with the picture as the wallpaper. Pick a mix to use it.</p>
+  <div class="aesw" id="aesw"></div></div></div>
 </div>
 <div class="pill" id="pill"><div class="ic"><span class="spin"></span><svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
  <div><b id="ptitle"></b><small id="pline"></small><pre id="plog"></pre></div></div>
@@ -453,7 +467,11 @@ const AEDEF={colour:"original",dim:0,blur:0,sat:100,vignette:0};
 function openArt(a){AE={a,fx:{...AEDEF,...((S.art.fx||{})[a.id]||{})}};
  $("#aeh").textContent=a.title;$("#aeby").textContent="by "+a.artist;
  $("#aecols").replaceChildren(...S.art.colours.map(c=>el("button",{className:"chip",name:c.key,textContent:c.title,onclick:()=>{AE.fx.colour=c.key;aeSync()}})));
- $("#aesw").replaceChildren();api("/artpalette?id="+a.id).then(r=>$("#aesw").replaceChildren(...r.swatches.map(c=>el("i",{style:"background:"+c}))));
+ $("#aesw").replaceChildren(el("small",{className:"hint",textContent:"Reading the picture's colours…"}));
+ api("/artpalette?id="+a.id).then(r=>$("#aesw").replaceChildren(...r.variants.map((v,i)=>{
+  const b=el("button",{className:"aevar",title:"Use "+v.name},el("div",{className:"sw"},...v.swatches.map(c=>el("i",{style:"background:"+c}))),
+   el("b",{textContent:v.name}),el("small",{textContent:v.note}));
+  b.onclick=()=>{$("#arted").classList.remove("on");run("/api/art-theme",{id:a.id,variant:i},load)};return b})));
  aeSync(true);$("#arted").classList.add("on")}
 function aeSync(now){const f=AE.fx;
  $$("#aecols .chip").forEach(b=>b.classList.toggle("on",b.name===f.colour));
@@ -467,7 +485,7 @@ function aePreview(){const f=AE.fx,seq=++aeSeq,q=new URLSearchParams({id:AE.a.id
 $("#aeclose").onclick=()=>$("#arted").classList.remove("on");
 $("#aereset").onclick=()=>{AE.fx={...AEDEF};aeSync(true)};
 $("#aeset").onclick=()=>{$("#arted").classList.remove("on");(S.art.fx=S.art.fx||{})[AE.a.id]={...AE.fx};run("/api/artwork",{id:AE.a.id,fx:AE.fx},load)};
-$("#aemk").onclick=()=>{$("#arted").classList.remove("on");run("/api/art-theme",{id:AE.a.id},load)};
+
 function wallMeta(){wallTabs();wallChips();filterWalls();$("#rot").value=S.rotate||"off";$("#wcount").textContent=S.styles.length+" styles · "+S.themes.length+" themes"}
 function pickStyle(key,c){$$("#wgrid .card,#pgrid .card,#agrid .card").forEach(x=>x.classList.toggle("on",x===c));S.style=key;run("/api/style",{style:key})}
 $("#up").onchange=async e=>{const f=e.target.files[0];if(!f)return;pill("Setting wallpaper","",false);
@@ -549,6 +567,37 @@ function renderWidgets(){const w=WG,e=w.effective,L=w.layouts.find(l=>l.key===w.
     el("button",{className:"btn ghost",textContent:"Use this folder",onclick:()=>run("/api/widgets",{action:"photofolder",folder:$("#pfold").value},loadWidgets)}))
    :k==="lyrics"?el("div",{className:"row",style:"margin:14px 0 0"},el("label",{className:"switch"},el("input",{type:"checkbox",checked:e.header,onchange:ev=>run("/api/widgets",{action:"header",on:ev.target.checked},loadWidgets)}),el("i"),document.createTextNode("Show the song and artist"))):null;
   const sec=el("div",{className:"wsec"+(on?"":" off")},el("div",{className:"hd"},el("b",{textContent:NAMES[k][0]}),el("small",{textContent:NAMES[k][1]}),sw),vers,extra);return sec}))}
+// ---------- bar & dock
+const BAR=[
+ ["Top bar","The menu bar along the top of the screen",[
+  ["user","Your profile","The picture at the top left opens the user menu",[["avatar","Picture only"],["name","Picture and name"],["hidden","Hidden"]]],
+  ["app","Open app","The name of the app you're using, next to it",[["off","Hidden"],["app","App name"],["title","App and window title"]]],
+  ["clock","Clock","Where the date and time sit",[["center","Middle"],["right","Right"]]]]],
+ ["Dock","The app dock",[
+  ["position","Position","Which edge it sits on",[["Bottom","Bottom"],["Left","Left"],["Right","Right"]]],
+  ["mode","Shape","A floating pill, or edge to edge",[["MinContent","Floating"],["FullWidth","Full width"]]],
+  ["hide","Hiding","When to tuck it away",[["Never","Always visible"],["OnOverlap","When a window covers it"],["Always","Auto-hide"]]],
+  ["size","Icon size","",[28,72,"px"]],
+  ["spacing","Spacing","Gap between icons",[2,20,"px"]],
+  ["magnify","Magnify","Icons grow under the pointer",[["off","Off"],["subtle","Subtle"],["mac","Mac"],["big","Big"]]],
+  ["look","Background","The glass behind the icons",[["glass","Glass"],["solid","Solid"],["clear","Clear"]]],
+  ["dots","Open-app dots","A dot under apps that are running",null],
+  ["titles","Window titles","Show the window name beside each open app",null]]],
+ ["Now playing chip","The music card in the dock (hover it for the big player)",[
+  ["media","Style","",[["glass","Glass card"],["art","Cover colours"],["compact","Compact"],["hidden","Hidden"]]]]]];
+let BC=null;
+function barSet(k,v){BC[k]=v;run("/api/bar",{cfg:{...BC}},()=>{})}
+function renderBar(){if(!BC)return;
+ $("#barsecs").replaceChildren(...BAR.map(([t,sub,opts])=>el("div",{className:"wsec"},el("div",{className:"hd"},el("b",{textContent:t}),el("small",{textContent:sub})),
+  ...opts.map(([k,name,hint,ch])=>{let ctl;
+   if(ch===null)ctl=el("label",{className:"switch"},el("input",{type:"checkbox",checked:!!BC[k],onchange:e=>barSet(k,e.target.checked)}),el("i"));
+   else if(typeof ch[0]==="number"){const v=el("span",{className:"val",textContent:BC[k]+ch[2]});
+    ctl=el("div",{},el("input",{type:"range",min:ch[0],max:ch[1],value:BC[k],oninput:e=>v.textContent=e.target.value+ch[2],onchange:e=>barSet(k,+e.target.value)}),v)}
+   else ctl=el("div",{className:"chips"},...ch.map(([val,lbl])=>{const c=el("button",{className:"chip"+(BC[k]===val?" on":""),textContent:lbl});
+    c.onclick=()=>{c.parentNode.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x===c));barSet(k,val)};return c}));
+   return el("div",{className:"bopt"},el("div",{},el("b",{textContent:name}),hint?el("small",{textContent:hint}):null),ctl)}))))}
+async function loadBar(){BC=(await api("/api/bar")).cfg;renderBar()}
+$("#bareset").onclick=()=>run("/api/bar",{reset:true},loadBar);
 $("#lsavebtn").onclick=()=>{const n=$("#lsave").value.trim();if(!n){$("#lsave").focus();return}$("#lsave").value="";run("/api/widgets",{action:"save",name:n},loadWidgets)};
 
 /* ---------- app panels ---------- */
@@ -584,7 +633,7 @@ $("#install").onclick=()=>{const sel=$$("#steps input:checked").map(i=>i.value);
  run("/api/setup",{selected:sel,opts:{name:$("#uname").value,hide_icons:$("#hideicons").checked}},()=>setTimeout(()=>loadSetup(false),1500))};
 
 setInterval(()=>fetch("/api/ping"),5000);
-load().then(()=>{loadWidgets();const pg=location.hash.slice(1).split("/");   // #walls, #walls/art/<id>: open a page (or a picture) directly
+load().then(()=>{loadWidgets();loadBar();const pg=location.hash.slice(1).split("/");   // #walls, #walls/art/<id>: open a page (or a picture) directly
  const nb=pg[0]&&$(`#nav button[data-p="${pg[0]}"]`);if(nb)nb.click();
  if(pg[1]){wtab=pg[1];wallTabs()}if(pg[2]){const a=S.gallery.find(x=>x.id===pg[2]);if(a)openArt(a)}});loadSetup(true);
 </script></body></html>

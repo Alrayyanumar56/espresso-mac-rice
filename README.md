@@ -31,7 +31,7 @@ from one app, **Espresso Studio**.
 
 | | |
 |---|---|
-| 🧭 **macOS-style top bar and dock** | A glass top bar (double-click it to go clear) and a dock that magnifies and bounces, with fast, smooth app previews |
+| 🧭 **macOS-style top bar and dock** | A glass top bar (double-click it to go clear) and a dock that magnifies and bounces. Studio's **Bar & dock** page sets what the bar shows and the dock's position, size, hiding, magnify and music chip |
 | 🎨 **32 vivid themes** | Every theme is clearly its own colour; 10 are taken straight from the artwork, and any picture can become a theme in one click. Switching takes about a second |
 | 🖼️ **68 hand-made 8K wallpapers you can restyle** | Artwork by 19 independent artists: recolour it into your theme (it follows theme switches), make it a duotone poster, or dim and blur it behind your widgets |
 | 🌈 **Generated wallpapers in artwork colours** | 20 styles drawn at any resolution, in your theme's colours or in the palette of any artwork |
@@ -129,7 +129,7 @@ Save your own layouts, and export or import them.
 Works with anything in Windows' media controls: Spotify, YouTube Music or YouTube in a browser, Apple Music and more.
 
 - **Dock chip:** hover to seek, skip and pause; click to bring the player forward.
-- **Now Playing widget:** cover art, song, progress and play/pause/next, as a big card or a slim pill.
+- **Now Playing widget:** cover art, song and artist, previous/play/next, and a progress bar you can click to jump to any point. Click the cover or title to open the player. Comes as a big card or a slim pill.
 - **Lyrics:** every line keeps the same size, so nothing jumps or re-wraps as the song moves on.
   Espresso picks the timing most versions of a song agree on.
 - **Out of sync?** Scroll on the lyrics: up if the words come late, down if early (0.25 s a notch).
@@ -170,7 +170,7 @@ Since 2.4 they start the moment you sign in. Open Espresso once after updating, 
 
 | To undo | Do this |
 |---|---|
-| Colours, cursors, wallpaper | Double-click the `.reg` files in `Documents\espresso-backup` |
+| Colours, cursors, wallpaper | Double-click the `.reg` files in `Documents\espresso-backup` (saved the first time Setup runs and never overwritten, so they hold your own Windows settings) |
 | Explorer glass | Run `uninstall.cmd` in `%LOCALAPPDATA%\ExplorerBlurMica` |
 | Startup | Task Scheduler → delete **Espresso Startup** |
 | Desktop icons | Right-click the desktop → View → Show desktop icons |

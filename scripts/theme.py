@@ -166,6 +166,12 @@ def do_seelen(T, key, restart):
     if os.path.exists(mode_file) and read(mode_file).strip() == "clear":   # keep double-click clear mode
         tb = os.path.join(root, "styles", "toolbar.css")
         write(tb, read(tb).rstrip() + "\n\n" + read(os.path.join(A, "seelen", "theme", "topbar-clear.css")))
+    try:                                        # Studio's Bar & dock options ride along with every theme
+        sys.path.insert(0, HERE)
+        import bar
+        bar.write_css(tint=T.text)
+    except Exception:
+        pass
     if restart == "full":                       # Seelen reloads theme CSS live; restart only when asked
         app = ps("(Get-StartApps | ? Name -eq 'Seelen UI' | Select -First 1).AppID")
         subprocess.run(["taskkill", "/F", "/IM", "seelen-ui.exe"], capture_output=True, creationflags=NO_WINDOW)
