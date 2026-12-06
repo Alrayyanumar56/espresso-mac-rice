@@ -16,7 +16,104 @@ LOCAL = os.environ["LOCALAPPDATA"]
 CACHE = os.path.join(LOCAL, "Espresso", "studio-cache", "v24")   # new folder when theme colours change
 NO_WINDOW = 0x08000000
 
-APP_VERSION = "2.5.1"
+APP_VERSION = "2.6.0"
+INSTALL = os.environ.get("ESPRESSO_INSTALL") or os.path.join(LOCAL, "Espresso")   # override: tests only
+
+# ----------------------------------------------------------------- fast install
+# The download is one self-unpacking exe, which costs ~2.5 s at every start. So it installs itself once as a
+# folder app: %LOCALAPPDATA%\Espresso\Espresso.exe (the small bootloader) + _internal\ (Python, libraries,
+# Espresso's files). Every shortcut, startup task and dock pin already points at that Espresso.exe, so they
+# all start in ~0.5 s from then on. A newer download replaces the folder and restarts the helpers.
+def _is_fast():
+    return getattr(sys, "frozen", False) and os.path.basename(getattr(sys, "_MEIPASS", "")).lower() == "_internal"
+
+def _espresso_procs():
+    """[(pid, args)] of the other installed Espresso processes (WMI via PowerShell: no extra modules)."""
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                              "Get-CimInstance Win32_Process -Filter \"Name='Espresso.exe'\" | % { \"$($_.ProcessId)`t$($_.ExecutablePath)`t$($_.CommandLine)\" }"],
+                             capture_output=True, text=True, creationflags=NO_WINDOW, timeout=30).stdout
+    except Exception:
+        return []
+    res = []
+    for line in out.splitlines():
+        pid, path, cmd = (line.split("\t") + ["", ""])[:3]
+        if pid.strip().isdigit() and int(pid) != os.getpid() and os.path.normcase(path).startswith(os.path.normcase(INSTALL)):
+            res.append((int(pid), cmd))
+    return res
+
+def install_fast():
+    """Run by the self-unpacking exe: install (or update) the folder app, then hand over to it. Returns its path,
+    or None when there is nothing to install (a dev run, or the fast build itself)."""
+    if not getattr(sys, "frozen", False) or _is_fast():
+        return None
+    src = os.path.join(sys._MEIPASS, "fast", "Espresso.exe")
+    exe, internal = os.path.join(INSTALL, "Espresso.exe"), os.path.join(INSTALL, "_internal")
+    stamp = os.path.join(internal, "ESPRESSO_VERSION")
+    if not os.path.exists(src):
+        return None
+    if os.path.exists(stamp) and open(stamp).read().strip() == APP_VERSION and os.path.exists(exe) and os.path.getsize(exe) < 30_000_000:
+        return exe
+    k32 = ctypes.windll.kernel32
+    mutex = k32.CreateMutexW(None, False, "Local\\EspressoUnpack")
+    k32.WaitForSingleObject(mutex, 180000)
+    try:
+        if os.path.exists(stamp) and open(stamp).read().strip() == APP_VERSION:
+            return exe
+        helpers, procs = [], _espresso_procs()
+        kill = lambda pid: subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True, creationflags=NO_WINDOW)
+        for pid, cmd in procs:                 # background helpers restart on the new version
+            for flag in ("--media", "--topbar", "--rgb"):
+                if flag in cmd:
+                    if flag not in helpers:
+                        helpers.append(flag)
+                    kill(pid)
+        time.sleep(0.6)
+        os.makedirs(INSTALL, exist_ok=True)
+        if os.path.isdir(internal):
+            old = internal + ".old"
+            shutil.rmtree(old, ignore_errors=True)
+            try:
+                os.rename(internal, old)
+            except OSError:                    # still in use (an open Studio window of the old fast build)
+                for pid, _ in procs:
+                    kill(pid)
+                time.sleep(0.8)
+                os.rename(internal, old)
+            shutil.rmtree(old, ignore_errors=True)
+        shutil.copytree(sys._MEIPASS, internal, ignore=shutil.ignore_patterns("fast"), dirs_exist_ok=True)
+        if os.path.exists(exe):
+            old_exe = exe + ".old"
+            try:
+                if os.path.exists(old_exe): os.remove(old_exe)
+            except OSError:                                 # still running (an open Studio window): another name
+                old_exe = exe + f".old-{int(time.time())}"
+            os.rename(exe, old_exe)                         # works even when exe is a running file
+        shutil.copy2(src, exe)
+        open(stamp, "w").write(APP_VERSION)
+        return exe
+    except Exception:
+        return None
+    finally:
+        try:   # whatever happened, the helpers that were running come back
+            run = exe if os.path.exists(exe) else sys.executable
+            for flag in (helpers if "helpers" in locals() else []):
+                subprocess.Popen([run, flag], creationflags=0x00000008 | 0x00000200, close_fds=True)   # DETACHED | NEW_GROUP
+        except Exception:
+            pass
+        k32.ReleaseMutex(mutex); k32.CloseHandle(mutex)
+
+if getattr(sys, "frozen", False) and not _is_fast() and "--no-fast" not in sys.argv:
+    _fast = install_fast()
+    if _fast:
+        subprocess.Popen([_fast] + sys.argv[1:], creationflags=0x00000008 | 0x00000200, close_fds=True)
+        sys.exit(0)
+if _is_fast():                                          # tidy up after an update
+    for _p in [os.path.join(INSTALL, "_internal.old")] + glob.glob(os.path.join(INSTALL, "Espresso.exe.*")):   # .old, old .bak copies
+        try:
+            shutil.rmtree(_p) if os.path.isdir(_p) else os.remove(_p)
+        except OSError:
+            pass
 
 def skill_dir():
     if getattr(sys, "frozen", False):
@@ -57,12 +154,18 @@ def artfx_mod():
 def gallery():
     return artfx_mod().gallery()
 
-def use_artwork(art_id, fx=None):
-    """Set an artwork picture as the wallpaper, with its effects (saved per picture)."""
+def use_artwork(art_id, fx=None, match=None):
+    """Set an artwork picture as the wallpaper, with its effects (saved per picture). With 'match' on (the
+    default), the whole theme follows the picture too: bar, dock, widgets and apps in its colours."""
     af = artfx_mod(); st = af.load_state()
+    af.item(art_id)                                   # unknown picture: stop here
     if fx is not None:
         st["fx"][art_id] = {k: fx[k] for k in af.DEFAULT if k in fx}
+    if match is not None:
+        st["match"] = bool(match)
     st["current"] = art_id; af.save_state(st)
+    if st.get("match", True):
+        return art_theme(art_id, (st.get("variants") or {}).get(art_id, 0))
     w, h = theme.screen_size()
     out = af.render(art_id, af.fx_for(art_id, st), theme.THEMES[current_theme()], w, h)
     theme.write(theme.STYLE_STATE, "custom:" + out)
@@ -81,13 +184,14 @@ def art_theme(art_id, variant=0):
     except Exception:
         img = af.preview_base(art_id)
     vs = af.theme_variants(img, it["title"])
-    name, _, t = vs[max(0, min(int(variant), len(vs) - 1))]
+    variant = max(0, min(int(variant), len(vs) - 1))
+    name, _, t = vs[variant]
     t = dict(t, title=it["title"] if name == "Signature" else f"{it['title']} · {name}")
     t.update(wall="art:" + art_id, art=art_id, blurb=f"from {it['title']} by {it['artist']}")
     key = "my-" + art_id[:40]
     mine = user_themes(); mine[key] = t; save_user_themes(mine); forget_renders(key)
     theme.load_user_themes()
-    st = af.load_state(); st["current"] = art_id; af.save_state(st)
+    st = af.load_state(); st["current"] = art_id; st.setdefault("variants", {})[art_id] = variant; af.save_state(st)
     theme.write(theme.STYLE_STATE, "auto")         # the theme's own wallpaper is the picture (with its effects)
     theme.apply(key, background=True)
     return key
@@ -320,6 +424,7 @@ class H(http.server.BaseHTTPRequestHandler):
                                     "line": "#" + T.hex6("3B271B"), "cream": "#" + T.hex6("EADBC8"),
                                     "customs": customs, "gallery": [{k: i[k] for k in ("id", "title", "artist")} for i in gallery()["items"]],
                                     "art": {"current": artfx_mod().load_state().get("current"), "fx": artfx_mod().load_state().get("fx", {}),
+                                            "match": artfx_mod().load_state().get("match", True), "variants": artfx_mod().load_state().get("variants", {}),
                                             "colours": [{"key": k, "title": a, "blurb": b} for k, (a, b) in artfx_mod().COLOURS.items()]}, "shelves": shelves, "job": JOB, "rotate": rotate_cfg().get("every", "off"),
                                     "schedule": {k: v for k, v in schedule_cfg().items() if k != "done"}})
         if u.path == "/api/widgets":
@@ -409,11 +514,19 @@ class H(http.server.BaseHTTPRequestHandler):
             tint = theme.Tint(theme.THEMES[current_theme()]).text
             if b.get("reset"):
                 bar.save(dict(bar.DEFAULT))
-            return self._send(200, {"started": run_job("Updating the bar and dock", lambda: bar.apply(cfg, tint))})
+            old = bar.load()
+            def job():
+                bar.apply(cfg, tint)
+                if bar.load().get("glass") != old.get("glass"):      # glass tint is baked into the widget skins
+                    key = current_theme()
+                    print("  ✓ " + theme.do_rainmeter(theme.Tint(theme.THEMES[key]), key, True) + " updated")
+            return self._send(200, {"started": run_job("Updating the bar and dock", job)})
         if u.path == "/api/artwork":
             b = self._json(); art = b.get("id", "")
             fx = artfx_mod().clean_fx(b["fx"]) if b.get("fx") else None
-            return self._send(200, {"started": run_job("Setting artwork", lambda: use_artwork(art, fx))})
+            match = b.get("match")
+            title = "Setting the picture and its theme" if (match if match is not None else artfx_mod().load_state().get("match", True)) else "Setting artwork"
+            return self._send(200, {"started": run_job(title, lambda: use_artwork(art, fx, match))})
         if u.path == "/api/art-theme":
             p = self._json(); art, v = p.get("id", ""), int(p.get("variant", 0) or 0)
             return self._send(200, {"started": run_job("Making a theme from the picture", lambda: art_theme(art, v))})
@@ -667,6 +780,51 @@ def daemon(script):
         raise SystemExit(f"{p} missing: run Setup first")
     theme.run_inprocess(theme.read(p), [p])
 
+HWND_FILE = os.path.join(INSTALL, "studio.hwnd")
+
+def _studio_windows(pid):
+    """Top-level windows titled 'Espresso' that belong to process pid."""
+    u = ctypes.windll.user32
+    found = []
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+    def cb(h, _):
+        p = wintypes.DWORD(); u.GetWindowThreadProcessId(h, ctypes.byref(p))
+        if p.value == pid:
+            buf = ctypes.create_unicode_buffer(64); u.GetWindowTextW(h, buf, 64)
+            if buf.value == "Espresso":
+                found.append(h)
+        return True
+    u.EnumWindows(cb, 0)
+    return found
+
+def focus_running_studio():
+    """True when another Studio window exists and was brought to the front."""
+    u = ctypes.windll.user32
+    try:
+        h = int(open(HWND_FILE).read().strip())
+    except (OSError, ValueError):
+        return False
+    p = wintypes.DWORD(); u.GetWindowThreadProcessId(wintypes.HWND(h), ctypes.byref(p))
+    if not u.IsWindow(wintypes.HWND(h)) or not p.value or p.value == os.getpid():
+        return False
+    buf = ctypes.create_unicode_buffer(64); u.GetWindowTextW(wintypes.HWND(h), buf, 64)
+    if buf.value != "Espresso":
+        return False
+    u.ShowWindow(wintypes.HWND(h), 9)                 # SW_RESTORE: un-minimise (and un-hide)
+    u.SetForegroundWindow(wintypes.HWND(h))
+    return True
+
+def remember_window():
+    for _ in range(40):
+        ws = _studio_windows(os.getpid())
+        if ws:
+            try:
+                os.makedirs(INSTALL, exist_ok=True); open(HWND_FILE, "w").write(str(ws[0]))
+            except OSError:
+                pass
+            return
+        time.sleep(0.25)
+
 def heal_autostart():
     """Quietly put back missing startup entries for people who already ran Setup (never asks, never admin)."""
     try:
@@ -696,6 +854,8 @@ def main():
         if key == "list":
             return print("\n".join(k for k in theme.THEMES if not k.startswith("_")))
         return theme.apply(key)
+    if focus_running_studio():                    # already open (maybe minimised): bring that window back
+        return
     threading.Thread(target=prewarm, daemon=True).start()
     port = free_port()
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), H)
@@ -705,7 +865,7 @@ def main():
     try:
         import webview
         webview.create_window("Espresso", url, width=1240, height=840, min_size=(900, 640), background_color="#120C09")
-        webview.start(gui="edgechromium", private_mode=False,
+        webview.start(remember_window, gui="edgechromium", private_mode=False,
                       storage_path=os.path.join(LOCAL, "Espresso", "webview"))
     except Exception:
         webbrowser.open(url)                          # fallback: default browser

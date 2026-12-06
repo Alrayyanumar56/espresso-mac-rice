@@ -33,6 +33,7 @@ class Media:
         self.mgr = self.call(M.request_async()).result(15)
         self.state = {"active": False}
         self.art = (None, None, None)      # (track key, data url, raw bytes)
+        self.sel, self.started, self.was_playing = None, {}, set()
         threading.Thread(target=self._poll, daemon=True).start()
 
     def call(self, coro):
@@ -45,16 +46,48 @@ class Media:
     def _poll(self):
         while True:
             try:
-                self.call(self._refresh()).result(5)
+                self.call(self._refresh()).result(6)
             except Exception:
                 pass
-            time.sleep(0.5)
+            time.sleep(0.4)
+
+    def pick(self, sessions):
+        """The session to show. Windows' own 'current session' flips to any paused player (say Spotify) for a
+        moment whenever another player (YouTube Music in Chrome) changes song, so instead: stay with the player
+        that is playing; when one starts playing, follow it; when nothing plays, stay with the last one used."""
+        now, playing = time.time(), set()
+        for s in sessions:
+            app = s.source_app_user_model_id or ""
+            try:
+                on = int(s.get_playback_info().playback_status) == 4
+            except Exception:
+                on = False
+            if on:
+                playing.add(app)
+                if app not in self.was_playing:
+                    self.started[app] = now          # just started (or resumed): the user is using this one
+        self.was_playing = playing
+        by_app = {s.source_app_user_model_id or "": s for s in sessions}
+        if playing:
+            if self.sel not in playing or (max(self.started.get(a, 0) for a in playing) > self.started.get(self.sel, 0) + 0.01
+                                           and self.started.get(self.sel, 0) < now - 1.5):
+                self.sel = max(playing, key=lambda a: self.started.get(a, 0))
+        elif self.sel not in by_app:
+            cur = self.mgr.get_current_session()
+            self.sel = (cur.source_app_user_model_id or "") if cur else next(iter(by_app))
+        return by_app.get(self.sel)
+
+    def session(self):
+        try:
+            return {s.source_app_user_model_id or "": s for s in self.mgr.get_sessions()}.get(self.sel) or self.mgr.get_current_session()
+        except Exception:
+            return None
 
     async def _refresh(self):
-        s = self.mgr.get_current_session()
+        s = self.pick(list(self.mgr.get_sessions()))
         if not s:
             self.state = {"active": False}; return
-        p = await s.try_get_media_properties_async()
+        p = await asyncio.wait_for(s.try_get_media_properties_async(), 3)   # a busy player can stall this call
         t, pb = s.get_timeline_properties(), s.get_playback_info()
         playing = int(pb.playback_status) == 4
         dur = max(0.0, (t.end_time - t.start_time).total_seconds())
@@ -65,7 +98,10 @@ class Media:
             pos = max(0.0, min(pos, dur))
         key = f"{p.artist}|{p.title}"
         if self.art[0] != key:
-            raw, ctype = await self._thumb(p)
+            try:
+                raw, ctype = await asyncio.wait_for(self._thumb(p), 3)
+            except Exception:
+                raw, ctype = None, None
             self.art = (key, f"data:{ctype};base64," + base64.b64encode(raw).decode() if raw else None, raw)
         c = pb.controls
         self.state = dict(active=True, key=key, title=p.title or "", artist=p.artist or "", album=p.album_title or "",
@@ -92,7 +128,7 @@ class Media:
 
     def act(self, name, value=None):
         async def go():
-            s = self.mgr.get_current_session()
+            s = self.session()             # the player on screen, not whatever Windows calls current
             if not s:
                 return
             if name == "toggle": await s.try_toggle_play_pause_async()
@@ -497,6 +533,78 @@ class Music:
                 f'[!SetOption ArtEmpty Hidden "{1 if v["Art"] else 0}" "{c}"][!UpdateMeter * "{c}"][!Redraw "{c}"]'):
             self.sent = v
 
+# ----------------------------------------------------------------- real blur behind glass widgets
+class Glass:
+    """Rainmeter can't blur what's behind a skin, so this does it the way blur plugins do: Windows' own
+    blur-behind on each glass widget's window, clipped to the panel's rounded corners. gen_rainmeter.py
+    lists the skins that are one panel from corner to corner (@Resources/glass.json); the mode comes from
+    Studio's Bar & dock page (bar.json: blur = off | blur | acrylic)."""
+    def __init__(self, skins):
+        self.skins, self.done = skins, {}
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self):
+        try:   # measure and clip in real pixels, whatever the scaling
+            user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))
+        except Exception:
+            pass
+        time.sleep(4)
+        while True:
+            try:
+                self.tick()
+            except Exception:
+                pass
+            time.sleep(2)
+
+    def mode(self):
+        try:
+            v = json.load(open(os.path.join(os.path.expanduser("~"), ".config", "espresso", "bar.json"), encoding="utf-8")).get("blur", "blur")
+        except Exception:
+            v = "blur"
+        return v if v in ("off", "blur", "acrylic") else "blur"
+
+    def tick(self):
+        try:
+            man = json.load(open(os.path.join(self.skins, "@Resources", "glass.json"), encoding="utf-8"))
+        except Exception:
+            man = {}
+        mode, seen = self.mode(), set()
+        @ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)          # the prototype EnumWindows.argtypes was given
+        def cb(h, _):
+            c = ctypes.create_unicode_buffer(64); user32.GetClassNameW(h, c, 64)
+            if c.value == "RainmeterMeterWindow":
+                t = ctypes.create_unicode_buffer(400); user32.GetWindowTextW(h, t, 400)
+                parts = t.value.replace("/", "\\").split("\\")
+                if len(parts) >= 3 and parts[-3].lower() == "espresso" and parts[-2] in man:
+                    seen.add(h); self.apply(h, man[parts[-2]], mode)
+            return True
+        user32.EnumWindows(cb, 0)
+        self.done = {h: v for h, v in self.done.items() if h in seen}
+
+    def apply(self, h, panel, mode):
+        r = W.RECT(); user32.GetWindowRect(h, ctypes.byref(r))
+        w, hh = r.right - r.left, r.bottom - r.top
+        pw, ph, rad = panel
+        sc = w / pw if pw else 1
+        fits = abs(hh - ph * sc) <= max(3, 0.03 * hh)       # the window is just the panel (nothing sticks out)
+        key = (w, hh, mode if fits else "off")
+        if self.done.get(h) == key:
+            return
+        on = fits and mode != "off"
+        if on:
+            d = max(2, round(2 * rad * sc))
+            user32.SetWindowRgn(h, ctypes.windll.gdi32.CreateRoundRectRgn(0, 0, w + 1, hh + 1, d, d), True)
+        else:
+            user32.SetWindowRgn(h, None, True)
+        class ACCENT(ctypes.Structure):
+            _fields_ = [("AccentState", ctypes.c_int), ("AccentFlags", ctypes.c_int), ("GradientColor", ctypes.c_uint), ("AnimationId", ctypes.c_int)]
+        class WCAD(ctypes.Structure):
+            _fields_ = [("Attribute", ctypes.c_int), ("Data", ctypes.c_void_p), ("SizeOfData", ctypes.c_size_t)]
+        acc = ACCENT({"blur": 3, "acrylic": 4}.get(mode, 0) if on else 0, 2 if mode == "acrylic" else 0, 0x22100B09, 0)
+        data = WCAD(19, ctypes.cast(ctypes.pointer(acc), ctypes.c_void_p), ctypes.sizeof(acc))
+        user32.SetWindowCompositionAttribute(h, ctypes.byref(data))
+        self.done[h] = key
+
 # ----------------------------------------------------------------- dock chip finder (UI Automation)
 class Chip:
     """Finds Seelen UI's dock media chip: a wide button in a 'Dock/Taskbar' window with a song title in it."""
@@ -728,8 +836,18 @@ window.addEventListener("pywebviewready",()=>{api=pywebview.api;colors();poll();
 
 def main():
     import webview
+    def taskbar_check():            # Espresso's dock switched off: the Windows taskbar stays after sign-in
+        for wait in (15, 30):
+            time.sleep(wait)
+            try:
+                sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import bar; bar.ensure_taskbar()
+            except Exception:
+                pass
+    threading.Thread(target=taskbar_check, daemon=True).start()
     media = Media()
-    Music(media, Lyrics(media))
+    ly = Lyrics(media)
+    Music(media, ly)
+    Glass(os.path.dirname(os.path.dirname(ly.skin)))
     chip = Chip()
     pop = Popup(media, chip)
     pop.win = webview.create_window(TITLE, html=HTML, js_api=Api(media, pop), width=CARD_W, height=CARD_H, frameless=True,

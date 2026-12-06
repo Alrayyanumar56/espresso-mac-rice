@@ -98,7 +98,15 @@ def base(art_id, w, h, log=print):
     p = os.path.join(ARTWORK, "base", f"{art_id}-{w}x{h}.jpg")
     if not os.path.exists(p):
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        fit(Image.open(original(art_id, log)).convert("RGB"), w, h).save(p, quality=96, subsampling=0)
+        im = Image.open(original(art_id, log))
+        if im.format == "JPEG":   # decode the 8K original straight at 1/2 or 1/4 size: ~10x faster, a fraction of the RAM
+            k = max(w / im.size[0], h / im.size[1])            # the scale that still covers w x h
+            im.draft("RGB", (int(im.size[0] * k) + 1, int(im.size[1] * k) + 1))
+        im = im.convert("RGB")
+        f = int(min(im.size[0] / w, im.size[1] / h))          # shrink by a whole factor first (fast box filter),
+        if f >= 2:                                              # then the fine LANCZOS pass works on far fewer pixels
+            im = im.reduce(f)
+        fit(im, w, h).save(p, quality=96, subsampling=0)
     return Image.open(p).convert("RGB")
 
 def preview_base(art_id):

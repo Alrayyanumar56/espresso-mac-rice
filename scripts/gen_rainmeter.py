@@ -15,7 +15,7 @@ Icons are read from <skins>/Espresso/@Resources/icons (see extract-icons.ps1).
 Groups fill the shorter column unless they set "side": "left"/"right";
 the System card does the same ("system_side"). Optional "scale" overrides the DPI scale.
 """
-import json, os, sys, ctypes
+import json, os, re, sys, ctypes
 from ctypes import wintypes
 
 def _documents():
@@ -40,6 +40,29 @@ M, TOP, GAP = 44, 64, 14                         # screen margin, below the top 
 COLS, CELL, ICON, PAD, HEAD = 6, 52, 34, 14, 36  # compact shelves: 6 icons a row, no labels
 CARD_W = COLS * CELL + PAD * 2                   # 340
 RIGHT_W = 360                                    # system strip + lyrics card
+
+def _bar_cfg():
+    try:
+        return json.load(open(os.path.join(os.path.expanduser("~"), ".config", "espresso", "bar.json"), encoding="utf-8"))
+    except Exception:
+        return {}
+
+# How see-through the glass body is. With real blur behind it (the media helper adds it) it can be much clearer.
+GLASS_ALPHA = {"clear": (70, 95), "balanced": (120, 140), "dark": (175, 195)}[
+    _bar_cfg().get("glass", "balanced") if _bar_cfg().get("glass") in ("clear", "balanced", "dark") else "balanced"]
+
+def liquid(w, h, r):
+    """iOS 26-style liquid glass: a clear body, a specular rim that catches light top-left and bottom-right,
+    a soft inner glow along the top edge and a faint sheen over the upper half."""
+    a1, a2 = GLASS_ALPHA
+    return f"""Shape=Rectangle 0.5,0.5,{w - 1},{h - 1},{r} | Fill LinearGradient Body | StrokeWidth 1.3 | Stroke LinearGradient Rim
+Body=90 | 255,248,238,30 ; 0.0 | 28,20,16,{a1} ; 0.42 | 20,14,11,{a2} ; 1.0
+Rim=125 | 255,255,255,150 ; 0.0 | 255,250,240,46 ; 0.22 | 255,250,240,10 ; 0.55 | 255,250,240,26 ; 0.8 | 255,255,255,95 ; 1.0
+Shape2=Rectangle 2,2,{w - 4},{h - 4},{max(2, r - 2)} | Fill Color 0,0,0,0 | StrokeWidth 1 | Stroke LinearGradient Inner
+Inner=90 | 255,255,255,46 ; 0.0 | 255,255,255,0 ; 0.18 | 255,255,255,0 ; 0.85 | 255,255,255,14 ; 1.0
+Shape3=Rectangle 3,3,{w - 6},{max(4, round(h * 0.42))},{max(2, r - 3)} | Fill LinearGradient Sheen | StrokeWidth 0
+Sheen=90 | 255,255,255,20 ; 0.0 | 255,255,255,0 ; 1.0
+"""
 
 VARIABLES = """[Variables]
 Cream=234,219,200
@@ -69,10 +92,9 @@ def card_bg(w, h, r=16):
     """Quiet glass: one soft fill, a hairline border and a faint top highlight."""
     return f"""[Bg]
 Meter=Shape
-Shape=Rectangle 0.5,0.5,{w-1},{h-1},{r} | Fill LinearGradient GlassGrad | StrokeWidth 1 | Stroke Color #GlassStroke#
-GlassGrad=90 | 255,244,228,18 ; 0.0 | 26,18,14,120 ; 0.35 | 20,14,11,135 ; 1.0
-Shape2=Line {r},1.5,{w-r},1.5 | StrokeWidth 1 | Stroke Color 255,250,242,40
-"""
+X=0
+Y=0
+{liquid(w, h, r)}"""
 
 def caption(name, text, x, y, size=9, color="#Muted#", extra=""):
     return f"""[{name}]
@@ -1322,10 +1344,7 @@ def glass(name, w, h, r=22, x=0, y=0):
 Meter=Shape
 X={x}
 Y={y}
-Shape=Rectangle 0.5,0.5,{w - 1},{h - 1},{r} | Fill LinearGradient G | StrokeWidth 1 | Stroke Color #GlassStroke#
-G=90 | {GLASS_FILL}
-Shape2=Line {r},1.5,{w - r},1.5 | StrokeWidth 1 | Stroke Color 255,250,242,44
-
+{liquid(w, h, r)}
 """
 
 def clock_flip(name):
@@ -1924,11 +1943,28 @@ PHOTO_SIZE = {"frame": (640, 400), "portrait": (340, 470), "polaroid": (300, 360
 MONTH_SIZE = {"grid": (270, 232), "strip": (320, 58)}
 ROW_COLS = 10
 
+GLASS_JSON = "glass.json"
+
 def write(rel, text):
     p = os.path.join(SKINS, rel)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-16") as f:  # UTF-16 so Rainmeter reads non-ASCII names
         f.write(text)
+    # skins that are one glass panel from corner to corner: the media helper blurs what's behind them
+    m = re.search(r"^\[Bg\]\nMeter=Shape\nX=0\nY=0\nShape=Rectangle 0\.5,0\.5,([\d.]+),([\d.]+),(\d+)", text, re.M)
+    cfg = os.path.dirname(rel).replace("\\", "/")
+    if rel.endswith(".ini") and cfg and "/" not in cfg:
+        mp = os.path.join(SKINS, "@Resources", GLASS_JSON)
+        try:
+            man = json.load(open(mp, encoding="utf-8"))
+        except Exception:
+            man = {}
+        if m:
+            man[cfg] = [round(float(m[1]) + 1), round(float(m[2]) + 1), int(m[3])]
+        else:
+            man.pop(cfg, None)
+        os.makedirs(os.path.dirname(mp), exist_ok=True)
+        json.dump(man, open(mp, "w", encoding="utf-8"))
 
 LAYOUT_VERSION = "4"   # bump when positions change, so existing installs get the new layout once
 

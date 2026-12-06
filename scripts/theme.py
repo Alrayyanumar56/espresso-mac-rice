@@ -384,7 +384,10 @@ def do_rainmeter(T, key, restart):
     fresh = not os.path.exists(marker) or read(marker).strip() != want
     if fresh:   # new layout: Rainmeter must be closed or it writes the old positions back
         subprocess.run(["taskkill", "/F", "/IM", "Rainmeter.exe"], capture_output=True, creationflags=NO_WINDOW)
-        time.sleep(0.35)
+        for _ in range(30):                     # gone for real, so it gets started again below (not "refreshed")
+            if not ctypes.windll.user32.FindWindowW("DummyRainWClass", None):
+                break
+            time.sleep(0.1)
     with contextlib.redirect_stdout(io.StringIO()):
         run_inprocess(read(gen), [gen, cfg] + (["--force-ini"] if fresh else []), env={"ESPRESSO_SKINS": skins})
     if fresh:
@@ -395,11 +398,26 @@ def do_rainmeter(T, key, restart):
                 p = os.path.join(dp, f)
                 write(p, T.text(open(p, encoding="utf-16").read(), "rainmeter"), "utf-16")
     if os.path.exists(rm):
-        if ctypes.windll.user32.FindWindowW("DummyRainWClass", None):
-            subprocess.run([rm, "!RefreshApp"], creationflags=NO_WINDOW)
-        else:
-            spawn([rm])
+        if not rainmeter_bang("!RefreshApp"):   # running: message it (starting Rainmeter.exe to pass a bang can
+            spawn([rm])                         # leave a second Rainmeter with stale colours behind)
     return "widgets"
+
+def rainmeter_bang(cmd):
+    """Send bangs to the running Rainmeter (WM_COPYDATA). False when it isn't running."""
+    import ctypes
+    from ctypes import wintypes as W
+    u = ctypes.windll.user32
+    u.FindWindowW.restype = W.HWND
+    hwnd = u.FindWindowW("DummyRainWClass", None)
+    if not hwnd:
+        return False
+    class CDS(ctypes.Structure):
+        _fields_ = [("dwData", ctypes.c_size_t), ("cbData", W.DWORD), ("lpData", ctypes.c_void_p)]
+    buf = ctypes.create_unicode_buffer(cmd)
+    cds = CDS(1, ctypes.sizeof(buf), ctypes.cast(buf, ctypes.c_void_p))
+    u.SendMessageTimeoutW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM, W.UINT, W.UINT, ctypes.c_void_p]
+    u.SendMessageTimeoutW(hwnd, 0x4A, 0, ctypes.addressof(cds), 2, 3000, None)
+    return True
 
 def spawn(cmd):
     """Start a helper fully detached. A PyInstaller app that launches itself must not pass on its

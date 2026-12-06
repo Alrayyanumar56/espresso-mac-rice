@@ -14,6 +14,8 @@ SEELEN = os.path.join(os.environ.get("APPDATA", ""), "com.seelen.seelen-ui")
 NO_WINDOW = 0x08000000
 
 DEFAULT = {
+    "topbar": True,         # Espresso's top bar (off: no top bar)
+    "dock": True,           # Espresso's dock (off: the normal Windows taskbar comes back)
     "user": "avatar",       # avatar | name | hidden      (the profile item at the top left)
     "app": "off",           # off | app | title           (the focused app's name / window title)
     "clock": "center",      # center | right
@@ -27,15 +29,17 @@ DEFAULT = {
     "media": "glass",       # glass | art | compact | hidden   (the now playing chip)
     "look": "glass",        # glass | solid | clear            (the dock's background)
     "dots": True,           # open-app dots under icons
+    "blur": "blur",         # off | blur | acrylic         (real blur behind glass widgets)
+    "glass": "balanced",    # clear | balanced | dark       (how see-through widget glass is)
 }
 
 CHOICES = {
     "user": ["avatar", "name", "hidden"], "app": ["off", "app", "title"], "clock": ["center", "right"],
     "position": ["Bottom", "Left", "Right"], "mode": ["MinContent", "FullWidth"], "hide": ["Never", "OnOverlap", "Always"],
-    "magnify": ["off", "subtle", "mac", "big"], "media": ["glass", "art", "compact", "hidden"], "look": ["glass", "solid", "clear"],
+    "magnify": ["off", "subtle", "mac", "big"], "blur": ["off", "blur", "acrylic"], "glass": ["clear", "balanced", "dark"], "media": ["glass", "art", "compact", "hidden"], "look": ["glass", "solid", "clear"],
 }
 RANGES = {"size": (28, 72), "spacing": (2, 20)}
-SEELEN_KEYS = ("position", "mode", "hide", "size", "spacing", "titles")
+SEELEN_KEYS = ("position", "mode", "hide", "size", "spacing", "titles", "topbar", "dock")
 
 
 def clean(cfg):
@@ -48,7 +52,7 @@ def clean(cfg):
                 out[k] = max(RANGES[k][0], min(RANGES[k][1], int(v)))
             except (TypeError, ValueError):
                 pass
-        elif k in ("titles", "dots"):
+        elif k in ("titles", "dots", "topbar", "dock"):
             out[k] = bool(v)
     return out
 
@@ -171,10 +175,12 @@ def write_seelen(c):
         return False
     d = json.load(open(p, encoding="utf-8"))
     weg = d.setdefault("byWidget", {}).setdefault("@seelen/weg", {"enabled": True})
-    want = seelen_settings(c)
-    if all(weg.get(k) == v for k, v in want.items()):
+    tb = d["byWidget"].setdefault("@seelen/fancy-toolbar", {"enabled": True})
+    want = {**seelen_settings(c), "enabled": c["dock"]}
+    if all(weg.get(k) == v for k, v in want.items()) and tb.get("enabled", True) == c["topbar"]:
         return False
     weg.update(want)
+    tb["enabled"] = c["topbar"]
     tmp = p + ".tmp"
     json.dump(d, open(tmp, "w", encoding="utf-8"), indent=2)
     os.replace(tmp, p)
@@ -197,12 +203,43 @@ def restart_seelen():
     return False
 
 
+def native_taskbar(show):
+    """Show the normal Windows taskbar (always on top), or tuck it away again. Seelen hides it while its dock
+    is on and doesn't bring it back when the dock is switched off, so Espresso does."""
+    import ctypes
+    from ctypes import wintypes as W
+    u, sh = ctypes.windll.user32, ctypes.windll.shell32
+    class ABD(ctypes.Structure):
+        _fields_ = [("cbSize", W.DWORD), ("hWnd", W.HWND), ("uCallbackMessage", W.UINT), ("uEdge", W.UINT),
+                    ("rc", W.RECT), ("lParam", W.LPARAM)]
+    u.FindWindowW.restype = W.HWND
+    for cls in ("Shell_TrayWnd", "Shell_SecondaryTrayWnd"):
+        h = u.FindWindowW(cls, None)
+        if not h:
+            continue
+        if cls == "Shell_TrayWnd":
+            abd = ABD(ctypes.sizeof(ABD), h); abd.lParam = 2 if show else 1      # ABS_ALWAYSONTOP / ABS_AUTOHIDE
+            sh.SHAppBarMessage(10, ctypes.byref(abd))                           # ABM_SETSTATE
+        u.ShowWindow(h, 5 if show else 0)
+
+def ensure_taskbar():
+    """At sign-in: with Espresso's dock off, make sure the Windows taskbar is there."""
+    if not load()["dock"]:
+        native_taskbar(True)
+
 def apply(cfg, tint=None):
     """Save and apply. Returns 'restarted' if Seelen had to restart for dock behaviour changes."""
     c = clean({**load(), **(cfg or {})})
     save(c)
     write_css(c, tint)
     if write_seelen(c):
+        if c["dock"]:
+            native_taskbar(False)
         restart_seelen()
+        if not c["dock"]:
+            time.sleep(6)                 # Seelen hides the taskbar as it starts: bring it back after that
+            native_taskbar(True)
+        print("  ✓ " + ("Espresso dock on" if c["dock"] else "Windows taskbar on") + (", top bar on" if c["topbar"] else ", top bar off"))
         return "restarted"
+    print("  ✓ Updated")
     return "live"
