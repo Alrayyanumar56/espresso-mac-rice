@@ -381,7 +381,10 @@ def spawn(cmd):
     unpack folder, or the helper dies when the Espresso window closes (and deletes that folder)."""
     env = {k: v for k, v in os.environ.items() if not k.startswith(("_MEI", "_PYI"))}
     env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
-    return subprocess.Popen(cmd, env=env, close_fds=True, creationflags=NO_WINDOW | 0x00000200)  # + new process group
+    try:   # + new process group, and out of our job object: a short-lived parent (`--theme`) would take it down
+        return subprocess.Popen(cmd, env=env, close_fds=True, creationflags=NO_WINDOW | 0x00000200 | 0x01000000)
+    except OSError:   # the job doesn't allow breaking away
+        return subprocess.Popen(cmd, env=env, close_fds=True, creationflags=NO_WINDOW | 0x00000200)
 
 LAMP_PS = r"""Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null=[Windows.Devices.Lights.LampArray,Windows.Devices.Lights,ContentType=WindowsRuntime]
@@ -423,9 +426,12 @@ def do_rgb(T, key, restart):
         write(dst, T.text(read(os.path.join(A, "rgb", "espresso_rgb.py")), "py"))
         if restart:
             ps("Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'espresso_rgb|--rgb' -and $_.ProcessId -ne $PID } | % { Stop-Process -Id $_.ProcessId -Force }")
-            cmd = ps(r"(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').EspressoRGB")
-            if cmd:
-                spawn(cmd)
+            # start it the way the logon task does (the Run key is no longer where it lives)
+            if getattr(sys, "frozen", False):
+                spawn([sys.executable, "--rgb"])
+            else:
+                pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+                spawn([pyw if os.path.exists(pyw) else sys.executable, os.path.join(HERE, "studio.py"), "--rgb"])
         out.append("Corsair")
     if dynamic_lighting_on():
         out.append("Dynamic Lighting (accent)")
