@@ -32,6 +32,13 @@ def load_user_themes():
             THEMES[k] = {**t, "mine": True}
 
 load_user_themes()
+ALIASES = THEMES.get("_aliases", {})
+
+def resolve(key):
+    """A theme key as it is now: themes merged in 2.4 map to their closest successor."""
+    key = (key or "").strip()
+    return key if key in THEMES and not key.startswith("_") else ALIASES.get(key, key)
+
 APPDATA, LOCAL = os.environ["APPDATA"], os.environ["LOCALAPPDATA"]
 STATE = os.path.join(HOME, ".config", "espresso", "current-theme")
 NO_WINDOW = 0x08000000
@@ -40,8 +47,16 @@ STYLE_STATE = os.path.join(HOME, ".config", "espresso", "wallpaper-style")
 
 # ---------------------------------------------------------------- colour maths
 class Tint:
+    """Re-tints the coffee master palette. Shades keep their lightness (so contrast never changes), but:
+    - sat multiplies saturation everywhere (surfaces, glass, text);
+    - vivid (0-1) lifts the mid-tones, where accents live, towards real saturation: the coffee palette
+      is only ~40 % saturated, so multiplying alone could never give a theme any punch;
+    - ahue gives the accents their own hue: dark surfaces take hue, light and mid shades take ahue
+      (navy glass with gold highlights, teal with orange...)."""
     def __init__(self, theme):
         self.hue, self.sat = theme.get("hue"), theme.get("sat", 1.0)
+        self.vivid = theme.get("vivid", min(0.8, 0.62 * self.sat) if theme.get("mine") else 0.0)
+        self.ahue = theme.get("ahue")
 
     def rgb(self, r, g, b):
         if self.hue is None:
@@ -49,8 +64,13 @@ class Tint:
         h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
         if s < 0.06 or not (5 / 360 <= h <= 50 / 360):   # greys and non-coffee hues stay
             return r, g, b
-        nh = ((self.hue + (h * 360 - 28)) % 360) / 360   # keep the small hue spread of the shades
+        base = self.hue                                  # dark = surface hue, light/mid = accent hue; a clean
+        if self.ahue is not None and l >= 0.3:           # switch (a blend would pass through muddy in-between hues)
+            base = self.ahue
+        nh = ((base + (h * 360 - 28) * 0.6) % 360) / 360   # keep (most of) the small hue spread of the shades
         ns = min(1.0, s * self.sat)
+        lift = max(0.0, 1 - abs(l - 0.6) / 0.3)          # 1 at mid-tones, 0 for deep surfaces and pale text
+        ns += (max(ns, self.vivid) - ns) * lift
         nr, ng, nb = colorsys.hls_to_rgb(nh, l, ns)
         return round(nr * 255), round(ng * 255), round(nb * 255)
 
@@ -332,7 +352,8 @@ def do_rainmeter(T, key, restart):
     try:   # anything that moves widgets (layout, arrangement, which ones show, versions) re-places them once
         ws = json.load(open(os.path.join(HOME, ".config", "espresso", "widgets.json"), encoding="utf-8"))
         want += "|" + json.dumps([ws.get(k) for k in ("layout", "arrange", "show", "custom_layouts")] +
-                                 [(ws.get(w) or {}).get("style") for w in ("clock", "system", "lyrics", "shelves", "weather", "month")], sort_keys=True)
+                                 [(ws.get(w) or {}).get("style") for w in ("clock", "system", "lyrics", "shelves", "weather", "month", "music", "photo")] +
+                                 [(ws.get("photo") or {}).get("folder")], sort_keys=True)
     except (OSError, ValueError):
         pass
     fresh = not os.path.exists(marker) or read(marker).strip() != want
@@ -432,6 +453,7 @@ SLOW = ("Flow Launcher", "Keyboard & mouse lighting", "Lock screen", "Chrome the
 def apply(key, restart=True, background=False):
     """Visible targets run side by side and count as 'done'; the slow, unseen ones (Flow restart, RGB helper,
     lock screen, Chrome) follow. With background=True (the Studio app) they finish after this returns."""
+    key = resolve(key)
     if key not in THEMES or key.startswith("_"):
         sys.exit(f"unknown theme '{key}'. Try: python theme.py list")
     t = THEMES[key]; T = Tint(t)
@@ -463,6 +485,10 @@ def install_shortcuts():
         pyw = sys.executable
     folder = os.path.join(APPDATA, r"Microsoft\Windows\Start Menu\Programs\Espresso Themes")
     os.makedirs(folder, exist_ok=True)
+    for old in os.listdir(folder):              # themes that no longer exist
+        if old.startswith("Theme - ") and old.endswith(".lnk"):
+            try: os.remove(os.path.join(folder, old))
+            except OSError: pass
     for key, t in THEMES.items():
         if key.startswith("_"):
             continue
@@ -477,7 +503,7 @@ if __name__ == "__main__":
         cur = read(STATE).strip() if os.path.exists(STATE) else "espresso"
         for k, t in THEMES.items():
             if not k.startswith("_"):
-                print(f"  {'>' if k == cur else ' '} {t['emoji']} {k:<9} {t['blurb']}")
+                print(f"  {'>' if k == resolve(cur) else ' '} {t['emoji']} {k:<9} {t['blurb']}")
     elif sys.argv[1] == "install-shortcuts":
         install_shortcuts()
     else:

@@ -272,6 +272,15 @@ AntiAlias=1
 
 """
 
+NUDGE_INI = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Espresso", "nowplaying", "nudge.ini")
+
+def nudge():
+    """Scroll on the lyrics to fix a song that's out of sync: up = lyrics earlier, down = later (0.25 s a notch).
+    Espresso.exe --media reads the file and remembers the offset for that song."""
+    step = lambda d: f"[!SetVariable Nudge (#Nudge#{d}0.25)][!WriteKeyValue Variables Nudge (#Nudge#{d}0.25) \"{NUDGE_INI}\"]"
+    return (f"MouseScrollUpAction={step('+')}\nMouseScrollDownAction={step('-')}\n"
+            "ToolTipText=Out of sync? Scroll up if the words come late, down if they come early\n")
+
 def lyrics_card(w=RIGHT_W, h=440, header_on=True):
     """'Card' style: Spotify's lyrics view. `Espresso.exe --media` fills it: the card colour comes from the
     album art, sung lines are dim white, the current line white, upcoming lines dark; it scrolls as you listen."""
@@ -302,6 +311,7 @@ Title=
 Artist=
 Art=
 Shift=0
+Nudge=0
 L0=
 L1=
 L2=
@@ -323,8 +333,9 @@ DynamicVariables=1
 Shape=Rectangle 0,0,{w},{h},18 | Fill LinearGradient G | StrokeWidth 0
 G=90 | #Bg#,255 ; 0.0 | #Bg2#,255 ; 1.0
 Shape2=Rectangle 0.5,0.5,{w-1},{h-1},18 | Fill Color 0,0,0,0 | StrokeWidth 1 | Stroke Color 255,255,255,26
+""" + nudge() + f"""
 
-""" + (HEADER_CARD.replace("@W96@", str(w - 96)) if header_on else "") + """
+""" + (HEADER_CARD.replace("@W96@", str(w - 96)) if header_on else "") + f"""
 [Clip]
 Meter=Shape
 Shape=Rectangle 0,{top},{w},{h - top - 14},0 | Fill LinearGradient Fade | StrokeWidth 0
@@ -356,13 +367,16 @@ FontSize={size}
 FontColor={color}
 {shadow}AntiAlias=1
 """
-    dim = "255,255,255,120"
+    # every line has the same size and weight, so a line wraps the same way before, while and after it is
+    # sung (growing the current line made long lines re-wrap mid-animation and split in two); the current
+    # line stands out by brightness alone, like Apple Music
+    dim = "255,255,255,92"
     above = lambda n: f"([L{n + 1}:Y]-[L{n}:H]-{gap})"
     below = lambda n: f"([L{n - 1}:Y]+[L{n - 1}:H]+{gap})"
-    small = round(15 * scale)
-    meters = [line(3, f"({mid}+#Shift#)", f"(#CurSize#*{scale})", "255,255,255,#CurA#", 800)]
-    meters += [line(n, above(n), small, dim, 600) for n in (2, 1, 0)]
-    meters += [line(n, below(n), small, dim, 600) for n in (4, 5, 6)]
+    size = round(18 * scale)
+    meters = [line(3, f"({mid}+#Shift#)", size, "255,255,255,#CurA#", 700)]
+    meters += [line(n, above(n), size, dim, 700) for n in (2, 1, 0)]
+    meters += [line(n, below(n), size, dim, 700) for n in (4, 5, 6)]
     head = f"""[Song]
 Meter=String
 Text=#Title#  ·  #Artist#
@@ -392,6 +406,7 @@ Bg2=0,0,0
 Shift=0
 CurSize=21
 CurA=255
+Nudge=0
 L0=
 L1=
 L2=
@@ -405,6 +420,7 @@ Meter=Image
 W={w}
 H={h}
 SolidColor=0,0,0,1
+""" + nudge() + f"""
 
 {head}[Clip]
 Meter=Shape
@@ -652,6 +668,7 @@ Bg2=0,0,0
 Shift=0
 CurSize=21
 CurA=255
+Nudge=0
 L0=
 L1=
 L2=
@@ -665,6 +682,7 @@ Meter=Image
 W={w}
 H=96
 SolidColor=0,0,0,1
+""" + nudge() + f"""
 
 [L3]
 Meter=String
@@ -674,7 +692,7 @@ X={c}
 Y=(#Shift#*0.5)
 W={w}
 StringAlign=Center
-ClipString=1
+ClipString=2
 FontFace=#Font#
 FontWeight=800
 FontSize=24
@@ -1295,108 +1313,506 @@ FontColor=#Muted#
 AntiAlias=1
 """
 
+# ---- v2.4: big widgets, Now Playing and Photo frame -----------------------------------------------
+GLASS_FILL = "255,244,228,26 ; 0.0 | 26,18,14,165 ; 0.45 | 20,14,11,185 ; 1.0"
+
+def glass(name, w, h, r=22, x=0, y=0):
+    """A glass panel (fill, hairline rim, top highlight) at x,y."""
+    return f"""[{name}]
+Meter=Shape
+X={x}
+Y={y}
+Shape=Rectangle 0.5,0.5,{w - 1},{h - 1},{r} | Fill LinearGradient G | StrokeWidth 1 | Stroke Color #GlassStroke#
+G=90 | {GLASS_FILL}
+Shape2=Line {r},1.5,{w - r},1.5 | StrokeWidth 1 | Stroke Color 255,250,242,44
+
+"""
+
+def clock_flip(name):
+    """Two big glass tiles, hours and minutes, split across the middle like a flip clock."""
+    tw, th, gap = 160, 172, 14
+    tile = lambda n, x, m: glass(f"{n}Bg", tw, th, 20, x) + f"""[{n}Cut]
+Meter=Shape
+X={x}
+Y=0
+Shape=Line 0,{th // 2},{tw},{th // 2} | StrokeWidth 2 | Stroke Color 0,0,0,130
+
+[{n}]
+Meter=String
+MeasureName={m}
+X={x + tw // 2}
+Y={th // 2}
+StringAlign=CenterCenter
+FontFace=#Font#
+FontWeight=700
+FontSize=88
+FontColor=#CreamHi#
+InlineSetting=Shadow | 0 | 3 | 14 | 0,0,0,150
+AntiAlias=1
+
+"""
+    return header("Clock") + _box(tw * 2 + gap, th + 40) + """[mH]
+Measure=Time
+Format=%H
+
+[mM]
+Measure=Time
+Format=%M
+
+[mDate]
+Measure=Time
+Format=%A  %#d %B
+
+""" + tile("H", 0, "mH") + tile("Mi", tw + gap, "mM") + f"""[Date]
+Meter=String
+MeasureName=mDate
+X={tw + gap // 2}
+Y={th + 14}
+StringAlign=Center
+FontFace=#FontText#
+FontWeight=600
+FontSize=10
+FontColor=#Latte#
+StringCase=Upper
+InlineSetting=CharacterSpacing | 2.4
+InlineSetting2=Shadow | 0 | 1 | 4 | 0,0,0,110
+AntiAlias=1
+"""
+
+def clock_poster(name):
+    """The time as a huge, bold statement: hours in cream, minutes in the theme's accent."""
+    return header("Clock") + _box(720, 270) + """[mT]
+Measure=Time
+Format=%#I:%M
+
+[mDay]
+Measure=Time
+Format=%A, %B %#d
+
+[Day]
+Meter=String
+MeasureName=mDay
+X=360
+Y=0
+StringAlign=Center
+FontFace=#FontText#
+FontWeight=700
+FontSize=13
+FontColor=#Latte#
+StringCase=Upper
+InlineSetting=CharacterSpacing | 3
+InlineSetting2=Shadow | 0 | 1 | 6 | 0,0,0,120
+AntiAlias=1
+
+[Time]
+Meter=String
+MeasureName=mT
+X=360
+Y=6R
+StringAlign=Center
+FontFace=#Font#
+FontWeight=800
+FontSize=148
+FontColor=#CreamHi#
+InlineSetting=Shadow | 0 | 4 | 26 | 0,0,0,175
+InlineSetting2=CharacterSpacing | -6
+InlineSetting3=Color | #Latte#
+InlinePattern3=:.*$
+AntiAlias=1
+"""
+
+def system_gauges():
+    """Three large rings you can read from across the room."""
+    out = [header("System"), _box(456, 176), _SYS_MEASURES]
+    d, R, step = 132, 58, 162
+    for i, (label, m) in enumerate((("CPU", "mCPU"), ("Memory", "mRAM"), ("Graphics", "mGPUv"))):
+        x = i * step
+        out.append(f"""[T{i}]
+Meter=Shape
+X={x}
+Y=0
+Shape=Ellipse {d // 2},{d // 2},{R} | Fill Color 0,0,0,0 | StrokeWidth 11 | Stroke Color 255,240,220,24
+Shape2=Ellipse {d // 2},{d // 2},{R - 14} | Fill Color 20,14,11,110 | StrokeWidth 0
+
+[R{i}]
+Meter=Roundline
+MeasureName={m}
+X={x}
+Y=0
+W={d}
+H={d}
+StartAngle=4.712
+RotationAngle=6.283
+LineStart={R - 5.5}
+LineLength={R + 5.5}
+LineColor=#Latte#
+Solid=1
+AntiAlias=1
+
+[V{i}]
+Meter=String
+MeasureName={m}
+Text=%1
+Percentual=1
+NumOfDecimals=0
+X={x + d // 2}
+Y={d // 2}
+StringAlign=CenterCenter
+FontFace=#Font#
+FontWeight=700
+FontSize=30
+FontColor=#CreamHi#
+InlineSetting=Shadow | 0 | 2 | 8 | 0,0,0,120
+AntiAlias=1
+
+{caption(f"L{i}", label, x + d // 2, d + 14, 9, "#Cream#,200", "StringAlign=Center\n")}""")
+    return "\n".join(out)
+
+def weather_hero(w=360, h=190):
+    """A huge temperature, the sky in words and the place, plus feels-like and humidity."""
+    return header("Weather") + _box(w, h) + WEATHER_MEASURES + f"""
+[Temp]
+Meter=String
+MeasureName=mTemp
+Text=%1°
+X=0
+Y=0
+FontFace=#Font#
+FontWeight=300
+FontSize=92
+FontColor=#CreamHi#
+InlineSetting=Shadow | 0 | 3 | 14 | 0,0,0,120
+AntiAlias=1
+
+[Cond]
+Meter=String
+MeasureName=mCond
+X=6
+Y=-8R
+W={w}
+ClipString=1
+FontFace=#Font#
+FontWeight=600
+FontSize=17
+FontColor=#Cream#
+InlineSetting=Shadow | 0 | 1 | 6 | 0,0,0,120
+AntiAlias=1
+
+[More]
+Meter=String
+MeasureName=mLoc
+MeasureName2=mFeel
+MeasureName3=mHum
+Text=%1  ·  feels %2°  ·  %3 humidity
+X=6
+Y=6R
+W={w}
+ClipString=1
+FontFace=#FontText#
+FontWeight=600
+FontSize=10
+FontColor=#Latte#
+InlineSetting=Shadow | 0 | 1 | 4 | 0,0,0,110
+AntiAlias=1
+"""
+
+NP_ROOT = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Espresso", "nowplaying")
+MEDIA_CMD = os.path.join(NP_ROOT, "cmd.ini")
+
+def _media_btn(name, x, y, glyph, cmd, size=15):
+    """A control the media helper carries out: the click writes a numbered command it watches for."""
+    return f"""[{name}]
+Meter=String
+Text={glyph}
+DynamicVariables=1
+X={x}
+Y={y}
+StringAlign=CenterCenter
+FontFace=Segoe Fluent Icons
+FontSize={size}
+FontColor=#CreamHi#,230
+SolidColor=0,0,0,1
+Padding=8,6,8,6
+AntiAlias=1
+MouseOverAction=[!SetOption {name} FontColor "#Latte#"][!UpdateMeter {name}][!Redraw]
+MouseLeaveAction=[!SetOption {name} FontColor "#CreamHi#,230"][!UpdateMeter {name}][!Redraw]
+LeftMouseUpAction=[!SetVariable CmdN (#CmdN#+1)][!WriteKeyValue Variables Cmd "{cmd}|#CmdN#" "{MEDIA_CMD}"]
+
+"""
+
+MUSIC_VARS = """[Variables]
+Title=Nothing playing
+Artist=Play something and it shows up here
+Art=
+Prog=0
+Time=
+Playing=0
+Glyph=\ue768
+CmdN=0
+
+"""
+
+def music_album(w=320, h=440):
+    """Now Playing as a big card: cover art, song, artist, a progress bar and controls."""
+    a = w - 40
+    return header("Music", 1000) + MUSIC_VARS + glass("Bg", w, h, 26) + f"""[ArtMask]
+Meter=Shape
+X=20
+Y=20
+Shape=Rectangle 0,0,{a},{a},16 | Fill Color 255,255,255,255 | StrokeWidth 0
+
+[ArtEmpty]
+Meter=Shape
+X=20
+Y=20
+Shape=Rectangle 0,0,{a},{a},16 | Fill LinearGradient E | StrokeWidth 0
+E=135 | #Latte#,90 ; 0.0 | 20,14,11,200 ; 1.0
+
+[Art]
+Meter=Image
+ImageName=#Art#
+DynamicVariables=1
+Container=ArtMask
+W={a}
+H={a}
+PreserveAspectRatio=2
+
+[Title]
+Meter=String
+Text=#Title#
+DynamicVariables=1
+X=22
+Y={a + 34}
+W={a}
+ClipString=1
+FontFace=#Font#
+FontWeight=700
+FontSize=15
+FontColor=#CreamHi#
+AntiAlias=1
+
+[Artist]
+Meter=String
+Text=#Artist#
+DynamicVariables=1
+X=22
+Y=2R
+W={a}
+ClipString=1
+FontFace=#FontText#
+FontWeight=600
+FontSize=10
+FontColor=#Cream#,170
+AntiAlias=1
+
+[Track]
+Meter=Shape
+DynamicVariables=1
+X=22
+Y={h - 70}
+Shape=Rectangle 0,0,{a - 4},4,2 | Fill Color 255,240,220,40 | StrokeWidth 0
+Shape2=Rectangle 0,0,(Max(#Prog#,0.01)*{a - 4}),4,2 | Fill Color #Latte# | StrokeWidth 0
+
+""" + _media_btn("Prev", w // 2 - 62, h - 34, "\ue892", "prev") + _media_btn("Play", w // 2, h - 34, "#Glyph#", "toggle", 20) \
+        + _media_btn("Next", w // 2 + 62, h - 34, "\ue893", "next")
+
+def music_mini(w=380, h=78):
+    """Now Playing as a slim pill: small cover, song, artist, a thin progress line and play/pause."""
+    return header("Music", 1000) + MUSIC_VARS + glass("Bg", w, h, h // 2) + f"""[ArtMask]
+Meter=Shape
+X=12
+Y=12
+Shape=Rectangle 0,0,{h - 24},{h - 24},{(h - 24) // 2} | Fill Color 255,255,255,255 | StrokeWidth 0
+
+[ArtEmpty]
+Meter=Shape
+X=12
+Y=12
+Shape=Ellipse {(h - 24) // 2},{(h - 24) // 2},{(h - 24) // 2} | Fill Color #Latte#,90 | StrokeWidth 0
+
+[Art]
+Meter=Image
+ImageName=#Art#
+DynamicVariables=1
+Container=ArtMask
+W={h - 24}
+H={h - 24}
+PreserveAspectRatio=2
+
+[Title]
+Meter=String
+Text=#Title#
+DynamicVariables=1
+X={h}
+Y=16
+W={w - h - 70}
+ClipString=1
+FontFace=#Font#
+FontWeight=700
+FontSize=12
+FontColor=#CreamHi#
+AntiAlias=1
+
+[Artist]
+Meter=String
+Text=#Artist#
+DynamicVariables=1
+X={h}
+Y=1R
+W={w - h - 70}
+ClipString=1
+FontFace=#FontText#
+FontWeight=600
+FontSize=9
+FontColor=#Cream#,160
+AntiAlias=1
+
+[Track]
+Meter=Shape
+DynamicVariables=1
+X={h}
+Y={h - 14}
+Shape=Rectangle 0,0,{w - h - 70},3,1.5 | Fill Color 255,240,220,36 | StrokeWidth 0
+Shape2=Rectangle 0,0,(Max(#Prog#,0.01)*{w - h - 70}),3,1.5 | Fill Color #Latte# | StrokeWidth 0
+
+""" + _media_btn("Play", w - 36, h // 2, "#Glyph#", "toggle", 18)
+
+PHOTO_EXTS = "*.jpg;*.jpeg;*.png;*.bmp"
+
+def photo(folder, style="frame"):
+    """A photo from a folder (Pictures by default), a new one every 10 minutes; click for the next one."""
+    w, h = PHOTO_SIZE[style]
+    pad = 14 if style == "polaroid" else 0
+    ph = h - (58 if style == "polaroid" else 0) - pad
+    pw = w - pad * 2
+    r = 6 if style == "polaroid" else 22
+    bg = (f"""[Card]
+Meter=Shape
+Shape=Rectangle 0,0,{w},{h},10 | Fill Color 244,244,244,250 | StrokeWidth 0
+
+""" if style == "polaroid" else "")
+    name = (r"""[mName]
+Measure=String
+String=[mPic]
+DynamicVariables=1
+RegExpSubstitute=1
+Substitute="^.*\\":"","\.[^.]*$":"","_by_.*$":"","[_-]":" "
+
+[Name]
+Meter=String
+MeasureName=mName
+X=""" + str(w // 2) + f"""
+Y={h - 40}
+W={w - 30}
+StringAlign=Center
+ClipString=1
+FontFace=Segoe Print
+FontSize=12
+FontColor=50,50,50,230
+AntiAlias=1
+
+""") if style == "polaroid" else ""
+    return header("Photo", 1000) + f"""[mPic]
+Measure=Plugin
+Plugin=QuotePlugin
+PathName={folder}
+Subfolders=1
+FileFilter={PHOTO_EXTS}
+UpdateDivider=600
+
+{bg}[Mask]
+Meter=Shape
+X={pad}
+Y={pad}
+Shape=Rectangle 0,0,{pw},{ph},{r} | Fill Color 255,255,255,255 | StrokeWidth 0
+
+[Pic]
+Meter=Image
+MeasureName=mPic
+Container=Mask
+W={pw}
+H={ph}
+PreserveAspectRatio=2
+LeftMouseUpAction=[!UpdateMeasure mPic][!UpdateMeter *][!Redraw]
+ToolTipText=Click for another photo
+
+[Rim]
+Meter=Shape
+X={pad}
+Y={pad}
+Shape=Rectangle 0.5,0.5,{pw - 1},{ph - 1},{r} | Fill Color 0,0,0,0 | StrokeWidth 1 | Stroke Color 255,255,255,{40 if not pad else 0}
+
+{name}"""
+
 # ---- versions, sizes and layouts ------------------------------------------------------------------
 VERSIONS = {   # widget -> version id -> (title, description)
-    "clock":   {"classic": ("Classic", "Greeting, thin time and date, top left"),
+    "clock":   {"classic": ("Classic", "Greeting, thin time and date"),
                 "hero":    ("Hero", "A huge thin clock, centred"),
-                "stack":   ("Stack", "Big bold hours over minutes"),
-                "line":    ("Line", "One quiet line of text"),
+                "poster":  ("Poster", "The time as a giant bold statement, minutes in your accent"),
+                "flip":    ("Flip", "Two big glass tiles, like a flip clock"),
                 "dial":    ("Dial", "An analog clock on a glass dial"),
                 "digital": ("Digital", "24-hour time with seconds"),
+                "stack":   ("Stack", "Big bold hours over minutes"),
                 "date":    ("Calendar", "A big day number with the month beside it"),
-                "words":   ("Words", "The time as a sentence: quarter past three")},
-    "system":  {"strip":   ("Strip", "Three slim bars in a glass strip"),
-                "rings":   ("Rings", "Three thin rings with the value inside"),
-                "text":    ("Text", "A single line of numbers"),
+                "words":   ("Words", "The time as a sentence: quarter past three"),
+                "line":    ("Line", "One quiet line of text")},
+    "system":  {"gauges":  ("Gauges", "Three big rings you can read across the room"),
+                "strip":   ("Strip", "Three slim bars in a glass strip"),
+                "rings":   ("Rings", "Three small rings with the value inside"),
                 "graph":   ("Graph", "A live history of CPU and graphics load"),
-                "numbers": ("Numbers", "Three big numbers you can read from the sofa")},
-    "lyrics":  {"float":   ("Floating", "No background; the current line big in the middle, the rest fading"),
+                "numbers": ("Numbers", "Three big numbers"),
+                "text":    ("Text", "A single line of numbers")},
+    "music":   {"album":   ("Album", "Big cover art, the song, a progress bar and controls"),
+                "mini":    ("Mini", "A slim pill: small cover, song and play/pause")},
+    "lyrics":  {"float":   ("Floating", "No background; the current line lit up, the rest fading"),
                 "stage":   ("Stage", "Floating, centred and larger: lyrics as the main event"),
                 "card":    ("Card", "Spotify's lyrics view, coloured from the album art"),
                 "line":    ("Karaoke", "One big line with the next one underneath"),
                 "side":    ("Side", "Floating, aligned to the right edge")},
+    "photo":   {"frame":   ("Frame", "A big landscape photo with rounded corners"),
+                "portrait": ("Portrait", "A tall photo"),
+                "polaroid": ("Polaroid", "A photo on a white card, its name written underneath")},
+    "weather": {"hero":    ("Big", "A huge temperature with the sky, place and humidity"),
+                "card":    ("Card", "A glass card with feels-like, humidity and wind"),
+                "glance":  ("Glance", "Temperature, sky and place on one line")},
+    "month":   {"grid":    ("Month", "This month in a glass card, today in bold"),
+                "strip":   ("Week", "This week on one line")},
     "shelves": {"compact": ("Compact", "Small icons, names on hover"),
                 "labeled": ("Labelled", "Bigger icons with their names"),
                 "row":     ("Row", "Each panel as one wide row of icons")},
-    "weather": {"glance":  ("Glance", "Temperature, sky and place on one line"),
-                "card":    ("Card", "A glass card with feels-like, humidity and wind")},
-    "month":   {"grid":    ("Month", "This month in a glass card, today in bold"),
-                "strip":   ("Week", "This week on one line")},
 }
+OPTIONAL = ("weather", "month", "music", "photo")   # off unless a layout (or you) turns them on
 
-LAYOUTS = {    # creative presets: a version for each widget, which ones show, and how they're arranged
-    "espresso":  {"title": "Espresso", "blurb": "The full desk: clock and apps on the left, music and stats on the right.",
-                  "arrange": "columns", "clock": "classic", "system": "strip", "lyrics": "float", "shelves": "compact",
-                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": True}},
-    "zen":       {"title": "Zen", "blurb": "Just a big clock and a line of lyrics. Nothing else.",
-                  "arrange": "center", "clock": "hero", "system": "text", "lyrics": "line", "shelves": "compact",
-                  "show": {"clock": True, "system": False, "lyrics": True, "shelves": False}},
-    "studio":    {"title": "Studio", "blurb": "Labelled app panels, rings and a Spotify lyrics card. Built for work.",
-                  "arrange": "columns", "clock": "stack", "system": "rings", "lyrics": "card", "shelves": "labeled",
-                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": True}},
-    "cinema":    {"title": "Cinema", "blurb": "Lyrics take the stage in the middle; a single line keeps time.",
-                  "arrange": "stage", "clock": "line", "system": "text", "lyrics": "stage", "shelves": "compact",
-                  "show": {"clock": True, "system": False, "lyrics": True, "shelves": False}},
-    "nightowl":  {"title": "Night Owl", "blurb": "A hero clock up top, quiet stats and floating lyrics at the side.",
-                  "arrange": "hero", "clock": "hero", "system": "text", "lyrics": "float", "shelves": "compact",
-                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": False}},
-    "gallery":   {"title": "Gallery", "blurb": "Let the wallpaper be the art: one line of time in the corner.",
-                  "arrange": "corner", "clock": "line", "system": "text", "lyrics": "line", "shelves": "compact",
-                  "show": {"clock": True, "system": False, "lyrics": False, "shelves": False}},
-    "dashboard": {"title": "Dashboard", "blurb": "Everything at a glance: rings, a lyrics card and your apps.",
-                  "arrange": "columns", "clock": "classic", "system": "rings", "lyrics": "card", "shelves": "compact",
-                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": True}},
-    "concert":   {"title": "Concert", "blurb": "Stage lyrics in the centre, live stats in the corner, time on one line.",
-                  "arrange": "stage", "clock": "line", "system": "rings", "lyrics": "stage", "shelves": "compact",
-                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": False}},
-    "minimal":   {"title": "Minimal", "blurb": "A stacked clock, a line of stats and nothing to distract you.",
-                  "arrange": "minimal", "clock": "stack", "system": "text", "lyrics": "line", "shelves": "compact",
-                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": False}},
-    "observatory": {"title": "Observatory", "blurb": "An analog dial, a live activity graph and the weather. Calm and precise.",
-                  "arrange": "columns", "clock": "dial", "system": "graph", "lyrics": "float", "shelves": "compact", "weather": "card",
-                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": False, "weather": True}},
-    "morning":   {"title": "Morning", "blurb": "Greeting, weather, labelled apps and a lyrics card: start the day here.",
-                  "arrange": "columns", "clock": "classic", "system": "strip", "lyrics": "card", "shelves": "labeled", "weather": "card",
-                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": True, "weather": True}},
-    "terminal":  {"title": "Terminal", "blurb": "A digital clock and big numbers for people who live in the console.",
-                  "arrange": "minimal", "clock": "digital", "system": "numbers", "lyrics": "line", "shelves": "row", "weather": "glance",
-                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": False, "weather": True}},
-    "weekend":   {"title": "Weekend", "blurb": "A calendar page, the weather and lyrics on stage. No stats.",
-                  "arrange": "stage", "clock": "date", "system": "text", "lyrics": "stage", "shelves": "compact", "weather": "glance",
-                  "show": {"clock": True, "system": False, "lyrics": True, "shelves": False, "weather": True}},
-    "radio":     {"title": "Radio", "blurb": "Lyrics down the right edge, a big clock up top and the sky on one line.",
-                  "arrange": "hero", "clock": "hero", "system": "text", "lyrics": "side", "shelves": "compact", "weather": "glance",
-                  "show": {"clock": True, "system": False, "lyrics": True, "shelves": False, "weather": True}},
-    "focus":     {"title": "Focus", "blurb": "Just the dial in the middle of the screen. Everything else waits.",
-                  "arrange": "center", "clock": "dial", "system": "text", "lyrics": "line", "shelves": "compact", "weather": "glance",
-                  "show": {"clock": True, "system": False, "lyrics": False, "shelves": False, "weather": False}},
-    "workbench": {"title": "Workbench", "blurb": "App rows, a live graph and a digital clock: a desk for getting things done.",
-                  "arrange": "columns", "clock": "digital", "system": "graph", "lyrics": "card", "shelves": "row", "weather": "glance",
-                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": True, "weather": True}},
-    "planner":   {"title": "Planner", "blurb": "A calendar page, this month, the weather and your apps: plan the week.",
-                  "arrange": "columns", "clock": "date", "system": "text", "lyrics": "card", "shelves": "labeled", "weather": "card", "month": "grid",
-                  "show": {"clock": True, "system": False, "lyrics": True, "shelves": True, "weather": True, "month": True}},
-    "lounge":    {"title": "Lounge", "blurb": "The time in words, lyrics down the side and the sky on one line.",
-                  "arrange": "hero", "clock": "words", "system": "text", "lyrics": "side", "shelves": "compact", "weather": "glance",
-                  "show": {"clock": True, "system": False, "lyrics": True, "shelves": False, "weather": True}},
-    "retro":     {"title": "Retro", "blurb": "A digital clock, big numbers and one karaoke line. Arcade energy.",
-                  "arrange": "center", "clock": "digital", "system": "numbers", "lyrics": "line", "shelves": "compact", "weather": "glance",
-                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": False, "weather": False}},
-    "breeze":    {"title": "Breeze", "blurb": "A calendar page and a weather card on the left, floating lyrics on the right.",
-                  "arrange": "columns", "clock": "date", "system": "text", "lyrics": "float", "shelves": "compact", "weather": "card",
-                  "show": {"clock": True, "system": False, "lyrics": True, "shelves": False, "weather": True}},
-    "command":   {"title": "Command", "blurb": "Every panel as a row, a live graph and the dial: mission control for your desk.",
-                  "arrange": "columns", "clock": "dial", "system": "graph", "lyrics": "card", "shelves": "row", "weather": "card",
-                  "show": {"clock": True, "system": True, "lyrics": True, "shelves": True, "weather": True}},
-    "poet":      {"title": "Poet", "blurb": "Only words: the time as a sentence and the song on stage.",
-                  "arrange": "stage", "clock": "words", "system": "text", "lyrics": "stage", "shelves": "compact", "weather": "glance",
-                  "show": {"clock": True, "system": False, "lyrics": True, "shelves": False, "weather": False}},
+def _L(title, blurb, arrange, show, **v):
+    base = {"clock": "classic", "system": "strip", "lyrics": "float", "shelves": "compact", "weather": "glance",
+            "month": "grid", "music": "mini", "photo": "frame"}
+    return {"title": title, "blurb": blurb, "arrange": arrange, **base, **v,
+            "show": {w: w in show for w in VERSIONS}}
+
+LAYOUTS = {    # nine presets that each look like a different desk
+    "espresso":    _L("Espresso", "The full desk: clock and apps on the left, music and stats on the right.", "columns",
+                      ("clock", "system", "lyrics", "shelves")),
+    "listening":   _L("Listening", "A big album card with its lyrics beside it. For music first.", "listen",
+                      ("clock", "music", "lyrics", "weather"), clock="line", music="album", lyrics="side", weather="glance"),
+    "gallery":     _L("Gallery", "A big photo from your Pictures, flip clock beneath, the song in a pill.", "gallery",
+                      ("clock", "photo", "music"), clock="flip", photo="frame", music="mini"),
+    "zen":         _L("Zen", "A giant poster clock and one line of lyrics. Nothing else.", "center",
+                      ("clock", "lyrics"), clock="poster", lyrics="line"),
+    "studio":      _L("Studio", "Flip clock, big gauges, labelled apps and a lyrics card. Built for work.", "columns",
+                      ("clock", "system", "lyrics", "shelves"), clock="flip", system="gauges", lyrics="card", shelves="labeled"),
+    "observatory": _L("Observatory", "An analog dial, a live graph, big weather and this week.", "columns",
+                      ("clock", "system", "lyrics", "weather", "month"), clock="dial", system="graph", weather="hero", month="strip"),
+    "planner":     _L("Planner", "A calendar page, this month, the weather and your apps: plan the week.", "columns",
+                      ("clock", "lyrics", "shelves", "weather", "month"), clock="date", lyrics="card", shelves="labeled", weather="card"),
+    "cinema":      _L("Cinema", "Lyrics on stage in the middle, the song in a pill, time on one line.", "stage",
+                      ("clock", "lyrics", "music"), clock="line", lyrics="stage", music="mini"),
+    "terminal":    _L("Terminal", "Digital clock, big numbers, a polaroid and a karaoke line.", "minimal",
+                      ("clock", "system", "lyrics", "photo"), clock="digital", system="numbers", lyrics="line", photo="polaroid"),
 }
-for _L in LAYOUTS.values():          # layouts from before the weather/calendar widgets: off by default
-    _L.setdefault("weather", "glance"); _L["show"].setdefault("weather", False)
-    _L.setdefault("month", "grid"); _L["show"].setdefault("month", False)
-for _k, _m in (("morning", "strip"), ("breeze", "grid"), ("command", "grid"), ("observatory", "strip")):
-    LAYOUTS[_k]["month"] = _m; LAYOUTS[_k]["show"]["month"] = True
+LAYOUT_ALIASES = {   # presets from before 2.4 -> the closest one now
+    "nightowl": "zen", "dashboard": "studio", "concert": "cinema", "minimal": "terminal", "morning": "planner",
+    "weekend": "cinema", "radio": "listening", "focus": "zen", "workbench": "studio", "lounge": "listening",
+    "retro": "terminal", "breeze": "observatory", "command": "studio", "poet": "cinema"}
 
 def widget_settings():
     p = os.path.join(os.path.expanduser("~"), ".config", "espresso", "widgets.json")
@@ -1408,12 +1824,13 @@ def widget_settings():
 def effective():
     """The settings in use: the chosen layout's versions, with any per-widget changes on top."""
     s = widget_settings()
-    base = s.get("custom_layouts", {}).get(s.get("layout")) or LAYOUTS.get(s.get("layout", "espresso")) or LAYOUTS["espresso"]
+    lay = s.get("layout", "espresso"); lay = LAYOUT_ALIASES.get(lay, lay)
+    base = s.get("custom_layouts", {}).get(lay) or LAYOUTS.get(lay) or LAYOUTS["espresso"]
     eff = {k: (dict(v) if isinstance(v, dict) else v) for k, v in base.items()}
     for w, vs in VERSIONS.items():       # custom layouts saved before a widget existed
         if eff.get(w) not in vs:
             eff[w] = next(iter(vs))
-        eff["show"].setdefault(w, w not in ("weather", "month"))
+        eff["show"].setdefault(w, w not in OPTIONAL)
     for w in VERSIONS:
         if isinstance(s.get(w), dict) and s[w].get("style") in VERSIONS[w]:
             eff[w] = s[w]["style"]
@@ -1438,9 +1855,12 @@ def lyrics(eff=None):
     return lyrics_float(header_on=on), RIGHT_W, 420
 
 CLOCK_SIZE = {"classic": (300, 140), "hero": (900, 230), "stack": (320, 210), "line": (420, 24),
+              "flip": (334, 212), "poster": (720, 270),
               "dial": (220, 220), "digital": (330, 112), "date": (380, 130), "words": (460, 130)}
-SYSTEM_SIZE = {"strip": (RIGHT_W, 66), "rings": (260, 104), "text": (300, 20), "graph": (RIGHT_W, 124), "numbers": (330, 84)}
-WEATHER_SIZE = {"glance": (380, 26), "card": (260, 124)}
+SYSTEM_SIZE = {"gauges": (456, 176), "strip": (RIGHT_W, 66), "rings": (260, 104), "text": (300, 20), "graph": (RIGHT_W, 124), "numbers": (330, 84)}
+WEATHER_SIZE = {"glance": (380, 26), "card": (260, 124), "hero": (360, 190)}
+MUSIC_SIZE = {"album": (320, 440), "mini": (380, 78)}
+PHOTO_SIZE = {"frame": (640, 400), "portrait": (340, 470), "polaroid": (300, 360)}
 MONTH_SIZE = {"grid": (270, 232), "strip": (320, 58)}
 ROW_COLS = 10
 
@@ -1450,7 +1870,7 @@ def write(rel, text):
     with open(p, "w", encoding="utf-16") as f:  # UTF-16 so Rainmeter reads non-ASCII names
         f.write(text)
 
-LAYOUT_VERSION = "3"   # bump when positions change, so existing installs get the new layout once
+LAYOUT_VERSION = "4"   # bump when positions change, so existing installs get the new layout once
 
 def _screen_h(sc):
     try:
@@ -1460,39 +1880,70 @@ def _screen_h(sc):
 
 def arrange(eff, sw, sh, sizes):
     """Positions for each widget in logical px: {widget: (x, y)}; x may be 'c' to centre."""
-    a, pos = eff["arrange"], {}
+    a, pos, on = eff["arrange"], {}, eff["show"]
     cw, ch = sizes["clock"]; sysw, sysh = sizes["system"]; lw, lh = sizes["lyrics"]
     ww, wh = sizes.get("weather", WEATHER_SIZE["glance"])
     mw, mh = sizes.get("month", MONTH_SIZE["grid"])
-    rx = sw - M - max(RIGHT_W, sysw)
+    uw, uh = sizes.get("music", MUSIC_SIZE["mini"])
+    pw, ph = sizes.get("photo", PHOTO_SIZE["frame"])
+    bottom = lambda h: sh - h - 110                     # just above the dock
     if a == "columns":
         pos["clock"] = (M, TOP)
         pos["shelves"] = (M, TOP + ch + 10)
         pos["system"] = (sw - M - sysw, TOP)
         pos["lyrics"] = (sw - M - lw, TOP + sysh + GAP + 6)
-        pos["weather"] = (sw - M - ww, sh - wh - 110)
-        pos["month"] = (sw - M - ww - GAP * 2 - mw, sh - mh - 110) if eff["show"].get("weather") else (sw - M - mw, sh - mh - 110)
+        pos["weather"] = (sw - M - ww, bottom(wh))
+        pos["month"] = (sw - M - ww - GAP * 2 - mw, bottom(mh)) if on.get("weather") else (sw - M - mw, bottom(mh))
+        pos["music"] = ("c", bottom(uh))
+        pos["photo"] = ("c", TOP + 40)
     elif a == "center":
-        pos["clock"] = ("c", round(sh * 0.24))
+        pos["clock"] = ("c", round(sh * 0.22))
         pos["lyrics"] = ("c", sh - 210)
-        pos["system"] = ("c", round(sh * 0.24) + ch + 20)
+        pos["system"] = ("c", round(sh * 0.22) + ch + 20)
         pos["shelves"] = (M, TOP)
         pos["weather"] = (sw - M - ww, TOP)
-        pos["month"] = (M, sh - mh - 110)
+        pos["month"] = (M, bottom(mh))
+        pos["music"] = (sw - M - uw, bottom(uh))
+        pos["photo"] = (M, TOP)
     elif a == "stage":
         pos["clock"] = (M, TOP + 6)
         pos["lyrics"] = ("c", round(sh * 0.22))
         pos["system"] = (sw - M - sysw, TOP + 8)
         pos["shelves"] = (M, TOP + 60)
-        pos["weather"] = (M, sh - wh - 110)
-        pos["month"] = (sw - M - mw, sh - mh - 110)
+        pos["weather"] = (M, bottom(wh))
+        pos["month"] = (sw - M - mw, bottom(mh))
+        pos["music"] = ("c", bottom(uh))
+        pos["photo"] = (sw - M - pw, TOP + 60)
     elif a == "hero":
         pos["clock"] = ("c", round(sh * 0.12))
         pos["system"] = ("c", round(sh * 0.12) + ch + 14)
         pos["lyrics"] = (sw - M - lw, round(sh * 0.40))
         pos["shelves"] = (M, TOP)
-        pos["weather"] = (M, sh - wh - 110)
+        pos["weather"] = (M, bottom(wh))
         pos["month"] = (M, TOP)
+        pos["music"] = (sw - M - uw, bottom(uh))
+        pos["photo"] = (M, TOP + 40)
+    elif a == "listen":                                  # album card and its lyrics side by side, centred
+        x0 = max(M, round((sw - uw - 60 - lw) / 2))
+        y0 = max(TOP + 40, round((sh - uh) / 2) - 40)
+        pos["music"] = (x0, y0)
+        pos["lyrics"] = (x0 + uw + 60, y0)
+        pos["clock"] = (M, TOP)
+        pos["system"] = (sw - M - sysw, TOP)
+        pos["weather"] = (sw - M - ww, bottom(wh))
+        pos["month"] = (M, bottom(mh))
+        pos["shelves"] = (M, TOP + 60)
+        pos["photo"] = (M, bottom(ph))
+    elif a == "gallery":                                 # the photo is the centrepiece
+        py = max(TOP + 30, round(sh * 0.12))
+        pos["photo"] = ("c", py)
+        pos["clock"] = ("c", py + ph + 28)
+        pos["music"] = (sw - M - uw, bottom(uh))
+        pos["system"] = (sw - M - sysw, TOP)
+        pos["weather"] = (M, bottom(wh))
+        pos["month"] = (M, TOP)
+        pos["lyrics"] = (sw - M - lw, round(sh * 0.30))
+        pos["shelves"] = (M, TOP)
     elif a == "corner":
         pos["clock"] = (sw - M - cw, sh - 150)
         pos["system"] = (M, sh - 150)
@@ -1500,6 +1951,8 @@ def arrange(eff, sw, sh, sizes):
         pos["shelves"] = (M, TOP)
         pos["weather"] = (sw - M - ww, TOP)
         pos["month"] = (sw - M - mw, TOP + wh + GAP * 2)
+        pos["music"] = ("c", TOP + 40)
+        pos["photo"] = ("c", round(sh * 0.18))
     else:   # minimal
         pos["clock"] = (M, sh - 360)
         pos["system"] = (M, sh - 130)
@@ -1507,6 +1960,8 @@ def arrange(eff, sw, sh, sizes):
         pos["shelves"] = (M, TOP)
         pos["weather"] = (sw - M - ww, TOP)
         pos["month"] = (sw - M - mw, TOP + wh + GAP * 2)
+        pos["music"] = (sw - M - uw, bottom(uh))
+        pos["photo"] = (sw - M - pw, TOP + (wh + GAP * 2 if on.get("weather") else 10))
     return pos
 
 def main():
@@ -1521,18 +1976,23 @@ def main():
     name = cfg.get("name", "")
     write("@Resources/Variables.inc", VARIABLES)
     write("Clock/Clock.ini", {"hero": clock_hero, "stack": clock_stack, "line": clock_line, "dial": clock_dial,
-                              "digital": clock_digital, "date": clock_date, "words": clock_words}.get(eff["clock"], clock)(name))
+                              "digital": clock_digital, "date": clock_date, "words": clock_words,
+                              "flip": clock_flip, "poster": clock_poster}.get(eff["clock"], clock)(name))
     os.makedirs(os.path.join(SKINS, "Clock"), exist_ok=True)
     open(os.path.join(SKINS, "Clock", "words.lua"), "w", encoding="ascii").write(WORDS_LUA)
-    write("System/System.ini", {"rings": system_rings, "text": system_text, "graph": system_graph,
+    write("System/System.ini", {"rings": system_rings, "text": system_text, "graph": system_graph, "gauges": system_gauges,
                                 "numbers": system_numbers}.get(eff["system"], lambda: system()[0])())
-    write("Weather/Weather.ini", weather_card() if eff["weather"] == "card" else weather_glance())
+    write("Weather/Weather.ini", {"card": weather_card, "hero": weather_hero}.get(eff["weather"], weather_glance)())
+    write("Music/Music.ini", music_album() if eff["music"] == "album" else music_mini())
+    folder = (widget_settings().get("photo") or {}).get("folder") or os.path.join(os.path.expanduser("~"), "Pictures")
+    write("Photo/Photo.ini", photo(folder, eff["photo"]))
     write("Calendar/Calendar.ini", month_strip() if eff["month"] == "strip" else month_grid())
     open(os.path.join(SKINS, "Calendar", "calendar.lua"), "w", encoding="ascii").write(MONTH_LUA)
     ltxt, lw, lh = lyrics(eff)
     write("Lyrics/Lyrics.ini", ltxt)
     sizes = {"clock": CLOCK_SIZE[eff["clock"]], "system": SYSTEM_SIZE[eff["system"]], "lyrics": (lw, lh),
-             "weather": WEATHER_SIZE[eff["weather"]], "month": MONTH_SIZE[eff["month"]]}
+             "weather": WEATHER_SIZE[eff["weather"]], "month": MONTH_SIZE[eff["month"]],
+             "music": MUSIC_SIZE[eff["music"]], "photo": PHOTO_SIZE[eff["photo"]]}
     pos = arrange(eff, sw, sh, sizes)
     cell = lambda w, xy: (str(round((sw - w) / 2)) if xy[0] == "c" else str(xy[0]), str(xy[1]))
     layout = {}
@@ -1541,6 +2001,8 @@ def main():
     layout["Espresso\\Lyrics"] = (cell(lw, pos["lyrics"]), eff["show"]["lyrics"])
     layout["Espresso\\Weather"] = (cell(sizes["weather"][0], pos["weather"]), eff["show"]["weather"])
     layout["Espresso\\Calendar"] = (cell(sizes["month"][0], pos["month"]), eff["show"]["month"])
+    layout["Espresso\\Music"] = (cell(sizes["music"][0], pos["music"]), eff["show"]["music"])
+    layout["Espresso\\Photo"] = (cell(sizes["photo"][0], pos["photo"]), eff["show"]["photo"])
     sx, sy = pos["shelves"]
     for n, g in enumerate(cfg["groups"]):
         for it in g["items"]:

@@ -1,469 +1,264 @@
 {
-  "_doc": "Each theme re-tints the coffee master palette. hue = target hue in degrees (null = original coffee), sat = saturation multiplier. Shades keep their lightness, so contrast stays identical. wall = the theme's own wallpaper style (walls.py); hue2/sat2 = second hue for multi-colour wallpapers.",
+  "_doc": "Each theme re-tints the coffee master palette (theme.Tint). hue = surface hue in degrees (null = the original coffee), sat = saturation multiplier, vivid = how saturated the mid-tone accents get (0-1), ahue = a separate accent hue (optional), hue2 = second hue for multi-colour wallpapers, wall = the theme's own wallpaper style (walls.py). Shades keep their lightness, so contrast stays identical.",
+  "_aliases": {
+    "rose": "sakura",
+    "ember": "magma",
+    "forest": "emerald",
+    "frost": "nordic",
+    "borealis": "aurora",
+    "sahara": "saffron",
+    "cosmos": "indigo",
+    "velvet": "orchid",
+    "citrus": "saffron",
+    "peony": "sakura",
+    "obsidian": "graphite",
+    "neon": "electric",
+    "sage": "matcha",
+    "amber": "saffron",
+    "glacier": "nordic",
+    "mocha": "espresso",
+    "cherry": "crimson",
+    "mint": "lagoon",
+    "coral": "sonoma",
+    "plum": "orchid",
+    "tokyo": "synthwave",
+    "polar": "aurora",
+    "jade": "emerald",
+    "slate": "nordic",
+    "rust": "magma",
+    "teal": "lagoon",
+    "mauve": "lavender",
+    "olive": "matcha",
+    "moonstone": "nordic",
+    "lofi": "dusk",
+    "cathedral": "midnight",
+    "groovy": "sonoma",
+    "nimbus": "nordic"
+  },
   "espresso": {
     "title": "Espresso",
     "emoji": "☕",
     "hue": null,
     "sat": 1.0,
-    "blurb": "warm coffee browns, latte accent",
-    "wall": "dunes"
+    "vivid": 0,
+    "wall": "dunes",
+    "blurb": "the original: coffee browns, latte accent"
+  },
+  "magma": {
+    "title": "Magma",
+    "emoji": "🌋",
+    "hue": 6,
+    "sat": 1.15,
+    "vivid": 0.86,
+    "ahue": 30,
+    "hue2": 0,
+    "wall": "peaks",
+    "blurb": "black-red glass, molten orange accents"
+  },
+  "saffron": {
+    "title": "Saffron",
+    "emoji": "🌻",
+    "hue": 40,
+    "sat": 1.1,
+    "vivid": 0.84,
+    "hue2": 18,
+    "wall": "arcs",
+    "blurb": "rich gold, bold and warm"
   },
   "matcha": {
     "title": "Matcha",
     "emoji": "🍵",
-    "hue": 98,
-    "sat": 0.62,
-    "blurb": "soft tea greens",
-    "wall": "topo"
-  },
-  "midnight": {
-    "title": "Midnight",
-    "emoji": "🌙",
-    "hue": 218,
+    "hue": 92,
     "sat": 0.85,
-    "blurb": "deep navy with a steel-blue accent",
-    "wall": "orbit"
+    "vivid": 0.66,
+    "hue2": 60,
+    "wall": "topo",
+    "blurb": "fresh tea green"
   },
-  "rose": {
-    "title": "Rosé",
-    "emoji": "🌸",
-    "hue": 346,
-    "sat": 0.72,
-    "blurb": "dusty rose and blush",
-    "wall": "silk"
+  "emerald": {
+    "title": "Emerald",
+    "emoji": "💚",
+    "hue": 142,
+    "sat": 1.0,
+    "vivid": 0.76,
+    "hue2": 170,
+    "wall": "pines",
+    "blurb": "deep jewel green"
+  },
+  "lagoon": {
+    "title": "Lagoon",
+    "emoji": "🏝️",
+    "hue": 170,
+    "sat": 1.0,
+    "vivid": 0.78,
+    "hue2": 150,
+    "wall": "sea",
+    "blurb": "turquoise water"
+  },
+  "ocean": {
+    "title": "Ocean",
+    "emoji": "🌊",
+    "hue": 192,
+    "sat": 1.0,
+    "vivid": 0.8,
+    "hue2": 215,
+    "wall": "tide",
+    "blurb": "clear cyan over deep sea blue"
+  },
+  "cobalt": {
+    "title": "Cobalt",
+    "emoji": "💎",
+    "hue": 218,
+    "sat": 1.05,
+    "vivid": 0.86,
+    "hue2": 196,
+    "wall": "prism",
+    "blurb": "pure saturated blue"
+  },
+  "indigo": {
+    "title": "Indigo",
+    "emoji": "🔭",
+    "hue": 244,
+    "sat": 1.0,
+    "vivid": 0.8,
+    "hue2": 268,
+    "wall": "galaxy",
+    "blurb": "deep-space indigo"
   },
   "lavender": {
     "title": "Lavender",
     "emoji": "💜",
+    "hue": 270,
+    "sat": 0.85,
+    "vivid": 0.62,
+    "hue2": 300,
+    "wall": "hills",
+    "blurb": "soft lilac, calm and light"
+  },
+  "orchid": {
+    "title": "Orchid",
+    "emoji": "🪻",
+    "hue": 298,
+    "sat": 1.0,
+    "vivid": 0.8,
+    "hue2": 268,
+    "wall": "luna",
+    "blurb": "vivid magenta-violet"
+  },
+  "sakura": {
+    "title": "Sakura",
+    "emoji": "🌸",
+    "hue": 334,
+    "sat": 0.85,
+    "vivid": 0.7,
+    "hue2": 18,
+    "wall": "seventies",
+    "blurb": "blossom pink"
+  },
+  "crimson": {
+    "title": "Crimson",
+    "emoji": "🍒",
+    "hue": 352,
+    "sat": 1.1,
+    "vivid": 0.86,
+    "hue2": 330,
+    "wall": "skyline",
+    "blurb": "a true, glossy red"
+  },
+  "midnight": {
+    "title": "Midnight",
+    "emoji": "🌙",
+    "hue": 224,
+    "sat": 0.9,
+    "vivid": 0.82,
+    "ahue": 42,
+    "hue2": 42,
+    "wall": "orbit",
+    "blurb": "navy glass with gold accents"
+  },
+  "koi": {
+    "title": "Koi",
+    "emoji": "🎏",
+    "hue": 182,
+    "sat": 0.9,
+    "vivid": 0.84,
+    "ahue": 22,
+    "hue2": 20,
+    "wall": "mosaic",
+    "blurb": "dark teal water, bright orange fish"
+  },
+  "dusk": {
+    "title": "Dusk",
+    "emoji": "🌆",
     "hue": 266,
-    "sat": 0.62,
-    "blurb": "muted violets",
-    "wall": "glass"
+    "sat": 0.9,
+    "vivid": 0.8,
+    "ahue": 6,
+    "hue2": 18,
+    "wall": "horizon",
+    "blurb": "violet sky, a coral sun"
+  },
+  "aurora": {
+    "title": "Aurora",
+    "emoji": "🌌",
+    "hue": 208,
+    "sat": 0.9,
+    "vivid": 0.8,
+    "ahue": 145,
+    "hue2": 145,
+    "wall": "veil",
+    "blurb": "night-blue glass, aurora-green light"
+  },
+  "sonoma": {
+    "title": "Sonoma",
+    "emoji": "🌄",
+    "hue": 346,
+    "sat": 0.9,
+    "vivid": 0.82,
+    "ahue": 28,
+    "hue2": 28,
+    "wall": "hills",
+    "blurb": "rose-tinted glass, apricot sunset accents"
+  },
+  "synthwave": {
+    "title": "Synthwave",
+    "emoji": "🌇",
+    "hue": 278,
+    "sat": 1.0,
+    "vivid": 0.88,
+    "ahue": 322,
+    "hue2": 190,
+    "wall": "synth",
+    "blurb": "80s purple and hot pink"
+  },
+  "electric": {
+    "title": "Electric",
+    "emoji": "⚡",
+    "hue": 232,
+    "sat": 0.95,
+    "vivid": 0.9,
+    "ahue": 186,
+    "hue2": 186,
+    "wall": "neon",
+    "blurb": "dark blue glass, neon-cyan accents"
+  },
+  "nordic": {
+    "title": "Nordic",
+    "emoji": "🏔️",
+    "hue": 210,
+    "sat": 0.4,
+    "vivid": 0.34,
+    "hue2": 190,
+    "wall": "peaks",
+    "blurb": "quiet slate and glacier blue"
   },
   "graphite": {
     "title": "Graphite",
     "emoji": "🩶",
     "hue": 215,
-    "sat": 0.1,
-    "blurb": "near-neutral greys, minimal",
-    "wall": "ribbons"
-  },
-  "ocean": {
-    "title": "Ocean",
-    "emoji": "🌊",
-    "hue": 188,
-    "sat": 0.72,
-    "blurb": "deep teal and sea glass",
-    "wall": "ribbons"
-  },
-  "ember": {
-    "title": "Ember",
-    "emoji": "🔥",
-    "hue": 12,
-    "sat": 1.15,
-    "blurb": "copper and terracotta",
-    "wall": "horizon"
-  },
-  "crimson": {
-    "title": "Crimson",
-    "emoji": "🍷",
-    "hue": 354,
-    "sat": 0.95,
-    "blurb": "wine reds",
-    "wall": "mesh"
-  },
-  "forest": {
-    "title": "Forest",
-    "emoji": "🌲",
-    "hue": 140,
-    "sat": 0.55,
-    "blurb": "pine and moss",
-    "wall": "topo"
-  },
-  "frost": {
-    "title": "Frost",
-    "emoji": "❄️",
-    "hue": 202,
-    "sat": 0.42,
-    "blurb": "icy, desaturated blue-grey",
-    "wall": "glass"
-  },
-  "sakura": {
-    "title": "Sakura",
-    "emoji": "🌸",
-    "hue": 338,
-    "sat": 0.7,
-    "hue2": 18,
-    "wall": "glass",
-    "blurb": "blossom pinks over warm peach"
-  },
-  "dusk": {
-    "title": "Dusk",
-    "emoji": "🌆",
-    "hue": 262,
-    "sat": 0.62,
-    "hue2": 18,
-    "wall": "horizon",
-    "blurb": "violet sky, a low amber sun"
-  },
-  "borealis": {
-    "title": "Borealis",
-    "emoji": "🌌",
-    "hue": 168,
-    "sat": 0.78,
-    "hue2": 222,
-    "wall": "nebula",
-    "blurb": "northern-light teals and blues"
-  },
-  "sahara": {
-    "title": "Sahara",
-    "emoji": "🏜️",
-    "hue": 34,
-    "sat": 1.15,
-    "hue2": 14,
-    "wall": "dunes",
-    "blurb": "sunlit sand and terracotta"
-  },
-  "nordic": {
-    "title": "Nordic",
-    "emoji": "🏔️",
-    "hue": 208,
-    "sat": 0.4,
-    "hue2": 188,
-    "wall": "topo",
-    "blurb": "cool slate and glacier blue"
-  },
-  "cosmos": {
-    "title": "Cosmos",
-    "emoji": "🪐",
-    "hue": 236,
-    "sat": 0.82,
-    "hue2": 290,
-    "wall": "orbit",
-    "blurb": "deep indigo with a violet glow"
-  },
-  "velvet": {
-    "title": "Velvet",
-    "emoji": "🍷",
-    "hue": 328,
-    "sat": 0.8,
-    "hue2": 275,
-    "wall": "silk",
-    "blurb": "wine-red satin and plum"
-  },
-  "citrus": {
-    "title": "Citrus",
-    "emoji": "🍋",
-    "hue": 46,
-    "sat": 1.05,
-    "hue2": 22,
-    "wall": "ribbons",
-    "blurb": "golden yellow and tangerine"
-  },
-  "lagoon": {
-    "title": "Lagoon",
-    "emoji": "🏝️",
-    "hue": 182,
-    "sat": 0.85,
-    "hue2": 150,
-    "wall": "mesh",
-    "blurb": "turquoise water, sea-glass green"
-  },
-  "peony": {
-    "title": "Peony",
-    "emoji": "🌺",
-    "hue": 346,
-    "sat": 0.85,
-    "hue2": 300,
-    "wall": "bloom",
-    "blurb": "lush pink petals and orchid"
-  },
-  "obsidian": {
-    "title": "Obsidian",
-    "emoji": "🖤",
-    "hue": 245,
-    "sat": 0.28,
-    "hue2": 205,
-    "wall": "prism",
-    "blurb": "black glass with a cold sheen"
-  },
-  "neon": {
-    "title": "Neon",
-    "emoji": "🌃",
-    "hue": 292,
-    "sat": 0.95,
-    "hue2": 196,
-    "wall": "rain",
-    "blurb": "rainy-night magenta and cyan"
-  },
-  "sage": {
-    "title": "Sage",
-    "emoji": "🌿",
-    "hue": 118,
-    "sat": 0.34,
-    "hue2": 78,
-    "wall": "flow",
-    "blurb": "quiet herb greens"
-  },
-  "amber": {
-    "title": "Amber",
-    "emoji": "🕯️",
-    "hue": 38,
-    "sat": 1.0,
-    "hue2": 8,
-    "wall": "prism",
-    "blurb": "candle-lit gold and copper"
-  },
-  "sonoma": {
-    "title": "Sonoma",
-    "emoji": "🌄",
-    "hue": 28,
-    "sat": 0.95,
-    "hue2": 330,
-    "wall": "hills",
-    "blurb": "golden-hour hills and rosy haze"
-  },
-  "glacier": {
-    "title": "Glacier",
-    "emoji": "🧊",
-    "hue": 196,
-    "sat": 0.5,
-    "hue2": 222,
-    "wall": "peaks",
-    "blurb": "pale ice-blue ranges in mist"
-  },
-  "mocha": {
-    "title": "Mocha",
-    "emoji": "🍫",
-    "hue": 22,
-    "sat": 0.6,
-    "hue2": 8,
-    "wall": "marble",
-    "blurb": "creamy cocoa marble"
-  },
-  "cherry": {
-    "title": "Cherry",
-    "emoji": "🍒",
-    "hue": 350,
-    "sat": 1.0,
-    "hue2": 328,
-    "wall": "tide",
-    "blurb": "glossy cherry-red waves"
-  },
-  "mint": {
-    "title": "Mint",
-    "emoji": "🌱",
-    "hue": 158,
-    "sat": 0.55,
-    "hue2": 182,
-    "wall": "smoke",
-    "blurb": "cool mint wisps"
-  },
-  "coral": {
-    "title": "Coral",
-    "emoji": "🪸",
-    "hue": 8,
-    "sat": 0.9,
-    "hue2": 338,
-    "wall": "sea",
-    "blurb": "coral sky over a calm sea"
-  },
-  "plum": {
-    "title": "Plum",
-    "emoji": "🫐",
-    "hue": 285,
-    "sat": 0.6,
-    "hue2": 322,
-    "wall": "luna",
-    "blurb": "ripe plum and a violet moon"
-  },
-  "tokyo": {
-    "title": "Tokyo",
-    "emoji": "🏙️",
-    "hue": 300,
-    "sat": 0.9,
-    "hue2": 210,
-    "wall": "skyline",
-    "blurb": "neon city at dusk"
-  },
-  "polar": {
-    "title": "Polar",
-    "emoji": "🌌",
-    "hue": 150,
-    "sat": 0.8,
-    "hue2": 282,
-    "wall": "veil",
-    "blurb": "green and violet aurora"
-  },
-  "indigo": {
-    "title": "Indigo",
-    "emoji": "🔭",
-    "hue": 230,
-    "sat": 0.75,
-    "hue2": 262,
-    "wall": "galaxy",
-    "blurb": "deep-space indigo"
-  },
-  "jade": {
-    "title": "Jade",
-    "emoji": "🌲",
-    "hue": 165,
-    "sat": 0.6,
-    "hue2": 120,
-    "wall": "pines",
-    "blurb": "misty jade forest"
-  },
-  "saffron": {
-    "title": "Saffron",
-    "emoji": "🟠",
-    "hue": 40,
-    "sat": 1.1,
-    "hue2": 18,
-    "wall": "arcs",
-    "blurb": "bold Bauhaus saffron"
-  },
-  "slate": {
-    "title": "Slate",
-    "emoji": "🪨",
-    "hue": 210,
-    "sat": 0.18,
-    "hue2": 200,
-    "wall": "dots",
-    "blurb": "quiet slate grey"
-  },
-  "rust": {
-    "title": "Rust",
-    "emoji": "🏔️",
-    "hue": 18,
-    "sat": 0.95,
-    "hue2": 35,
-    "wall": "peaks",
-    "blurb": "red-rock canyon ranges"
-  },
-  "orchid": {
-    "title": "Orchid",
-    "emoji": "🪻",
-    "hue": 305,
-    "sat": 0.7,
-    "hue2": 268,
-    "wall": "orb",
-    "blurb": "orchid glass and violet light"
-  },
-  "teal": {
-    "title": "Teal",
-    "emoji": "🎧",
-    "hue": 178,
-    "sat": 0.7,
-    "hue2": 200,
+    "sat": 0.08,
+    "vivid": 0.0,
     "wall": "sound",
-    "blurb": "deep teal soundwaves"
-  },
-  "mauve": {
-    "title": "Mauve",
-    "emoji": "🥀",
-    "hue": 320,
-    "sat": 0.45,
-    "hue2": 25,
-    "wall": "marble",
-    "blurb": "dusty mauve and peach stone"
-  },
-  "cobalt": {
-    "title": "Cobalt",
-    "emoji": "💎",
-    "hue": 222,
-    "sat": 0.95,
-    "hue2": 196,
-    "wall": "tide",
-    "blurb": "saturated cobalt and cyan"
-  },
-  "olive": {
-    "title": "Olive",
-    "emoji": "🫒",
-    "hue": 70,
-    "sat": 0.5,
-    "hue2": 40,
-    "wall": "hills",
-    "blurb": "olive groves at sunset"
-  },
-  "moonstone": {
-    "title": "Moonstone",
-    "emoji": "🌕",
-    "hue": 225,
-    "sat": 0.3,
-    "hue2": 262,
-    "wall": "luna",
-    "blurb": "silvery blue and lilac"
-  },
-  "lofi": {
-    "title": "Lo-fi",
-    "emoji": "📻",
-    "hue": 268,
-    "sat": 0.55,
-    "hue2": 330,
-    "wall": "skyline",
-    "blurb": "late-night purple city"
-  },
-  "synthwave": {
-    "title": "Synthwave",
-    "emoji": "🌇",
-    "hue": 300,
-    "sat": 0.9,
-    "hue2": 190,
-    "wall": "synth",
-    "blurb": "an 80s sunset over a neon grid"
-  },
-  "magma": {
-    "title": "Magma",
-    "emoji": "🌋",
-    "hue": 10,
-    "sat": 1.05,
-    "hue2": 40,
-    "wall": "lava",
-    "blurb": "molten orange cells"
-  },
-  "cathedral": {
-    "title": "Cathedral",
-    "emoji": "⛪",
-    "hue": 225,
-    "sat": 0.7,
-    "hue2": 30,
-    "wall": "mosaic",
-    "blurb": "stained glass in blue and amber"
-  },
-  "groovy": {
-    "title": "Groovy",
-    "emoji": "🕺",
-    "hue": 25,
-    "sat": 1.0,
-    "hue2": 340,
-    "wall": "seventies",
-    "blurb": "warm seventies stripes"
-  },
-  "nimbus": {
-    "title": "Nimbus",
-    "emoji": "☁️",
-    "hue": 210,
-    "sat": 0.55,
-    "hue2": 25,
-    "wall": "clouds",
-    "blurb": "blue-hour clouds with a warm edge"
-  },
-  "koi": {
-    "title": "Koi",
-    "emoji": "🎏",
-    "hue": 175,
-    "sat": 0.6,
-    "hue2": 20,
-    "wall": "ripple",
-    "blurb": "still teal water, a hint of orange"
-  },
-  "electric": {
-    "title": "Electric",
-    "emoji": "⚡",
-    "hue": 190,
-    "sat": 0.95,
-    "hue2": 300,
-    "wall": "neon",
-    "blurb": "cyan and magenta neon tubes"
+    "blurb": "neutral greys, minimal"
   }
 }

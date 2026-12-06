@@ -313,22 +313,83 @@ def autostart_entries():
     if os.path.exists(MEDIA_ON): e["EspressoMedia"] = exe_cmd("--media")
     return e
 
-def ensure_autostart(force=False):
-    """Add missing startup entries (HKCU only, so no admin prompt). With force, also re-enable
-    entries switched off in Task Manager > Startup apps. Returns the names it changed."""
-    import winreg
-    changed = []
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN) as run, winreg.CreateKey(winreg.HKEY_CURRENT_USER, APPROVED) as ok:
-        for name, cmd in autostart_entries().items():
+TASK = "Espresso Startup"
+TASK_STATE = os.path.join(HOME, ".config", "espresso", "startup-task")
+
+def _split(cmd):
+    m = re.match(r'\s*"([^"]+)"\s*(.*)$', cmd) or re.match(r"\s*(\S+)\s*(.*)$", cmd)
+    return m[1], m[2]
+
+def register_task(entries):
+    """One logon task that starts every piece at once. Windows starts Run-key apps late and one after
+    another (behind Steam, Docker and the rest), which kept the widgets away for ~2 minutes; a logon
+    task starts the moment you sign in. Per-user, so no admin prompt. Priority 4 = normal, not the
+    below-normal default that the started apps would inherit.
+    A single action, `--startup`, launches everything detached and exits: a task's actions run one after
+    another and each waits for the last to exit, so listing Rainmeter etc. directly blocked the rest."""
+    q = lambda v: "'" + v.replace("'", "''") + "'"
+    exe, arg = _split(exe_cmd("--startup"))
+    acts = f"(New-ScheduledTaskAction -Execute {q(exe)} -Argument {q(arg)})"
+    code, out = sh(f"""$u="$env:USERDOMAIN\\$env:USERNAME"
+$s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0 -Priority 4 -MultipleInstances IgnoreNew
+Register-ScheduledTask -TaskName {q(TASK)} -Action @({acts}) -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $u) `
+  -Principal (New-ScheduledTaskPrincipal -UserId $u -LogonType Interactive -RunLevel Limited) -Settings $s `
+  -Description 'Starts the Espresso widgets, launcher and helpers as soon as you sign in.' -Force -ErrorAction Stop | Out-Null
+'ok'""", 60)
+    return code == 0 and "ok" in out
+
+def launch_all():
+    """`Espresso.exe --startup` (the logon task): start every installed piece now, detached, and return."""
+    import shlex
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("_MEI", "_PYI"))}
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    for name, cmd in autostart_entries().items():
+        exe, arg = _split(cmd)
+        argv = [exe] + [a.strip('"') for a in shlex.split(arg, posix=False)]
+        for flags in (0x01000000, 0):        # break away from the task's job when allowed, so ending it can't take them down
             try:
-                winreg.QueryValueEx(run, name)
+                subprocess.Popen(argv, env=env, close_fds=True, creationflags=NO_WINDOW | 0x00000200 | flags)
+                break
+            except OSError:
+                continue
+
+def task_exists():
+    return subprocess.run(["schtasks", "/Query", "/TN", TASK], capture_output=True, creationflags=NO_WINDOW).returncode == 0
+
+def ensure_autostart(force=False):
+    """Start every installed piece at sign-in: through the logon task when possible (fast), else the
+    HKCU Run key (no admin either way). With force, also re-enable Run entries switched off in
+    Task Manager > Startup apps. Returns the names it changed."""
+    import winreg
+    entries, changed = autostart_entries(), []
+    if not entries:
+        return changed
+    want = json.dumps({"task": 2, **entries}, sort_keys=True)   # bump "task" when the task's shape changes
+    have = open(TASK_STATE, encoding="utf-8").read() if os.path.exists(TASK_STATE) else ""
+    ok = have == want and not force and task_exists()
+    if not ok:
+        ok = register_task(entries)
+        if ok:
+            os.makedirs(os.path.dirname(TASK_STATE), exist_ok=True)
+            open(TASK_STATE, "w", encoding="utf-8").write(want)
+            if have != want: changed = list(entries)
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN) as run, winreg.CreateKey(winreg.HKEY_CURRENT_USER, APPROVED) as appr:
+        for name, cmd in entries.items():
+            try:
+                winreg.QueryValueEx(run, name); present = True
             except FileNotFoundError:
+                present = False
+            if ok:                       # the task starts it; a Run entry would start it a second time, late
+                if present:
+                    winreg.DeleteValue(run, name)
+                continue
+            if not present:
                 winreg.SetValueEx(run, name, 0, winreg.REG_SZ, cmd); changed.append(name)
             if force:
                 try:
-                    flag = winreg.QueryValueEx(ok, name)[0]
+                    flag = winreg.QueryValueEx(appr, name)[0]
                     if flag and flag[0] & 1:          # odd first byte = disabled in Task Manager
-                        winreg.SetValueEx(ok, name, 0, winreg.REG_BINARY, b"\x02" + b"\x00" * 11)
+                        winreg.SetValueEx(appr, name, 0, winreg.REG_BINARY, b"\x02" + b"\x00" * 11)
                         if name not in changed: changed.append(name)
                 except FileNotFoundError:
                     pass

@@ -1,6 +1,6 @@
 /* macOS-style preview motion.
    Open: rise + grow on Apple's long deceleration (no overshoot), ~320ms.
-   Close: soft fade + slight shrink toward the dock, ~220ms, gentle ease.
+   Close: quick fade + slight shrink toward the dock, ~110ms.
    The window (:root) does the fade, the card only the rise/shrink. */
 :root {
   --mac-open: cubic-bezier(0.16, 1, 0.3, 1);
@@ -12,7 +12,7 @@
    window over the dock that swallows the cursor (breaks dock auto-hide reveal) */
 :root[data-widget-hidden] {
   opacity: 0 !important;
-  transition: opacity 210ms var(--mac-close) !important;
+  transition: opacity 110ms var(--mac-close) !important;
 }
 
 .weg-item-preview-container {
@@ -27,8 +27,8 @@
   @starting-style { opacity: 0; transform: translateY(12px) scale(0.92); }
 }
 :root[data-widget-hidden] .weg-item-preview-container {
-  transform: translateY(8px) scale(0.95);   /* fade comes from :root: no double fade */
-  transition: transform 220ms var(--mac-close);
+  transform: translateY(4px) scale(0.97);   /* fade comes from :root: no double fade */
+  transition: transform 110ms var(--mac-close);
   pointer-events: none;
 }
 /* live thumbnails are released the moment closing starts: show dark glass there

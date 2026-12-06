@@ -7,15 +7,15 @@ Closes itself a few seconds after the window is closed.
 """
 # stdlib modules used by theme.py are imported here so a frozen exe bundles them
 import base64, colorsys, contextlib, glob, hashlib, http.server, io, json, os, re, shutil, socket
-import subprocess, sys, tempfile, threading, time, urllib.parse, webbrowser, winreg, ctypes  # noqa: F401
+import subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request, webbrowser, winreg, ctypes  # noqa: F401
 from ctypes import wintypes  # noqa: F401
 
 HOME = os.path.expanduser("~")
 LOCAL = os.environ["LOCALAPPDATA"]
-CACHE = os.path.join(LOCAL, "Espresso", "studio-cache")
+CACHE = os.path.join(LOCAL, "Espresso", "studio-cache", "v24")   # new folder when theme colours change
 NO_WINDOW = 0x08000000
 
-APP_VERSION = "2.3.1"
+APP_VERSION = "2.4.0"
 
 def skill_dir():
     if getattr(sys, "frozen", False):
@@ -45,6 +45,44 @@ def skill_dir():
     raise SystemExit("Espresso skill folder not found (~/.claude/skills/espresso-mac-rice).")
 
 SKILL = skill_dir()
+GALLERY_DIR = os.path.join(SKILL, "assets", "wallpaper", "gallery")
+ARTWORK = os.path.join(HOME, "Pictures", "Wallpapers", "Artwork")
+
+def gallery():
+    """The Artwork collection: 8K pictures by the credited artists. Thumbnails ship with the app; an original is
+    downloaded only when someone picks it."""
+    try:
+        return json.load(open(os.path.join(GALLERY_DIR, "gallery.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"base_url": "", "items": []}
+
+def use_artwork(art_id):
+    g = gallery()
+    item = next((i for i in g["items"] if i["id"] == art_id), None)
+    if not item:
+        raise SystemExit("unknown picture")
+    w, h = theme.screen_size()
+    out = os.path.join(ARTWORK, f"{art_id}-{w}x{h}.jpg")
+    if not os.path.exists(out):
+        src = os.path.join(ARTWORK, "originals", item["file"])
+        if not os.path.exists(src):
+            os.makedirs(os.path.dirname(src), exist_ok=True)
+            print(f"  · Downloading {item['title']} by {item['artist']} ({item['bytes'] / 1e6:.0f} MB)")
+            req = urllib.request.Request(g["base_url"] + item["file"], headers={"User-Agent": "Espresso"})
+            with urllib.request.urlopen(req, timeout=60) as r, open(src + ".part", "wb") as f:
+                shutil.copyfileobj(r, f)
+            os.replace(src + ".part", src)
+        from PIL import Image
+        im = Image.open(src).convert("RGB")
+        iw, ih = im.size
+        if iw / ih > w / h:                     # crop to the screen's shape around the centre, then to its exact size
+            cw = round(ih * w / h); im = im.crop(((iw - cw) // 2, 0, (iw - cw) // 2 + cw, ih))
+        else:
+            ch = round(iw * h / w); im = im.crop((0, (ih - ch) // 2, iw, (ih - ch) // 2 + ch))
+        im.resize((w, h), Image.LANCZOS).save(out, quality=95, subsampling=0)
+    theme.write(theme.STYLE_STATE, "custom:" + out)
+    theme.set_wallpaper(out)
+    print(f"  ✓ Wallpaper: {item['title']} by {item['artist']}")
 sys.path.insert(0, os.path.join(SKILL, "scripts"))
 import importlib.util
 _spec = importlib.util.spec_from_file_location("theme", os.path.join(SKILL, "scripts", "theme.py"))
@@ -60,7 +98,8 @@ def ps_file(script, *args):
                           capture_output=True, text=True, creationflags=NO_WINDOW)
 
 def current_theme():
-    return theme.read(theme.STATE).strip() if os.path.exists(theme.STATE) else "espresso"
+    key = theme.resolve(theme.read(theme.STATE)) if os.path.exists(theme.STATE) else "espresso"
+    return key if key in theme.THEMES else "espresso"
 
 def icons_dir():
     return os.path.join(theme.documents(), "Rainmeter", "Skins", "Espresso", "@Resources", "icons")
@@ -210,13 +249,14 @@ class H(http.server.BaseHTTPRequestHandler):
                        "hue": t.get("hue"), "sat": t.get("sat", 1.0), "hue2": t.get("hue2"), "mine": bool(t.get("mine")),
                        "accent": "#" + theme.Tint(t).hex6("C8A27A")} for k, t in theme.THEMES.items() if not k.startswith("_")]
             wm_ = walls_mod()
-            styles = [{"key": k, "title": a, "blurb": b, "cat": getattr(wm_, "CATEGORY", {}).get(k, "abstract")} for k, (a, b) in wm_.STYLES.items()]
+            styles = [{"key": k, "title": a, "blurb": b, "cat": getattr(wm_, "CATEGORY", {}).get(k, "abstract")} for k, (a, b) in wm_.STYLES.items()
+                      if k not in getattr(wm_, "HIDDEN", ()) or k == theme.current_style()]
             customs = sorted(glob.glob(os.path.join(HOME, "Pictures", "Wallpapers", "custom", "*")))
             shelves = json.load(open(SHELVES, encoding="utf-8")) if os.path.exists(SHELVES) else {"name": "", "groups": []}
             return self._send(200, {"themes": themes, "current": cur, "style": theme.current_style(), "styles": styles,
                                     "accent": "#" + T.hex6("C8A27A"), "deep": "#" + T.hex6("120C09"), "panel": "#" + T.hex6("1A120E"),
                                     "line": "#" + T.hex6("3B271B"), "cream": "#" + T.hex6("EADBC8"),
-                                    "customs": customs, "shelves": shelves, "job": JOB, "rotate": rotate_cfg().get("every", "off"),
+                                    "customs": customs, "gallery": [{k: i[k] for k in ("id", "title", "artist")} for i in gallery()["items"]], "shelves": shelves, "job": JOB, "rotate": rotate_cfg().get("every", "off"),
                                     "schedule": {k: v for k, v in schedule_cfg().items() if k != "done"}})
         if u.path == "/api/widgets":
             return self._send(200, widget_state())
@@ -232,6 +272,9 @@ class H(http.server.BaseHTTPRequestHandler):
             return self._send(200, JOB)
         if u.path == "/api/apps":
             return self._send(200, discover_apps())
+        if u.path == "/galthumb":
+            name = re.sub(r"[^a-z0-9-]", "", q.get("id", ""))
+            return self._file(os.path.join(GALLERY_DIR, "thumbs", name + ".jpg"), "image/jpeg")
         if u.path == "/thumb":
             try: return self._file(thumb(q["theme"], q.get("style", "auto"), int(q.get("w", 480))), "image/jpeg")
             except Exception as e: return self._send(500, {"error": str(e)})
@@ -266,7 +309,7 @@ class H(http.server.BaseHTTPRequestHandler):
             def job():
                 theme.write(theme.STYLE_STATE, style)
                 out = theme.render_wallpaper(current_theme(), theme.style_for(current_theme())); theme.set_wallpaper(out)
-                print(f"  âœ“ Wallpaper: {os.path.basename(out)}")
+                print(f"  ✓ Wallpaper: {os.path.basename(out)}")
             return self._send(200, {"started": run_job("Changing wallpaper", job)})
         if u.path == "/api/custom":
             name = re.sub(r"[^\w.\-]+", "_", urllib.parse.unquote(self.headers.get("X-Name", "wallpaper.jpg")))
@@ -275,6 +318,9 @@ class H(http.server.BaseHTTPRequestHandler):
             p = os.path.join(d, name); open(p, "wb").write(data)
             theme.write(theme.STYLE_STATE, "custom:" + p); theme.set_wallpaper(p)
             return self._send(200, {"path": p})
+        if u.path == "/api/artwork":
+            art = self._json().get("id", "")
+            return self._send(200, {"started": run_job("Setting artwork", lambda: use_artwork(art))})
         if u.path == "/api/usecustom":
             p = self._json()["path"]
             if os.path.dirname(os.path.abspath(p)) == os.path.join(HOME, "Pictures", "Wallpapers", "custom") and os.path.exists(p):
@@ -350,7 +396,8 @@ def layout_preview(g, eff):
     sw, sh = 1600, 900
     lw, lh = {"card": (g.RIGHT_W, 440), "line": (900, 96), "stage": (880, 460), "side": (440, 440)}.get(eff["lyrics"], (g.RIGHT_W, 420))
     sizes = {"clock": g.CLOCK_SIZE[eff["clock"]], "system": g.SYSTEM_SIZE[eff["system"]], "lyrics": (lw, lh),
-             "weather": g.WEATHER_SIZE[eff["weather"]], "month": g.MONTH_SIZE[eff["month"]]}
+             "weather": g.WEATHER_SIZE[eff["weather"]], "month": g.MONTH_SIZE[eff["month"]],
+             "music": g.MUSIC_SIZE[eff["music"]], "photo": g.PHOTO_SIZE[eff["photo"]]}
     shelf = {"compact": (g.CARD_W, 560), "row": (g.ROW_COLS * g.CELL + 28, 300)}.get(eff["shelves"], (g.LABEL_COLS * g.LABEL_CELL + 28, 640))
     pos = g.arrange(eff, sw, sh, sizes)
     out = []
@@ -370,9 +417,10 @@ def widget_state():
         return {"key": key, "title": L.get("title", key), "blurb": L.get("blurb", ""), "custom": mine,
                 "preview": layout_preview(g, e), "arrange": L["arrange"]}
     layouts = [card(k, L, False) for k, L in g.LAYOUTS.items()] + [card(k, L, True) for k, L in custom.items()]
-    base = custom.get(s.get("layout")) or g.LAYOUTS.get(s.get("layout", "espresso")) or g.LAYOUTS["espresso"]
+    base = custom.get(s.get("layout")) or g.LAYOUTS.get(g.LAYOUT_ALIASES.get(s.get("layout", "espresso"), s.get("layout", "espresso"))) or g.LAYOUTS["espresso"]
     modified = any(eff[w] != base.get(w, eff[w]) for w in g.VERSIONS) or any(eff["show"].get(w) != base["show"].get(w, eff["show"].get(w)) for w in g.VERSIONS)
-    return {"layout": s.get("layout", "espresso"), "modified": modified, "effective": eff, "layouts": layouts,
+    lay = g.LAYOUT_ALIASES.get(s.get("layout", "espresso"), s.get("layout", "espresso"))
+    return {"layout": lay, "photo_folder": (s.get("photo") or {}).get("folder") or os.path.join(HOME, "Pictures"), "modified": modified, "effective": eff, "layouts": layouts,
             "versions": {w: [{"key": k, "title": a, "blurb": b} for k, (a, b) in vs.items()] for w, vs in g.VERSIONS.items()}}
 
 def widget_action(body):
@@ -387,6 +435,11 @@ def widget_action(body):
         s.setdefault("show", {})[body["widget"]] = bool(body["on"])
     elif a == "header":
         s.setdefault("lyrics", {})["header"] = bool(body["on"])
+    elif a == "photofolder":
+        f = (body.get("folder") or "").strip().strip('"')
+        if f and not os.path.isdir(f):
+            print("  · That folder doesn't exist"); return
+        s.setdefault("photo", {})["folder"] = f
     elif a == "save":
         eff = g.effective(); name = (body.get("name") or "My layout").strip()[:40]
         key = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "custom"
@@ -449,7 +502,7 @@ def rotate(force=False):
     gap = {"hour": 3600, "day": 86400}.get(every, 86400)
     if not force and time.time() - cfg.get("last", 0) < gap:
         return
-    wm = walls_mod(); styles = list(wm.STYLES)
+    wm = walls_mod(); styles = [k for k in wm.STYLES if k not in getattr(wm, "HIDDEN", ())]
     i = (cfg.get("i", -1) + 1) % len(styles)
     key = current_theme(); w, h = theme.screen_size()
     out = wm.save_for(key, theme.THEMES[key], styles[i], w, h)
@@ -460,11 +513,14 @@ def rotate(force=False):
 SCHEDULE = os.path.join(HOME, ".config", "espresso", "schedule.json")
 
 def schedule_cfg():
+    cfg = {"on": False, "day": "sonoma", "night": "midnight", "day_at": "07:00", "night_at": "19:00"}
     try:
-        return {"on": False, "day": "sonoma", "night": "midnight", "day_at": "07:00", "night_at": "19:00",
-                **json.load(open(SCHEDULE, encoding="utf-8"))}
+        cfg.update(json.load(open(SCHEDULE, encoding="utf-8")))
     except (OSError, ValueError):
-        return {"on": False, "day": "sonoma", "night": "midnight", "day_at": "07:00", "night_at": "19:00"}
+        pass
+    for k in ("day", "night"):              # themes merged in 2.4 -> their successor
+        cfg[k] = theme.resolve(cfg[k])
+    return cfg
 
 def schedule_period(cfg, now=None):
     t = time.localtime(now or time.time()); m = t.tm_hour * 60 + t.tm_min
@@ -482,7 +538,7 @@ def schedule_tick():
     stamp = time.strftime("%Y-%m-%d") + ":" + period
     if cfg.get("done") == stamp:
         return
-    key = cfg[period]
+    key = theme.resolve(cfg[period])
     cfg["done"] = stamp
     json.dump(cfg, open(SCHEDULE, "w", encoding="utf-8"))
     if key in theme.THEMES and key != current_theme():
@@ -526,6 +582,9 @@ def heal_autostart():
 
 def main():
     args = sys.argv[1:]
+    if args[:1] == ["--startup"]:                 # the logon task: start everything, then get out of the way
+        import setup_steps
+        return setup_steps.launch_all()
     if args[:1] != ["--theme"]:
         threading.Thread(target=heal_autostart, daemon=True).start()
     if args[:1] == ["--rgb"]:

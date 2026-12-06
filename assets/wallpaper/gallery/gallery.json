@@ -1,0 +1,754 @@
+{
+ "_doc": "Artwork gallery: 8K wallpapers by the credited artists (free Wallpaperz pack). Studio shows the thumbnails and downloads an original from base_url only when it is picked.",
+ "base_url": "https://github.com/Alrayyanumar56/espresso-mac-rice/releases/download/artwork-1/",
+ "items": [
+  {
+   "id": "abstract-arrangements-chathum-navanjana",
+   "title": "Abstract Arrangements",
+   "artist": "Chathum Navanjana",
+   "file": "abstract-arrangements-chathum-navanjana.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 281226
+  },
+  {
+   "id": "anime-auras-cheez",
+   "title": "Anime Auras",
+   "artist": "Cheez",
+   "file": "anime-auras-cheez.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 1780382
+  },
+  {
+   "id": "autumn-advent-vectorystore",
+   "title": "Autumn Advent",
+   "artist": "Vectorystore",
+   "file": "autumn-advent-vectorystore.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2341600
+  },
+  {
+   "id": "autumnal-abodes-wallrod",
+   "title": "Autumnal Abodes",
+   "artist": "WallRod",
+   "file": "autumnal-abodes-wallrod.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2968076
+  },
+  {
+   "id": "botanic-biomes-wallrod",
+   "title": "Botanic Biomes",
+   "artist": "WallRod",
+   "file": "botanic-biomes-wallrod.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 1693904
+  },
+  {
+   "id": "breezy-birds-hosein-mansouri",
+   "title": "Breezy Birds",
+   "artist": "Hosein Mansouri",
+   "file": "breezy-birds-hosein-mansouri.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 5812719
+  },
+  {
+   "id": "coastal-cities-vectorystore",
+   "title": "Coastal Cities",
+   "artist": "Vectorystore",
+   "file": "coastal-cities-vectorystore.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 1323899
+  },
+  {
+   "id": "cosmic-comics-wallrod",
+   "title": "Cosmic Comics",
+   "artist": "WallRod",
+   "file": "cosmic-comics-wallrod.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 4591272
+  },
+  {
+   "id": "cottage-cats-splashylocket",
+   "title": "Cottage Cats",
+   "artist": "SplashyLocket",
+   "file": "cottage-cats-splashylocket.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 308488
+  },
+  {
+   "id": "earth-emblems-ali-veysi",
+   "title": "Earth Emblems",
+   "artist": "Ali Veysi",
+   "file": "earth-emblems-ali-veysi.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 320196
+  },
+  {
+   "id": "eternal-earthscapes-vectorystore",
+   "title": "Eternal Earthscapes",
+   "artist": "Vectorystore",
+   "file": "eternal-earthscapes-vectorystore.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 3796855
+  },
+  {
+   "id": "eternal-earthscapes-10-vectorystore",
+   "title": "Eternal Earthscapes 10",
+   "artist": "Vectorystore",
+   "file": "eternal-earthscapes-10-vectorystore.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 3034815
+  },
+  {
+   "id": "eternal-earthscapes-2-vectorystore",
+   "title": "Eternal Earthscapes 2",
+   "artist": "Vectorystore",
+   "file": "eternal-earthscapes-2-vectorystore.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2370640
+  },
+  {
+   "id": "eternal-earthscapes-3-vectorystore",
+   "title": "Eternal Earthscapes 3",
+   "artist": "Vectorystore",
+   "file": "eternal-earthscapes-3-vectorystore.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2176521
+  },
+  {
+   "id": "eternal-earthscapes-4-vectorystore",
+   "title": "Eternal Earthscapes 4",
+   "artist": "Vectorystore",
+   "file": "eternal-earthscapes-4-vectorystore.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 1880486
+  },
+  {
+   "id": "eternal-earthscapes-5-vectorystore",
+   "title": "Eternal Earthscapes 5",
+   "artist": "Vectorystore",
+   "file": "eternal-earthscapes-5-vectorystore.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 4817330
+  },
+  {
+   "id": "eternal-earthscapes-6-vectorystore",
+   "title": "Eternal Earthscapes 6",
+   "artist": "Vectorystore",
+   "file": "eternal-earthscapes-6-vectorystore.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 3923311
+  },
+  {
+   "id": "eternal-earthscapes-7-vectorystore",
+   "title": "Eternal Earthscapes 7",
+   "artist": "Vectorystore",
+   "file": "eternal-earthscapes-7-vectorystore.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2529092
+  },
+  {
+   "id": "eternal-earthscapes-8-vectorystore",
+   "title": "Eternal Earthscapes 8",
+   "artist": "Vectorystore",
+   "file": "eternal-earthscapes-8-vectorystore.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 5161955
+  },
+  {
+   "id": "eternal-earthscapes-9-vectorystore",
+   "title": "Eternal Earthscapes 9",
+   "artist": "Vectorystore",
+   "file": "eternal-earthscapes-9-vectorystore.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 3869397
+  },
+  {
+   "id": "ethereal-eclipse-bold",
+   "title": "Ethereal Eclipse",
+   "artist": "BOLD",
+   "file": "ethereal-eclipse-bold.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2771678
+  },
+  {
+   "id": "fabulous-forest-atif-shakeel",
+   "title": "Fabulous Forest",
+   "artist": "Atif Shakeel",
+   "file": "fabulous-forest-atif-shakeel.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2194752
+  },
+  {
+   "id": "falling-foliage-splashylocket",
+   "title": "Falling Foliage",
+   "artist": "SplashyLocket",
+   "file": "falling-foliage-splashylocket.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 3276153
+  },
+  {
+   "id": "fauna-fields-arif-afifudin",
+   "title": "Fauna Fields",
+   "artist": "Arif Afifudin",
+   "file": "fauna-fields-arif-afifudin.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2340818
+  },
+  {
+   "id": "fleeting-fauna-wallrod",
+   "title": "Fleeting Fauna",
+   "artist": "WallRod",
+   "file": "fleeting-fauna-wallrod.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2237659
+  },
+  {
+   "id": "fluffy-fields-wallrod",
+   "title": "Fluffy Fields",
+   "artist": "WallRod",
+   "file": "fluffy-fields-wallrod.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2973489
+  },
+  {
+   "id": "furry-flows-hanane-nasser",
+   "title": "Furry Flows",
+   "artist": "Hanane Nasser",
+   "file": "furry-flows-hanane-nasser.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 4570042
+  },
+  {
+   "id": "gleaming-glass-wallmedia",
+   "title": "Gleaming Glass",
+   "artist": "WallMedia",
+   "file": "gleaming-glass-wallmedia.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 6097470
+  },
+  {
+   "id": "global-glimpses-splashylocket",
+   "title": "Global Glimpses",
+   "artist": "SplashyLocket",
+   "file": "global-glimpses-splashylocket.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 6230954
+  },
+  {
+   "id": "glossy-gravity-michael-swengel",
+   "title": "Glossy Gravity",
+   "artist": "Michael Swengel",
+   "file": "glossy-gravity-michael-swengel.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 4122820
+  },
+  {
+   "id": "glow-grid-artifex",
+   "title": "Glow Grid",
+   "artist": "Artifex",
+   "file": "glow-grid-artifex.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 6265003
+  },
+  {
+   "id": "grainy-gradient-artifex",
+   "title": "Grainy Gradient",
+   "artist": "Artifex",
+   "file": "grainy-gradient-artifex.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 5989886
+  },
+  {
+   "id": "halo-hyperwaves-hanin",
+   "title": "Halo Hyperwaves",
+   "artist": "Hanin",
+   "file": "halo-hyperwaves-hanin.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 6421504
+  },
+  {
+   "id": "harvest-horizons-wallrod",
+   "title": "Harvest Horizons",
+   "artist": "WallRod",
+   "file": "harvest-horizons-wallrod.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2326855
+  },
+  {
+   "id": "haunted-horizons-cheez",
+   "title": "Haunted Horizons",
+   "artist": "Cheez",
+   "file": "haunted-horizons-cheez.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 6311027
+  },
+  {
+   "id": "hilly-highlands-arif-afifudin",
+   "title": "Hilly Highlands",
+   "artist": "Arif Afifudin",
+   "file": "hilly-highlands-arif-afifudin.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 330696
+  },
+  {
+   "id": "honeycomb-hues-splashylocket",
+   "title": "Honeycomb Hues",
+   "artist": "SplashyLocket",
+   "file": "honeycomb-hues-splashylocket.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 5827234
+  },
+  {
+   "id": "jolly-java-arif-afifudin",
+   "title": "Jolly Java",
+   "artist": "Arif Afifudin",
+   "file": "jolly-java-arif-afifudin.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 810732
+  },
+  {
+   "id": "layered-lines-arif-afifudin",
+   "title": "Layered Lines",
+   "artist": "Arif Afifudin",
+   "file": "layered-lines-arif-afifudin.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 177733
+  },
+  {
+   "id": "lightless-lines-arif-afifudin",
+   "title": "Lightless Lines",
+   "artist": "Arif Afifudin",
+   "file": "lightless-lines-arif-afifudin.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 3915864
+  },
+  {
+   "id": "lovely-lanes-wallrod",
+   "title": "Lovely Lanes",
+   "artist": "WallRod",
+   "file": "lovely-lanes-wallrod.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2789018
+  },
+  {
+   "id": "luminous-lines-arif-afifudin",
+   "title": "Luminous Lines",
+   "artist": "Arif Afifudin",
+   "file": "luminous-lines-arif-afifudin.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 1658766
+  },
+  {
+   "id": "marble-maze-lu6y",
+   "title": "Marble Maze",
+   "artist": "Lu6y",
+   "file": "marble-maze-lu6y.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 5272548
+  },
+  {
+   "id": "mighty-motifs-cheez",
+   "title": "Mighty Motifs",
+   "artist": "Cheez",
+   "file": "mighty-motifs-cheez.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2480525
+  },
+  {
+   "id": "monochrome-milieux-cheez",
+   "title": "Monochrome Milieux",
+   "artist": "Cheez",
+   "file": "monochrome-milieux-cheez.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 1837699
+  },
+  {
+   "id": "moody-mountains-artifex",
+   "title": "Moody Mountains",
+   "artist": "Artifex",
+   "file": "moody-mountains-artifex.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 6237640
+  },
+  {
+   "id": "moonlight-moments-ali-veysi",
+   "title": "Moonlight Moments",
+   "artist": "Ali Veysi",
+   "file": "moonlight-moments-ali-veysi.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 1027648
+  },
+  {
+   "id": "mystic-motifs-splashylocket",
+   "title": "Mystic Motifs",
+   "artist": "SplashyLocket",
+   "file": "mystic-motifs-splashylocket.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 1193421
+  },
+  {
+   "id": "nature-nights-splashylocket",
+   "title": "Nature Nights",
+   "artist": "SplashyLocket",
+   "file": "nature-nights-splashylocket.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 6106971
+  },
+  {
+   "id": "nature-nirvana-vectorystore",
+   "title": "Nature Nirvana",
+   "artist": "Vectorystore",
+   "file": "nature-nirvana-vectorystore.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2643402
+  },
+  {
+   "id": "oval-oscillations-michael-swengel",
+   "title": "Oval Oscillations",
+   "artist": "Michael Swengel",
+   "file": "oval-oscillations-michael-swengel.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 5118946
+  },
+  {
+   "id": "peaceful-paths-edubagas",
+   "title": "Peaceful Paths",
+   "artist": "Edubagas",
+   "file": "peaceful-paths-edubagas.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 979467
+  },
+  {
+   "id": "pixel-pictures-lu6y",
+   "title": "Pixel Pictures",
+   "artist": "Lu6y",
+   "file": "pixel-pictures-lu6y.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 636981
+  },
+  {
+   "id": "pumpkin-prowls-splashylocket",
+   "title": "Pumpkin Prowls",
+   "artist": "SplashyLocket",
+   "file": "pumpkin-prowls-splashylocket.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 6108539
+  },
+  {
+   "id": "punk-personas-cheez",
+   "title": "Punk Personas",
+   "artist": "Cheez",
+   "file": "punk-personas-cheez.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 5999579
+  },
+  {
+   "id": "resonant-radiance-hanin",
+   "title": "Resonant Radiance",
+   "artist": "Hanin",
+   "file": "resonant-radiance-hanin.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 8581922
+  },
+  {
+   "id": "school-sketches-splashylocket",
+   "title": "School Sketches",
+   "artist": "SplashyLocket",
+   "file": "school-sketches-splashylocket.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 6287530
+  },
+  {
+   "id": "seaside-sanctuary-wallrod",
+   "title": "Seaside Sanctuary",
+   "artist": "WallRod",
+   "file": "seaside-sanctuary-wallrod.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2346499
+  },
+  {
+   "id": "serene-sakura-lu6y",
+   "title": "Serene Sakura",
+   "artist": "Lu6y",
+   "file": "serene-sakura-lu6y.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 1495526
+  },
+  {
+   "id": "serene-sceneries-alisher-isagaliev",
+   "title": "Serene Sceneries",
+   "artist": "Alisher Isagaliev",
+   "file": "serene-sceneries-alisher-isagaliev.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 1402051
+  },
+  {
+   "id": "silent-sanctuary-artifex",
+   "title": "Silent Sanctuary",
+   "artist": "Artifex",
+   "file": "silent-sanctuary-artifex.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 6112769
+  },
+  {
+   "id": "stellar-sojourn-splashylocket",
+   "title": "Stellar Sojourn",
+   "artist": "SplashyLocket",
+   "file": "stellar-sojourn-splashylocket.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 5704906
+  },
+  {
+   "id": "tahoe-twilight-mahim",
+   "title": "Tahoe Twilight",
+   "artist": "Mahim",
+   "file": "tahoe-twilight-mahim.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2673291
+  },
+  {
+   "id": "topographic-threads-wallmedia",
+   "title": "Topographic Threads",
+   "artist": "WallMedia",
+   "file": "topographic-threads-wallmedia.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 5281901
+  },
+  {
+   "id": "twisting-tides-hanane-nasser",
+   "title": "Twisting Tides",
+   "artist": "Hanane Nasser",
+   "file": "twisting-tides-hanane-nasser.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 5691684
+  },
+  {
+   "id": "visual-vibration-hosein-mansouri",
+   "title": "Visual Vibration",
+   "artist": "Hosein Mansouri",
+   "file": "visual-vibration-hosein-mansouri.jpg",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 6713504
+  },
+  {
+   "id": "vivid-ventures-wallrod",
+   "title": "Vivid Ventures",
+   "artist": "WallRod",
+   "file": "vivid-ventures-wallrod.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2175286
+  },
+  {
+   "id": "wavy-weaves-arif-afifudin",
+   "title": "Wavy Weaves",
+   "artist": "Arif Afifudin",
+   "file": "wavy-weaves-arif-afifudin.png",
+   "size": [
+    7680,
+    7680
+   ],
+   "bytes": 2540170
+  }
+ ]
+}

@@ -198,23 +198,33 @@ def fetch_lyrics(st):
     ua = {"User-Agent": "Espresso (github.com/Alrayyanumar56/espresso-mac-rice)"}
     def get(url):
         return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=ua), timeout=10))
-    try:
-        q = dict(track_name=title, artist_name=artist.split(",")[0].strip())
-        if st.get("album"): q["album_name"] = st["album"]
-        if st.get("dur"): q["duration"] = round(st["dur"])
-        d = get("https://lrclib.net/api/get?" + urllib.parse.urlencode(q))
-        if d.get("syncedLyrics"):
-            return lrc_lines(d["syncedLyrics"])
-    except Exception:
-        pass
-    try:
-        res = get("https://lrclib.net/api/search?" + urllib.parse.urlencode(dict(q=f"{artist} {title}".strip())))
-        res = [r for r in res if r.get("syncedLyrics")]
-        if st.get("dur"):
-            res.sort(key=lambda r: abs((r.get("duration") or 0) - st["dur"]))
-        return lrc_lines(res[0]["syncedLyrics"]) if res else None
-    except Exception:
+    first = artist.split(",")[0].strip()
+    cands = []
+    for q in (dict(track_name=title, artist_name=first), dict(q=f"{first} {title}".strip())):
+        try:
+            cands += get("https://lrclib.net/api/search?" + urllib.parse.urlencode(q))
+        except Exception:
+            pass
+    return pick_synced(cands, st.get("dur") or 0)
+
+def pick_synced(cands, dur):
+    """The best timing among lrclib's versions of a song. Uploads differ (radio edits, video cuts) and some are
+    simply mistimed, so: prefer versions whose length matches the player's, then the timing most of them agree
+    on (when the first line starts), rather than trusting whichever single upload sorts first."""
+    seen, opts = set(), []
+    for r in cands:
+        if not r.get("syncedLyrics") or r.get("id") in seen:
+            continue
+        seen.add(r.get("id"))
+        L = lrc_lines(r["syncedLyrics"])
+        sung = [t for t, w in L if w]
+        if len(sung) >= 4:
+            opts.append((abs((r.get("duration") or 0) - dur) if dur else 0, sung[0], L))
+    if not opts:
         return None
+    near = [o for o in opts if o[0] <= 2.5] or [o for o in opts if o[0] <= 6] or sorted(opts)[:3]
+    votes = lambda o: sum(abs(p[1] - o[1]) < 0.8 for p in near)      # versions that start the words together
+    return max(near, key=lambda o: (votes(o), -o[0]))[2]
 
 def art_colors(raw):
     """Spotify-like card colours from the album art: its most vivid common colour, at a calm brightness."""
@@ -244,7 +254,45 @@ class Lyrics:
         self.skin = os.path.join(sys.modules["theme"].documents(), "Rainmeter", "Skins", "Espresso", "Lyrics", "Lyrics.ini")
         self.stamp, self.visible, self.art_key = None, None, None
         self.mode, self.cur = "float", 3
+        self.nudge_file, self.nudge_db = os.path.join(NP_DIR, "nudge.ini"), os.path.join(NP_DIR, "nudges.json")
+        try:
+            self.nudges = json.load(open(self.nudge_db, encoding="utf-8"))
+        except (OSError, ValueError):
+            self.nudges = {}
+        self.nudge_seen = None
         threading.Thread(target=self._run, daemon=True).start()
+
+    def nudge(self):
+        """Seconds the user shifted this song's lyrics by scrolling on them (kept per song)."""
+        try:
+            m = os.path.getmtime(self.nudge_file)
+        except OSError:
+            m = None
+        if m != self.nudge_seen and self.key:
+            self.nudge_seen = m
+            try:
+                raw = open(self.nudge_file, "rb").read()         # Rainmeter may rewrite it as UTF-16
+                txt = raw.decode("utf-16") if raw[:2] == b"\xff\xfe" else raw.decode("utf-8", "ignore")
+                v = float(re.search(r"Nudge=(-?[\d.]+)", txt)[1])
+            except (OSError, TypeError, ValueError):
+                v = 0.0
+            if abs(v - self.nudges.get(self.key, 0.0)) > 1e-6:
+                self.nudges[self.key] = round(v, 2)
+                if not v: self.nudges.pop(self.key, None)
+                try: json.dump(self.nudges, open(self.nudge_db, "w", encoding="utf-8"))
+                except OSError: pass
+        return self.nudges.get(self.key, 0.0)
+
+    def load_nudge(self):
+        """New song: put its saved offset where the skin's scroll actions add to it."""
+        v = self.nudges.get(self.key, 0.0)
+        try:
+            os.makedirs(NP_DIR, exist_ok=True)
+            open(self.nudge_file, "w", encoding="utf-8").write(f"[Variables]\nNudge={v:g}\n")
+            self.nudge_seen = os.path.getmtime(self.nudge_file)
+        except OSError:
+            pass
+        self.send(Nudge=f"{v:g}")
 
     def send(self, **v):
         c = self.CFG
@@ -301,9 +349,10 @@ class Lyrics:
                     except OSError: pass
             if not os.path.exists(art):
                 open(art, "wb").write(raw)
+        self.art_path = art
         bg, bg2 = art_colors(raw) if raw else ("88,62,46", "62,44,33")
         title, artist = tidy(st["title"], st["artist"])
-        if self.send(Title=title, Artist=artist, Art=art, Bg=bg, Bg2=bg2) and self.m.art[0] == st["key"]:
+        if self.send(Title=title, Artist=artist, Art=art, Bg=bg, Bg2=bg2, Nudge=f"{self.nudges.get(st['key'], 0.0):g}") and self.m.art[0] == st["key"]:
             self.art_key = st["key"]           # art for this track has arrived (or it has none): done
 
     def tick(self):
@@ -325,6 +374,7 @@ class Lyrics:
             self.key = None; return self.show(False)
         if st["key"] != self.key:
             self.key, self.idx = st["key"], None
+            self.load_nudge()
             self.lines = self.cache.get(st["key"], "loading")
             if st["key"] not in self.cache:
                 def load(k=st["key"], s=st):
@@ -337,7 +387,7 @@ class Lyrics:
         if L == "loading" or not L:
             msg = "…" if L == "loading" else "Lyrics aren't available for this song"
             return self.slots([msg if n == self.cur else "" for n in range(self.SLOTS)], None)
-        p = st["pos"] + LEAD
+        p = st["pos"] + LEAD + self.nudge()
         i = max((n for n, (t, _) in enumerate(L) if t <= p), default=-1)
         line = lambda n: (L[n][1] or "♪") if 0 <= n < len(L) else ""
         texts = [line(i - self.cur + n) for n in range(self.SLOTS)]
@@ -352,19 +402,84 @@ class Lyrics:
         step = idx is not None and self.idx is not None and idx == self.idx + 1
         c = self.CFG
         if self.mode == "float":
-            # the new line starts where it was (one line lower, small and dim), then glides up and pops
-            frames = [(36, 15, 150), (24, 17, 185), (15, 18.5, 215), (8, 19.6, 235), (3, 20.4, 248), (1, 20.8, 253), (0, 21, 255)]
+            # the new line starts one line lower and dim, then glides up and lights up (size never changes:
+            # growing it made long lines re-wrap mid-glide)
+            frames = [(36, None, 110), (25, None, 150), (16, None, 190), (9, None, 220), (4, None, 240), (1, None, 250), (0, None, 255)]
         else:
             frames = [(30, None, None), (22, None, None), (15, None, None), (10, None, None), (6, None, None), (3, None, None), (0, None, None)]
         first = frames[0] if step else frames[-1]
-        extra = {"Shift": str(first[0])} | ({"CurSize": str(first[1]), "CurA": str(first[2])} if first[1] else {})
+        extra = {"Shift": str(first[0])} | ({"CurA": str(first[2])} if first[2] else {})
         if self.send(**{f"L{n}": x for n, x in enumerate(texts)}, **extra):
             self.shown, self.idx = sig, idx
             if step:
                 for sh, size, a in frames[1:]:
                     time.sleep(0.024)
-                    v = f'[!SetVariable Shift "{sh}" "{c}"]' + (f'[!SetVariable CurSize "{size}" "{c}"][!SetVariable CurA "{a}" "{c}"]' if size else "")
+                    v = f'[!SetVariable Shift "{sh}" "{c}"]' + (f'[!SetVariable CurA "{a}" "{c}"]' if a else "")
                     bang(v + f'[!UpdateMeter * "{c}"][!UpdateMeter * "{c}"][!Redraw "{c}"]')
+
+class Music:
+    """Feeds the Now Playing widget (Espresso/Music): song, artist, cover, progress, and carries out its buttons.
+    A button click writes 'cmd|n' to cmd.ini (n counts up, so the same button twice still registers)."""
+    CFG = r"Espresso\Music"
+
+    def __init__(self, media, lyrics):
+        self.m, self.ly, self.sent, self.cmd_seen = media, lyrics, None, None
+        self.cmd_file = os.path.join(NP_DIR, "cmd.ini")
+        self.stamp = None
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self):
+        time.sleep(3)
+        try: self.cmd_seen = os.path.getmtime(self.cmd_file)
+        except OSError: pass
+        while True:
+            try:
+                self.tick()
+            except Exception:
+                pass
+            time.sleep(0.25)
+
+    def command(self):
+        try:
+            m = os.path.getmtime(self.cmd_file)
+        except OSError:
+            return
+        if m == self.cmd_seen:
+            return
+        self.cmd_seen = m
+        raw = open(self.cmd_file, "rb").read()
+        txt = raw.decode("utf-16") if raw[:2] == b"\xff\xfe" else raw.decode("utf-8", "ignore")
+        c = re.search(r"Cmd=(\w+)", txt)
+        if c and c[1] in ("toggle", "next", "prev"):
+            self.m.act(c[1])
+            self.sent = None
+
+    def tick(self):
+        self.command()
+        skin = os.path.join(os.path.dirname(self.ly.skin), "..", "Music", "Music.ini")
+        try:   # a rebuilt skin starts with its defaults: send everything again
+            stamp = (os.path.getmtime(skin), user32.FindWindowW("DummyRainWClass", None))
+        except OSError:
+            return
+        if stamp != self.stamp:
+            self.stamp, self.sent = stamp, None
+            self.resend = [time.time() + d for d in (1.2, 2.5, 5)]
+        if getattr(self, "resend", None) and time.time() >= self.resend[0]:
+            self.resend.pop(0); self.sent = None
+        st = self.m.now()
+        if st.get("active") and st.get("title"):
+            title, artist = tidy(st["title"], st["artist"])
+            art = getattr(self.ly, "art_path", "") if self.ly.art_key == st["key"] else ""
+            prog = f"{st['pos'] / st['dur']:.3f}" if st.get("dur") else "0"
+            v = dict(Title=title, Artist=artist or " ", Art=art, Prog=prog, Glyph="\ue769" if st["playing"] else "\ue768")
+        else:
+            v = dict(Title="Nothing playing", Artist="Play something and it shows up here", Art="", Prog="0", Glyph="\ue768")
+        if v == self.sent:
+            return
+        c = self.CFG
+        if bang("".join(f'[!SetVariable {k} "{clean(x)}" "{c}"]' for k, x in v.items()) +
+                f'[!SetOption ArtEmpty Hidden "{1 if v["Art"] else 0}" "{c}"][!UpdateMeter * "{c}"][!Redraw "{c}"]'):
+            self.sent = v
 
 # ----------------------------------------------------------------- dock chip finder (UI Automation)
 class Chip:
@@ -598,7 +713,7 @@ window.addEventListener("pywebviewready",()=>{api=pywebview.api;colors();poll();
 def main():
     import webview
     media = Media()
-    Lyrics(media)
+    Music(media, Lyrics(media))
     chip = Chip()
     pop = Popup(media, chip)
     pop.win = webview.create_window(TITLE, html=HTML, js_api=Api(media, pop), width=CARD_W, height=CARD_H, frameless=True,

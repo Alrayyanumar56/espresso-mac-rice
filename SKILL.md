@@ -113,12 +113,19 @@ R110 G38 B6 ↔ R255 G214 B150).
 ### 11. Themes
 `scripts/theme.py <name>` (or `theme <name>` in PowerShell, or Start-menu "Theme - X" via
 Alt+Space after `theme.py install-shortcuts`) re-tints every coffee-family colour from the
-coffee master assets to the theme hue (themes/themes.json: hue, sat), keeping lightness, and
+coffee master assets to the theme hue (themes/themes.json: hue, sat, vivid, ahue; written by
+scripts/build_themes.py), keeping lightness, and
 re-applies: Seelen CSS (+restart), accent registry, wallpaper (rendered + cached per theme) and
 lock screen, Terminal scheme, prompt/fastfetch, VS Code, Flow theme, ExplorerBlurMica tint,
 Rainmeter skins (regenerated from ~/.config/espresso/shelves.json, then recoloured), RGB script,
 and a Chrome theme folder (manual load). ANSI colour keys are never shifted. Always edit the
 coffee assets, never the live files: the next switch overwrites live copies.
+- **Themes must look different, not just be different numbers.** The coffee palette is only ~40 %
+  saturated, so `sat` alone gives dusty colours: `vivid` lifts mid-tones (accents) to real
+  saturation, and `ahue` gives accents their own hue (dark shades take `hue`, light/mid take
+  `ahue`, as a clean switch: a blended hue passes through muddy in-between colours). Keep themes
+  ≥ ~25° apart or give them a different accent; check with a swatch sheet before shipping.
+  Removed themes map to successors in `_aliases` (theme.resolve) so schedules/shortcuts keep working.
 - PowerShell's `$PROFILE` lives in the *real* Documents folder (often OneDrive) — never assume
   `%USERPROFILE%\Documents`.
 
@@ -177,7 +184,7 @@ tell the user the colour to set in the vendor app. Fix for affected users: vendo
   real one (`1 → 0.99`, 260 ms) or the dock never reveals. While hidden, keep the dock partly in
   place (opacity 0, `translateY(45%)`) — reveal is triggered by the cursor touching it.
 - **Preview close glitch:** live thumbnails are released the moment hiding starts — exit must be a
-  ~70 ms root fade only; no transforms, transparent image backgrounds.
+  short root fade (110 ms) with only a tiny shrink; transparent image backgrounds. Longer feels sluggish.
 - **Per-monitor size:** use `@media (max-resolution: 1.05dppx)` to override
   `--config-item-size` (e.g. 36px) on a 96-dpi secondary screen.
 - Seelen settings enums are PascalCase strings (`"Never"`, `"OnOverlap"`, `"Always"`).
@@ -202,6 +209,19 @@ tell the user the colour to set in the vendor app. Fix for affected users: vendo
 
 - **Restarting Explorer drops Seelen's reserved top-bar space** (work area top goes back to 0, caption
   buttons slide under the bar). After any Explorer restart, restart Seelen UI.
+
+- **Startup speed:** Run-key apps start late and one after another (behind Steam, Docker...), which
+  kept the widgets away ~2 min. Everything Espresso starts goes in one per-user logon task
+  ("Espresso Startup", no admin, priority 4 = normal); the Run key is only the fallback.
+- **Lyrics:** every line must share one size and weight. Growing the current line made long lines
+  re-wrap mid-animation and split. lrclib has many uploads per song (some mistimed): pick by
+  matching length, then the first-line time most uploads agree on. Scroll on the lyrics = nudge.
+- **Template strings:** any skin text block with `{...}` must be an f-string (the lyrics card's clip
+  once shipped as literal `{top}` and showed nothing). gen check: no `{name}` left in any skin.
+- **Cached renders:** wallpapers/thumbnails are cached by name; bump the `-v24`/`v24` suffix in
+  walls.path_for and studio.CACHE whenever palettes change, or users keep old colours.
+- **Artwork gallery:** thumbnails + gallery.json ship in assets/wallpaper/gallery (scripts/build_gallery.py);
+  originals live on the `artwork-1` GitHub release and download on pick. Never stamp credits on images.
 
 ## Undo
 `Documents\espresso-backup\*.reg` (double-click), `*.espresso-bak` next to merged configs,

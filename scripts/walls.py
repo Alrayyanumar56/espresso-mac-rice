@@ -873,11 +873,16 @@ CATEGORY = {**{k: "scene" for k in ("hills", "peaks", "pines", "dunes", "horizon
                                        "galaxy", "lava", "neon")},
             **{k: "graphic" for k in ("arcs", "dots", "prism", "topo", "flow", "sound", "rain", "grain", "mosaic", "seventies")}}
 
+# soft, blurred styles that read as low-res on a big screen: kept working for anyone who picked one, but no longer
+# offered in the gallery or used by rotation
+HIDDEN = {"mesh", "silk", "glass", "nebula", "grain", "bloom", "rain", "flow", "smoke", "dots", "lava", "clouds",
+          "ripple", "ribbons", "orb", "marble"}
+
 def render(theme, style, w, h):
     return FUNCS[style](palette(theme), int(w), int(h))
 
 def path_for(key, style, w, h):
-    return os.path.join(os.path.expanduser("~"), "Pictures", "Wallpapers", "Espresso", f"{key}-{style}-{w}x{h}.jpg")
+    return os.path.join(os.path.expanduser("~"), "Pictures", "Wallpapers", "Espresso", f"{key}-{style}-{w}x{h}-v24.jpg")   # bump with palette changes
 
 def save_for(key, theme, style, w, h):
     out = path_for(key, style, w, h)
