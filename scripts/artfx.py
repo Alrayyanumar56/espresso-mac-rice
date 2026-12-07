@@ -395,11 +395,12 @@ def render(art_id, fx, theme, w, h, log=print):
         tmp = f"{out}.{threading.get_ident()}.tmp"
         im.save(tmp, "JPEG", quality=95, subsampling=0)
         os.replace(tmp, out)
-        for old in os.listdir(ARTWORK):          # keep a few renders per picture, not every slider position
-            p = os.path.join(ARTWORK, old)
-            if old.startswith(art_id + "-") and old.endswith(".jpg") and p != out and os.path.isfile(p):
-                try: os.remove(p)
-                except OSError: pass
+        olds = sorted((p for p in (os.path.join(ARTWORK, f) for f in os.listdir(ARTWORK)
+                                   if f.startswith(art_id + "-") and f.endswith(".jpg"))
+                       if p != out and os.path.isfile(p)), key=os.path.getmtime, reverse=True)
+        for p in olds[3:]:                       # keep the last few renders (lock screen / other screens may use one)
+            try: os.remove(p)
+            except OSError: pass
     return out
 
 def follow_theme(key):

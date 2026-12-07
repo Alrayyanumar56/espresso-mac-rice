@@ -47,6 +47,18 @@ def _espresso_procs():
             res.append((int(pid), cmd))
     return res
 
+def _detached(cmd):
+    """Start another copy of the app fully on its own. It must not inherit this self-unpacking exe's _MEI/_PYI
+    variables: it would run out of the temp folder this exe deletes as it exits, and crash later (that is how
+    the music and top bar helpers died after every update)."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("_MEI", "_PYI"))}
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    flags = 0x00000008 | 0x00000200            # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    try:
+        return subprocess.Popen(cmd, env=env, close_fds=True, creationflags=flags | 0x01000000)   # + out of our job
+    except OSError:
+        return subprocess.Popen(cmd, env=env, close_fds=True, creationflags=flags)
+
 def install_fast():
     """Run by the self-unpacking exe: install (or update) the folder app, then hand over to it. Returns its path,
     or None when there is nothing to install (a dev run, or the fast build itself)."""
@@ -103,7 +115,7 @@ def install_fast():
         try:   # whatever happened, the helpers that were running come back
             run = exe if os.path.exists(exe) else sys.executable
             for flag in (helpers if "helpers" in locals() else []):
-                subprocess.Popen([run, flag], creationflags=0x00000008 | 0x00000200, close_fds=True)   # DETACHED | NEW_GROUP
+                _detached([run, flag])
         except Exception:
             pass
         k32.ReleaseMutex(mutex); k32.CloseHandle(mutex)
@@ -111,7 +123,7 @@ def install_fast():
 if getattr(sys, "frozen", False) and not _is_fast() and "--no-fast" not in sys.argv:
     _fast = install_fast()
     if _fast:
-        subprocess.Popen([_fast] + sys.argv[1:], creationflags=0x00000008 | 0x00000200, close_fds=True)
+        _detached([_fast] + sys.argv[1:])
         sys.exit(0)
 if _is_fast():                                          # tidy up after an update
     for _p in [os.path.join(INSTALL, "_internal.old")] + glob.glob(os.path.join(INSTALL, "Espresso.exe.*")):   # .old, old .bak copies
@@ -164,6 +176,8 @@ def use_artwork(art_id, fx=None, match=None):
     default), the whole theme follows the picture too: bar, dock, widgets and apps in its colours."""
     af = artfx_mod(); st = af.load_state()
     it = af.need(art_id)                              # unknown picture: stop here, with a clear message
+    if fx is not None and af.clean_fx(fx)["colour"] != "original":
+        match = False     # recolouring into the theme and making the theme from the picture undo each other
     if fx is not None:
         st["fx"][art_id] = {k: fx[k] for k in af.DEFAULT if k in fx}
     if match is not None:
@@ -491,7 +505,9 @@ class H(http.server.BaseHTTPRequestHandler):
     def _post(self):
         u = urllib.parse.urlparse(self.path); LAST_PING[0] = time.time()
         if u.path == "/api/theme":
-            key = self._json()["key"]
+            key = theme.resolve(str(self._json().get("key", "")))
+            if key not in theme.THEMES:
+                return self._send(404, {"error": f"No theme called '{key}'"})
             ok = run_job(f"Switching to {theme.THEMES[key]['title']}", lambda: theme.apply(key, background=True))
             return self._send(200 if ok else 409, {"started": ok})
         if u.path == "/api/style":
@@ -868,14 +884,25 @@ def fix_page_position(*_):
         if (wr.left, wr.top, wr.right - wr.left, wr.bottom - wr.top) != (org.x, org.y, cr.right, cr.bottom):
             u.SetWindowPos(child, None, 0, 0, cr.right, cr.bottom, 0x0014)   # NOZORDER | NOACTIVATE
 
-def heal_autostart():
-    """Quietly put back missing startup entries for people who already ran Setup (never asks, never admin)."""
+def heal_autostart(restart_helpers=False):
+    """Quietly put back missing startup entries for people who already ran Setup (never asks, never admin), and
+    restart any background helper (music, top bar, lighting) that should be running but isn't."""
     try:
         import setup_steps
         if os.path.exists(setup_steps.DONE):
             setup_steps.ensure_autostart()
+        if not restart_helpers:   # only Studio does this: helpers starting together would each start the others
+            return
+        running = " ".join(cmd for _, cmd in _espresso_procs())
+        for name, cmd in setup_steps.autostart_entries().items():
+            flag = next((f for f in ("--media", "--topbar", "--rgb") if cmd.endswith(f)), None)
+            if flag and flag not in running:
+                theme.spawn(cmd)
+                print(f"  restarted the {flag[2:]} helper")
     except Exception:
         pass
+
+_HELPER_LOCK = []   # held for the life of a helper process
 
 def main():
     args = sys.argv[1:]
@@ -883,7 +910,13 @@ def main():
         import setup_steps
         return setup_steps.launch_all()
     if args[:1] != ["--theme"] and getattr(sys, "frozen", False):   # only the installed app repairs startup:
-        threading.Thread(target=heal_autostart, daemon=True).start()   # a dev run would point it at the scripts
+        threading.Thread(target=heal_autostart, args=(not args,), daemon=True).start()   # a dev run would point it at the scripts
+    if args[:1] in (["--media"], ["--topbar"], ["--rgb"]):     # one of each helper, however many times it's started
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateMutexW.restype = wintypes.HANDLE
+        _HELPER_LOCK.append(k32.CreateMutexW(None, False, "Local\\Espresso" + args[0]))
+        if ctypes.get_last_error() == 183:                         # ERROR_ALREADY_EXISTS: one is running
+            return
     if args[:1] == ["--rgb"]:
         return daemon("espresso_rgb.py")
     if args[:1] == ["--topbar"]:

@@ -350,7 +350,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
  <label class="sl"><span>Blur <b id="aeblurv"></b></span><input type="range" id="aeblur" min="0" max="100" value="0"></label>
  <label class="sl"><span>Saturation <b id="aesatv"></b></span><input type="range" id="aesat" min="0" max="200" value="100"></label>
  <label class="sl"><span>Vignette <b id="aevigv"></b></span><input type="range" id="aevig" min="0" max="100" value="0"></label>
- <label class="aematch"><input type="checkbox" id="aematch"><span><b>Match my theme to this picture</b><small>Bar, dock, widgets and apps take the picture's colours (the mix picked below). Turn off to keep your current theme.</small></span></label>
+ <label class="aematch"><input type="checkbox" id="aematch"><span><b>Match my theme to this picture</b><small>Bar, dock, widgets and apps take the picture's colours (the mix picked below). Turn off to keep your current theme. Picking Theme colours, Duotone or Mono turns this off, so the picture takes your theme's colours instead.</small></span></label>
  <div class="acts"><button class="btn" id="aeset">Set as wallpaper</button><button class="btn ghost" id="aereset">Reset</button></div>
  <div class="aetheme"><div style="flex:1"><b>Theme from this picture</b><p class="hint" style="margin:2px 0 8px">Your bar, dock, widgets and apps in the picture's own colours, with the picture as the wallpaper. Pick a mix to use it.</p>
   <div class="aesw" id="aesw"></div></div></div>
@@ -491,7 +491,7 @@ let AE=null,aeT=0,aeSeq=0;
 const AEDEF={colour:"original",dim:0,blur:0,sat:100,vignette:0};
 function openArt(a){AE={a,fx:{...AEDEF,...((S.art.fx||{})[a.id]||{})}};
  $("#aeh").textContent=a.title;$("#aeby").textContent="by "+a.artist;
- $("#aecols").replaceChildren(...S.art.colours.map(c=>el("button",{className:"chip",name:c.key,textContent:c.title,onclick:()=>{AE.fx.colour=c.key;aeSync()}})));
+ $("#aecols").replaceChildren(...S.art.colours.map(c=>el("button",{className:"chip",name:c.key,textContent:c.title,onclick:()=>{AE.fx.colour=c.key;if(c.key!=="original"){$("#aematch").checked=false;S.art.match=false;aeLabel()}aeSync()}})));
  $("#aesw").replaceChildren(el("small",{className:"hint",textContent:"Reading the picture's colours…"}));
  api("/artpalette?id="+a.id).then(r=>$("#aesw").replaceChildren(...r.variants.map((v,i)=>{
   const b=el("button",{className:"aevar",title:"Use "+v.name},el("div",{className:"sw"},...v.swatches.map(c=>el("i",{style:"background:"+c}))),
@@ -512,7 +512,9 @@ function aePreview(){const f=AE.fx,seq=++aeSeq,q=new URLSearchParams({id:AE.a.id
 $("#aeclose").onclick=()=>$("#arted").classList.remove("on");
 $("#aereset").onclick=()=>{AE.fx={...AEDEF};aeSync(true)};
 const aeLabel=()=>$("#aeset").textContent=$("#aematch").checked?"Set wallpaper and theme":"Set as wallpaper";
-$("#aematch").onchange=e=>{S.art.match=e.target.checked;aeLabel()};
+$("#aematch").onchange=e=>{S.art.match=e.target.checked;aeLabel();
+ // a theme made from the picture would recolour the picture into its own colours: back to Original
+ if(e.target.checked&&AE&&AE.fx.colour!=="original"){AE.fx.colour="original";aeSync(true)}};
 $("#aeset").onclick=()=>{$("#arted").classList.remove("on");(S.art.fx=S.art.fx||{})[AE.a.id]={...AE.fx};run("/api/artwork",{id:AE.a.id,fx:AE.fx,match:$("#aematch").checked},load)};
 
 function wallMeta(){wallTabs();wallChips();filterWalls();$("#rot").value=S.rotate||"off";$("#wcount").textContent=S.styles.length+" styles · "+S.themes.length+" themes"}
