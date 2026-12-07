@@ -16,7 +16,7 @@ LOCAL = os.environ["LOCALAPPDATA"]
 CACHE = os.path.join(LOCAL, "Espresso", "studio-cache", "v24")   # new folder when theme colours change
 NO_WINDOW = 0x08000000
 
-APP_VERSION = "2.6.1"
+APP_VERSION = "2.6.2"
 INSTALL = os.environ.get("ESPRESSO_INSTALL") or os.path.join(LOCAL, "Espresso")   # override: tests only
 
 # ----------------------------------------------------------------- fast install

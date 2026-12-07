@@ -2120,8 +2120,15 @@ def main():
         print("Rainmeter.ini exists; load the skins from Rainmeter Manage, or rerun with --force-ini")
     else:
         lines = ["[Rainmeter]", "Logging=0", "DisableVersionCheck=1", ""]
+        def slot(sec):
+            # Active=N loads the Nth .ini in the skin's folder (Rainmeter sorts them case-insensitively). Music's
+            # folder also holds cmd.ini (its button file), which sorts first: point at the real skin file.
+            d = os.path.join(SKINS, sec.split("\\", 1)[1])
+            inis = sorted((f for f in os.listdir(d) if f.lower().endswith(".ini")), key=str.lower) if os.path.isdir(d) else []
+            want = os.path.basename(d).lower() + ".ini"
+            return next((i + 1 for i, f in enumerate(inis) if f.lower() == want), 1)
         for sec, ((x, y), on) in layout.items():
-            lines += [f"[{sec}]", f"Active={1 if on else 0}", "AlwaysOnTop=-2", "Draggable=1", "SnapEdges=1",
+            lines += [f"[{sec}]", f"Active={slot(sec) if on else 0}", "AlwaysOnTop=-2", "Draggable=1", "SnapEdges=1",
                       "KeepOnScreen=1", "SavePosition=1", f"WindowX={x}", f"WindowY={y}", ""]
         os.makedirs(os.path.dirname(INI), exist_ok=True)
         open(INI, "w", encoding="utf-16").write("\n".join(lines))
