@@ -24,6 +24,42 @@ TITLE = "Espresso Now Playing"
 CARD_W, CARD_H = 380, 124          # logical size of the dock card
 LEAD = 0.25                        # show each lyric line slightly early (players report position late)
 
+def bar_cfg():
+    """Studio's Bar & dock settings (bar.json)."""
+    try:
+        return json.load(open(os.path.join(os.path.expanduser("~"), ".config", "espresso", "bar.json"), encoding="utf-8"))
+    except Exception:
+        return {}
+
+user32.GetForegroundWindow.restype = W.HWND
+user32.GetWindowLongW.argtypes = [W.HWND, ctypes.c_int]
+user32.GetWindowRect.argtypes = [W.HWND, ctypes.POINTER(W.RECT)]
+user32.GetClassNameW.argtypes = [W.HWND, W.LPWSTR, ctypes.c_int]
+_busy = [0.0, False]
+
+def busy():
+    """True while a full-screen app (a game, a video) is in front. Everything here then backs off, so games get
+    the CPU. Checked at most every 2 seconds."""
+    now = time.time()
+    if now - _busy[0] < 2:
+        return _busy[1]
+    _busy[0], v = now, False
+    try:
+        h = user32.GetForegroundWindow()
+        c = ctypes.create_unicode_buffer(64)
+        if h and user32.GetClassNameW(h, c, 64) and c.value not in ("Progman", "WorkerW", "Shell_TrayWnd"):
+            r = W.RECT(); user32.GetWindowRect(h, ctypes.byref(r))
+            m = monitor_rect(((r.left + r.right) // 2, (r.top + r.bottom) // 2))
+            covers = r.left <= m[0] and r.top <= m[1] and r.right >= m[2] and r.bottom >= m[3]
+            v = covers and (user32.GetWindowLongW(h, -16) & 0x00C00000) != 0x00C00000     # no title bar: full screen
+        if not v:   # Windows' own verdict: 3 = a full-screen Direct3D app (exclusive-mode game), 4 = presenting
+            q = ctypes.c_int(); ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(q))
+            v = q.value in (3, 4)
+    except Exception:
+        v = False
+    _busy[1] = v
+    return v
+
 # ----------------------------------------------------------------- media session (Windows GSMTC)
 class Media:
     def __init__(self):
@@ -365,6 +401,8 @@ class Lyrics:
         time.sleep(3)
         self.place_once()
         while True:
+            if busy():
+                time.sleep(1); continue
             try:
                 self.tick()
             except Exception:
@@ -474,6 +512,8 @@ class Music:
         try: self.cmd_seen = os.path.getmtime(self.cmd_file)
         except OSError: pass
         while True:
+            if busy():
+                time.sleep(1); continue
             try:
                 self.tick()
             except Exception:
@@ -558,10 +598,10 @@ class Glass:
 
     def mode(self):
         try:
-            v = json.load(open(os.path.join(os.path.expanduser("~"), ".config", "espresso", "bar.json"), encoding="utf-8")).get("blur", "blur")
+            v = json.load(open(os.path.join(os.path.expanduser("~"), ".config", "espresso", "bar.json"), encoding="utf-8")).get("blur", "off")
         except Exception:
-            v = "blur"
-        return v if v in ("off", "blur", "acrylic") else "blur"
+            v = "off"
+        return v if v in ("off", "blur", "acrylic") else "off"
 
     def tick(self):
         try:
@@ -605,40 +645,135 @@ class Glass:
         user32.SetWindowCompositionAttribute(h, ctypes.byref(data))
         self.done[h] = key
 
-# ----------------------------------------------------------------- dock chip finder (UI Automation)
+# ----------------------------------------------------------------- dock watcher (UI Automation)
 class Chip:
-    """Finds Seelen UI's dock media chip: a wide button in a 'Dock/Taskbar' window with a song title in it."""
+    """Watches Seelen UI's dock: where the music chip is (a wide button with a song title in it) and where every
+    icon is (for the hover tick). Reading the dock costs CPU in both apps, so it only happens while the cursor is
+    near the bottom of a dock window: a cheap check of one icon says whether the dock is out, and only then is
+    the whole dock read again (at most twice a second)."""
+    HOT = 110                       # logical px above the bottom of the dock window where the dock can be
+
     def __init__(self):
         import clr
+        from System import IntPtr
         for asm in ("UIAutomationTypes", "UIAutomationClient"):   # WPF assemblies need their full name
             clr.AddReference(f"{asm}, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35")
         from System.Windows.Automation import AutomationElement as AE, TreeScope, PropertyCondition, ControlType
-        self.AE, self.TS, self.PC, self.CT = AE, TreeScope, PropertyCondition, ControlType
+        self.AE, self.TS, self.PC, self.CT, self.Ptr = AE, TreeScope, PropertyCondition, ControlType, IntPtr
         self.chips = []          # [(rect, [button rects])]
+        self.items = []          # icon rects, left to right (dock out only)
+        self.docks, self.probe = [], {}      # [(hwnd, rect)], hwnd -> (a cached icon element, time of last full read)
         threading.Thread(target=self._run, daemon=True).start()
 
-    def _run(self):
-        while True:
-            try:
-                self.chips = self.find()
-            except Exception:
-                self.chips = []
-            time.sleep(1.5)
-
-    def find(self):
-        AE, TS, PC, CT = self.AE, self.TS, self.PC, self.CT
+    def dock_windows(self):
         out = []
-        for d in AE.RootElement.FindAll(TS.Children, PC(AE.NameProperty, "Dock/Taskbar")):
-            for b in d.FindAll(TS.Descendants, PC(AE.ControlTypeProperty, CT.Button)):
-                r = b.Current.BoundingRectangle
-                if b.Current.IsOffscreen or r.Height < 16 or r.Width < r.Height * 2.2:   # hidden dock: skip
-                    continue
-                if b.FindFirst(TS.Descendants, PC(AE.ControlTypeProperty, CT.Text)) is None:
-                    continue
-                inner = [x.Current.BoundingRectangle for x in b.FindAll(TS.Descendants, PC(AE.ControlTypeProperty, CT.Button))]
-                rect = lambda q: (int(q.X), int(q.Y), int(q.X + q.Width), int(q.Y + q.Height))
-                out.append((rect(r), [rect(q) for q in inner]))
+        @ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)          # the prototype EnumWindows.argtypes was given
+        def cb(h, _):
+            t = ctypes.create_unicode_buffer(32); user32.GetWindowTextW(h, t, 32)
+            if t.value == "Dock/Taskbar" and user32.IsWindowVisible(h):
+                r = W.RECT(); user32.GetWindowRect(h, ctypes.byref(r)); out.append((h, (r.left, r.top, r.right, r.bottom)))
+            return True
+        user32.EnumWindows(cb, 0)
         return out
+
+    def near(self, pt):
+        for h, r in self.docks:
+            hot = round(self.HOT * scale_at(pt))
+            if inside(pt, (r[0], max(r[1], r[3] - hot), r[2], r[3])):
+                return h
+        return None
+
+    def _run(self):
+        listed = 0.0
+        while True:
+            pause = 0.15
+            try:
+                if time.time() - listed > 3:
+                    self.docks, listed = self.dock_windows(), time.time()
+                h = None if busy() else self.near(cursor())
+                if h is None:
+                    self.chips, self.items, pause = [], [], 0.2
+                elif not self.out(h):
+                    self.chips, self.items = [], []
+                else:
+                    el, when = self.probe.get(h, (None, 0))
+                    if time.time() - when > 0.5:
+                        self.chips, self.items = self.find(h)
+                    pause = 0.1
+            except Exception:
+                self.chips, self.items, self.probe = [], [], {}
+            time.sleep(pause)
+
+    def out(self, h):
+        """Is this dock showing? One property read on a remembered icon (a full read when there is none yet)."""
+        el = self.probe.get(h, (None, 0))[0]
+        if el is not None:
+            try:
+                return not el.Current.IsOffscreen
+            except Exception:
+                self.probe.pop(h, None)
+        self.find(h)
+        return self.probe.get(h, (None, 0))[0] is not None and bool(self.items)
+
+    def find(self, h):
+        AE, TS, PC, CT = self.AE, self.TS, self.PC, self.CT
+        rect = lambda q: (int(q.X), int(q.Y), int(q.X + q.Width), int(q.Y + q.Height))
+        chips, items, first = [], [], None
+        d = AE.FromHandle(self.Ptr(int(h)))
+        for b in d.FindAll(TS.Descendants, PC(AE.ControlTypeProperty, CT.Button)):
+            first = first or b
+            r = b.Current.BoundingRectangle
+            if b.Current.IsOffscreen or r.Height < 16:          # hidden dock
+                continue
+            if r.Width >= r.Height * 2.2 and b.FindFirst(TS.Descendants, PC(AE.ControlTypeProperty, CT.Text)) is not None:
+                inner = [x.Current.BoundingRectangle for x in b.FindAll(TS.Descendants, PC(AE.ControlTypeProperty, CT.Button))]
+                chips.append((rect(r), [rect(q) for q in inner]))
+            elif r.Width >= r.Height * 0.6 and rect(r) not in items:     # an icon (not a separator; no doubles)
+                items.append(rect(r))
+        self.probe[h] = (first, time.time())
+        self.items = sorted(items)
+        return chips, self.items
+
+# ----------------------------------------------------------------- hover tick
+TICK = os.path.join(NP_DIR, "tick-v1.wav")
+
+def make_tick():
+    """A soft, short 'tick' (synthesised once: a damped 2.6 kHz ping with a little click on top)."""
+    if os.path.exists(TICK):
+        return TICK
+    import math, struct, wave, random
+    rate, n = 44100, int(44100 * 0.035)
+    rnd = random.Random(7)
+    frames = []
+    for i in range(n):
+        t = i / rate
+        v = math.sin(2 * math.pi * 2600 * t) * math.exp(-t * 190) * 0.55 + (rnd.random() * 2 - 1) * math.exp(-t * 900) * 0.25
+        frames.append(struct.pack("<h", int(max(-1, min(1, v)) * 32767 * 0.32)))
+    os.makedirs(NP_DIR, exist_ok=True)
+    with wave.open(TICK + ".tmp", "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(b"".join(frames))
+    os.replace(TICK + ".tmp", TICK)
+    return TICK
+
+class Tick:
+    """Plays the tick when the cursor moves onto another dock icon (Bar & dock page: 'Hover sound')."""
+    def __init__(self, chip):
+        self.chip, self.last, self.on, self.read = chip, None, True, 0.0
+        try:
+            make_tick()
+        except Exception:
+            self.on = False
+
+    def update(self, pt):
+        if time.time() - self.read > 2:
+            self.read = time.time()
+            self.on = bar_cfg().get("sound", True) is not False and os.path.exists(TICK)
+        items = self.chip.items
+        key = next((i for i, r in enumerate(items) if r[0] <= pt[0] < r[2] and r[1] - 12 <= pt[1] < r[3] + 6), None)
+        if key is not None and key != self.last and self.on:
+            import winsound
+            winsound.PlaySound(TICK, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+        self.last = key
 
 # ----------------------------------------------------------------- dock card window
 def inside(pt, r, pad=0):
@@ -698,6 +833,8 @@ class Popup:
                 user32.SetWindowLongW(self.hwnd, GWL_EXSTYLE, (user32.GetWindowLongW(self.hwnd, GWL_EXSTYLE) | 0x80) & ~0x40000)
                 pref = ctypes.c_int(2)
                 ctypes.windll.dwmapi.DwmSetWindowAttribute(self.hwnd, 33, ctypes.byref(pref), 4)
+                none = ctypes.c_uint(0xFFFFFFFE)        # DWMWA_BORDER_COLOR = none: no grey rim around the corners
+                ctypes.windll.dwmapi.DwmSetWindowAttribute(self.hwnd, 34, ctypes.byref(none), 4)
         cx = (chip_rect[0] + chip_rect[2]) // 2
         s = scale_at((cx, chip_rect[1]))
         w, h = round(CARD_W * s), round(CARD_H * s)
@@ -720,18 +857,25 @@ class Popup:
     def hide(self):
         if self.visible:
             self.win.hide()
+            try:
+                self.win.evaluate_js("window.closing && closing()")
+            except Exception:
+                pass
         self.visible = False
 
     def loop(self):
         hover_since, last_in, was_down, n = None, 0, False, 0
+        tick = Tick(self.chip)
         while True:
-            time.sleep(1 / 30)
+            # 60 checks a second while the dock is out (smooth tick and card), 5 a second otherwise
+            time.sleep(1 / 60 if (self.chip.items or self.visible) else 0.2)
             n += 1
             pt = cursor()
+            tick.update(pt)
             down = bool(user32.GetAsyncKeyState(0x01) & 0x8000)
             pressed, was_down = down and not was_down, down
             hit = next(((r, b) for r, b in self.chip.chips if inside(pt, r)), None)
-            if self.visible and n % 8 == 0:
+            if self.visible and n % 15 == 0:
                 self.topmost()
             if hit:
                 rect, buttons = hit
@@ -742,7 +886,7 @@ class Popup:
                     hover_since = time.time() + 3            # don't pop the card straight back up
                     continue
                 hover_since = hover_since or time.time()
-                if not self.visible and time.time() - hover_since > 0.3:
+                if not self.visible and time.time() - hover_since > 0.12:
                     self.show(rect)
                 last_in = time.time()
                 continue
@@ -809,9 +953,12 @@ const $=s=>document.querySelector(s), PLAY="M7 4.5v15l13-7.5z", PAUSE="M6 4.5h4.
 let st={active:false}, t0=0, artKey=null, dragging=false, dragPos=0, api=null;
 const fmt=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,"0");return h?`${h}:${String(m).padStart(2,"0")}:${x}`:`${m}:${x}`};
 function pos(){return dragging?dragPos:Math.min(st.dur||0,st.pos+(st.playing?(performance.now()-t0)/1000:0))}
+let shown=true, drawing=false;
 function draw(){
+ if(!shown){drawing=false;return}
  if(st.active){const p=pos(),f=st.dur?p/st.dur*100:0;$(".f").style.width=f+"%";$(".k").style.left=f+"%";$("#cur").textContent=fmt(p)}
  requestAnimationFrame(draw)}
+function startDraw(){if(!drawing){drawing=true;requestAnimationFrame(draw)}}
 async function poll(){
  try{const s=await api.state();st=s;t0=performance.now();
   document.body.classList.toggle("none",!s.active);
@@ -820,9 +967,10 @@ async function poll(){
    $("#bar").classList.toggle("off",!s.can_seek);$("#next").disabled=!s.can_next;$("#prev").disabled=!s.can_prev;
    if(s.key!==artKey){artKey=s.key;const a=await api.art(),u=a?`url("${a}")`:"none";$("#art").style.backgroundImage=u;$("#bg").style.backgroundImage=u}}
  }catch(e){}
- setTimeout(poll,document.hidden?1500:400)}
+ if(shown)setTimeout(poll,400)}
 async function colors(){try{const c=await api.colors();for(const k in c)document.documentElement.style.setProperty("--"+k,c[k])}catch(e){}}
-window.opening=()=>{api=api||(window.pywebview&&pywebview.api);if(!api)return;colors();const w=$("#wrap");w.classList.add("in");setTimeout(()=>w.classList.remove("in"),30);poll()};
+window.opening=()=>{api=api||(window.pywebview&&pywebview.api);if(!api)return;const was=shown;shown=true;colors();const w=$("#wrap");w.classList.add("in");setTimeout(()=>w.classList.remove("in"),30);startDraw();if(!was)poll()};
+window.closing=()=>{shown=false};   // hidden: no animation frames, no polling (saves CPU all day)
 const bar=$("#bar");
 function at(e){const r=bar.getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*(st.dur||0)}
 bar.addEventListener("pointerdown",e=>{if(!st.can_seek)return;dragging=true;bar.classList.add("drag");bar.setPointerCapture(e.pointerId);dragPos=at(e)});
@@ -831,7 +979,7 @@ bar.addEventListener("pointerup",async e=>{if(!dragging)return;dragPos=at(e);st.
 $("#pp").onclick=async()=>{st.playing=!st.playing;st.pos=pos();t0=performance.now();$("#ppi").setAttribute("d",st.playing?PAUSE:PLAY);await api.toggle()};
 $("#next").onclick=()=>api.next();$("#prev").onclick=()=>api.prev();
 $("#art").onclick=$("#meta").onclick=()=>api.open();
-window.addEventListener("pywebviewready",()=>{api=pywebview.api;colors();poll();requestAnimationFrame(draw);$("#wrap").classList.remove("in")});
+window.addEventListener("pywebviewready",()=>{api=pywebview.api;colors();poll();startDraw();$("#wrap").classList.remove("in");shown=false});
 </script></body></html>"""
 
 def main():

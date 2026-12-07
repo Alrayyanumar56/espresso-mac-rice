@@ -6,13 +6,13 @@
   --mac-open: cubic-bezier(0.16, 1, 0.3, 1);
   --mac-close: cubic-bezier(0.45, 0, 0.55, 1);
   opacity: 1 !important;
-  transition: opacity 240ms var(--mac-open) !important;
+  transition: opacity 120ms var(--mac-open) !important;
 }
 /* the window itself must reach opacity 0, or Seelen leaves an invisible preview
    window over the dock that swallows the cursor (breaks dock auto-hide reveal) */
 :root[data-widget-hidden] {
   opacity: 0 !important;
-  transition: opacity 110ms var(--mac-close) !important;
+  transition: opacity 70ms var(--mac-close) !important;
 }
 
 .weg-item-preview-container {
@@ -23,12 +23,12 @@
   transform-origin: 50% 100%;
   opacity: 1;
   transform: none;
-  transition: opacity 240ms var(--mac-open), transform 320ms var(--mac-open);
+  transition: opacity 120ms var(--mac-open), transform 180ms var(--mac-open);
   @starting-style { opacity: 0; transform: translateY(12px) scale(0.92); }
 }
 :root[data-widget-hidden] .weg-item-preview-container {
   transform: translateY(4px) scale(0.97);   /* fade comes from :root: no double fade */
-  transition: transform 110ms var(--mac-close);
+  transition: transform 70ms var(--mac-close);
   pointer-events: none;
 }
 /* live thumbnails are released the moment closing starts: show dark glass there
@@ -49,7 +49,7 @@
   border-radius: 13px !important;
   transform: translateZ(0);
   transition: background-color 140ms var(--snap), box-shadow 140ms var(--snap), transform 300ms var(--mac-open);
-  animation: preview-item-in 340ms var(--mac-open) both;
+  animation: preview-item-in 160ms var(--mac-open) both;
 }
 .weg-item-preview:nth-child(2) { animation-delay: 30ms; }
 .weg-item-preview:nth-child(3) { animation-delay: 60ms; }

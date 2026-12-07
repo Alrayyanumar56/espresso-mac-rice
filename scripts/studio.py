@@ -11,6 +11,11 @@ import base64, colorsys, contextlib, glob, hashlib, http.server, io, json, os, r
 import subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request, webbrowser, winreg, ctypes  # noqa: F401
 from ctypes import wintypes  # noqa: F401
 
+for _s in (sys.stdout, sys.stderr):   # output sent to a file or pipe defaults to the ANSI code page, which has no ✓:
+    try:                              # every theme step then "failed" on its own progress print
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 HOME = os.path.expanduser("~")
 LOCAL = os.environ["LOCALAPPDATA"]
 CACHE = os.path.join(LOCAL, "Espresso", "studio-cache", "v24")   # new folder when theme colours change
@@ -825,16 +830,43 @@ def focus_running_studio():
     u.SetForegroundWindow(wintypes.HWND(h))
     return True
 
+STUDIO_HWND = [None]
+
 def remember_window():
     for _ in range(40):
         ws = _studio_windows(os.getpid())
         if ws:
+            STUDIO_HWND[0] = ws[0]
             try:
                 os.makedirs(INSTALL, exist_ok=True); open(HWND_FILE, "w").write(str(ws[0]))
             except OSError:
                 pass
             return
         time.sleep(0.25)
+
+def fix_page_position(*_):
+    """After a minimise, WinForms leaves the page at Windows' off-screen 'minimised' spot (-32000), so the restored
+    window shows only its dark background. Put the page back over the window's client area."""
+    h = STUDIO_HWND[0]
+    if not h:
+        return
+    u = ctypes.WinDLL("user32")
+    u.GetWindow.restype = wintypes.HWND
+    u.GetWindow.argtypes = [wintypes.HWND, ctypes.c_uint]
+    u.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+    for wait in (0.05, 0.3, 1.0):           # WinForms lays out a moment after the restore
+        time.sleep(wait)
+        if u.IsIconic(wintypes.HWND(h)):
+            return
+        child = u.GetWindow(wintypes.HWND(h), 5)          # GW_CHILD: the WebView2 control
+        if not child:
+            return
+        cr, wr = wintypes.RECT(), wintypes.RECT()
+        ctypes.windll.user32.GetClientRect(wintypes.HWND(h), ctypes.byref(cr))
+        org = wintypes.POINT(0, 0); ctypes.windll.user32.ClientToScreen(wintypes.HWND(h), ctypes.byref(org))
+        ctypes.windll.user32.GetWindowRect(child, ctypes.byref(wr))
+        if (wr.left, wr.top, wr.right - wr.left, wr.bottom - wr.top) != (org.x, org.y, cr.right, cr.bottom):
+            u.SetWindowPos(child, None, 0, 0, cr.right, cr.bottom, 0x0014)   # NOZORDER | NOACTIVATE
 
 def heal_autostart():
     """Quietly put back missing startup entries for people who already ran Setup (never asks, never admin)."""
@@ -875,7 +907,10 @@ def main():
     url = f"http://127.0.0.1:{port}/?t={TOKEN}"
     try:
         import webview
-        webview.create_window("Espresso", url, width=1240, height=840, min_size=(900, 640), background_color="#120C09")
+        win = webview.create_window("Espresso", url, width=1240, height=840, min_size=(900, 640), background_color="#120C09")
+        win.events.restored += fix_page_position
+        win.events.maximized += fix_page_position
+        win.events.shown += lambda: threading.Thread(target=fix_page_position, daemon=True).start()
         webview.start(remember_window, gui="edgechromium", private_mode=False,
                       storage_path=os.path.join(LOCAL, "Espresso", "webview"))
     except Exception:

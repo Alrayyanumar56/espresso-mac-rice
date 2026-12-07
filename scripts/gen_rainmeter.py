@@ -60,8 +60,6 @@ Body=90 | 255,248,238,30 ; 0.0 | 28,20,16,{a1} ; 0.42 | 20,14,11,{a2} ; 1.0
 Rim=125 | 255,255,255,150 ; 0.0 | 255,250,240,46 ; 0.22 | 255,250,240,10 ; 0.55 | 255,250,240,26 ; 0.8 | 255,255,255,95 ; 1.0
 Shape2=Rectangle 2,2,{w - 4},{h - 4},{max(2, r - 2)} | Fill Color 0,0,0,0 | StrokeWidth 1 | Stroke LinearGradient Inner
 Inner=90 | 255,255,255,46 ; 0.0 | 255,255,255,0 ; 0.18 | 255,255,255,0 ; 0.85 | 255,255,255,14 ; 1.0
-Shape3=Rectangle 3,3,{w - 6},{max(4, round(h * 0.42))},{max(2, r - 3)} | Fill LinearGradient Sheen | StrokeWidth 0
-Sheen=90 | 255,255,255,20 ; 0.0 | 255,255,255,0 ; 1.0
 """
 
 VARIABLES = """[Variables]

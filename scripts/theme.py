@@ -432,10 +432,11 @@ def wall_is_bright(path=None):
         return False
 
 def legible(text):
-    """Widget text on a light wallpaper: deeper, wider shadows behind every line."""
-    text = re.sub(r"(InlineSetting\d*=Shadow \| [-\d.]+ \| [-\d.]+ \| )([\d.]+)( \| 0,0,0,)\d+",
-                  lambda m: f"{m[1]}{max(float(m[2]), 8):g}{m[3]}215", text)
-    return re.sub(r"FontEffectColor=0,0,0,\d+", "FontEffectColor=0,0,0,235", text)
+    """Widget text on a light wallpaper: a slightly deeper, still soft shadow behind every line. (It used to be
+    a wide, nearly black smudge that read as a dark box behind the date.)"""
+    text = re.sub(r"(InlineSetting\d*=Shadow \| [-\d.]+ \| [-\d.]+ \| )([\d.]+)( \| 0,0,0,)(\d+)",
+                  lambda m: f"{m[1]}{min(max(float(m[2]), 4), 6):g}{m[3]}{min(max(int(m[4]), 110), 140)}", text)
+    return re.sub(r"FontEffectColor=0,0,0,\d+", "FontEffectColor=0,0,0,150", text)
 
 def reshade(key=None):
     """After a wallpaper-only change: rebuild the widgets if the wallpaper went from dark to light or back."""

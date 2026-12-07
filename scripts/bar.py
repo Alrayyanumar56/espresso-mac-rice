@@ -29,7 +29,8 @@ DEFAULT = {
     "media": "glass",       # glass | art | compact | hidden   (the now playing chip)
     "look": "glass",        # glass | solid | clear            (the dock's background)
     "dots": True,           # open-app dots under icons
-    "blur": "blur",         # off | blur | acrylic         (real blur behind glass widgets)
+    "sound": True,          # a soft tick when the cursor moves onto another dock icon (media.py plays it)
+    "blur": "off",          # off | blur | acrylic         (real blur behind glass widgets: square edges, GPU cost)
     "glass": "balanced",    # clear | balanced | dark       (how see-through widget glass is)
 }
 
@@ -52,7 +53,7 @@ def clean(cfg):
                 out[k] = max(RANGES[k][0], min(RANGES[k][1], int(v)))
             except (TypeError, ValueError):
                 pass
-        elif k in ("titles", "dots", "topbar", "dock"):
+        elif k in ("titles", "dots", "topbar", "dock", "sound"):
             out[k] = bool(v)
     return out
 

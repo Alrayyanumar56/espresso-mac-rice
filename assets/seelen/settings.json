@@ -5,6 +5,6 @@
     "@seelen/window-manager": { "enabled": false },
     "@seelen/wallpaper-manager": { "enabled": false },
     "@seelen/fancy-toolbar": { "enabled": true, "hideMode": "Never" },
-    "@seelen/weg": { "enabled": true, "hideMode": "Always", "delayToShow": 250, "delayToHide": 300 }
+    "@seelen/weg": { "enabled": true, "hideMode": "Always", "delayToShow": 120, "delayToHide": 250 }
   }
 }
