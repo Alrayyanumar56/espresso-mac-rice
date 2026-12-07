@@ -9,7 +9,7 @@
 - follow_theme(key): when the current wallpaper is a recoloured artwork, re-render it for a new theme.
 Settings live in ~/.config/espresso/artwork.json: {"current": id, "fx": {id: {...}}}.
 """
-import colorsys, hashlib, json, os, shutil, sys, urllib.request
+import colorsys, hashlib, json, os, shutil, sys, threading, urllib.request
 import numpy as np
 from PIL import Image, ImageFilter
 
@@ -69,20 +69,60 @@ def fx_for(art_id, s=None):
     s = s or load_state()
     return {**DEFAULT, **(s["fx"].get(art_id) or {})}
 
-def original(art_id, log=print):
-    """The 8K original, downloaded once from the artwork release."""
+class UnknownPicture(ValueError):
+    pass
+
+def need(art_id):
+    """The gallery entry, or a clear error (not a crash further down)."""
     it = item(art_id)
     if not it:
-        raise SystemExit("unknown picture")
+        raise UnknownPicture(f"'{art_id}' isn't in the artwork gallery")
+    return it
+
+_DL = {}                     # one download per picture at a time (the editor and Set can ask together)
+_DL_LOCK = threading.Lock()
+
+def original(art_id, log=print):
+    """The 8K original, downloaded once from the artwork release (checked against its known size)."""
+    it = need(art_id)
     src = os.path.join(ARTWORK, "originals", it["file"])
-    if not os.path.exists(src):
-        os.makedirs(os.path.dirname(src), exist_ok=True)
-        log(f"  · Downloading {it['title']} by {it['artist']} ({it['bytes'] / 1e6:.0f} MB)")
-        req = urllib.request.Request(gallery()["base_url"] + it["file"], headers={"User-Agent": "Espresso"})
-        with urllib.request.urlopen(req, timeout=90) as r, open(src + ".part", "wb") as f:
-            shutil.copyfileobj(r, f)
-        os.replace(src + ".part", src)
+    with _DL_LOCK:
+        lock = _DL.setdefault(art_id, threading.Lock())
+    with lock:
+        if os.path.exists(src) and it.get("bytes") and os.path.getsize(src) != it["bytes"]:
+            os.remove(src)                    # a cut-off download from an older version
+        if not os.path.exists(src):
+            os.makedirs(os.path.dirname(src), exist_ok=True)
+            log(f"  · Downloading {it['title']} by {it['artist']} ({it['bytes'] / 1e6:.0f} MB)")
+            part = f"{src}.{os.getpid()}.{threading.get_ident()}.part"
+            req = urllib.request.Request(gallery()["base_url"] + it["file"], headers={"User-Agent": "Espresso"})
+            try:
+                with urllib.request.urlopen(req, timeout=90) as r, open(part, "wb") as f:
+                    shutil.copyfileobj(r, f)
+                if it.get("bytes") and os.path.getsize(part) != it["bytes"]:
+                    raise OSError("the download was cut off: check your connection and try again")
+                os.replace(part, src)
+            except Exception as e:
+                try: os.remove(part)
+                except OSError: pass
+                if isinstance(e, OSError) and not isinstance(e, urllib.error.HTTPError) and "cut off" not in str(e):
+                    raise OSError(f"couldn't download {it['title']} (are you online?): {e}") from e
+                raise
     return src
+
+def tidy_downloads():
+    """Leftovers of downloads that never finished."""
+    d = os.path.join(ARTWORK, "originals")
+    for f in os.listdir(d) if os.path.isdir(d) else []:
+        if f.endswith(".part"):
+            try: os.remove(os.path.join(d, f))
+            except OSError: pass
+
+def look(art_id):
+    """What a picture looks like on a 16:9 screen, small: the bundled thumbnail (same centre crop as the
+    wallpaper). Palettes and themes come from this, so they're instant and never wait for a download."""
+    need(art_id)
+    return Image.open(os.path.join(GALLERY_DIR, "thumbs", art_id + ".jpg")).convert("RGB")
 
 def fit(im, w, h):
     """Crop to the w:h shape around the centre, then resize to exactly w x h."""
@@ -102,11 +142,15 @@ def base(art_id, w, h, log=print):
         if im.format == "JPEG":   # decode the 8K original straight at 1/2 or 1/4 size: ~10x faster, a fraction of the RAM
             k = max(w / im.size[0], h / im.size[1])            # the scale that still covers w x h
             im.draft("RGB", (int(im.size[0] * k) + 1, int(im.size[1] * k) + 1))
-        im = im.convert("RGB")
+        if im.mode not in ("RGB", "RGBA", "L", "LA"):
+            im = im.convert("RGBA")
         f = int(min(im.size[0] / w, im.size[1] / h))          # shrink by a whole factor first (fast box filter),
         if f >= 2:                                              # then the fine LANCZOS pass works on far fewer pixels
-            im = im.reduce(f)
-        fit(im, w, h).save(p, quality=96, subsampling=0)
+            im = im.reduce(f)                                   # (before convert: an 8K RGBA copy is ~240 MB)
+        im = im.convert("RGB")
+        tmp = f"{p}.{threading.get_ident()}.tmp"
+        fit(im, w, h).save(tmp, "JPEG", quality=96, subsampling=0)
+        os.replace(tmp, p)
     return Image.open(p).convert("RGB")
 
 def preview_base(art_id):
@@ -348,7 +392,9 @@ def render(art_id, fx, theme, w, h, log=print):
         im = base(art_id, w, h, log)
         if fx != DEFAULT:
             im = apply(im, fx, theme)
-        im.save(out, quality=95, subsampling=0)
+        tmp = f"{out}.{threading.get_ident()}.tmp"
+        im.save(tmp, "JPEG", quality=95, subsampling=0)
+        os.replace(tmp, out)
         for old in os.listdir(ARTWORK):          # keep a few renders per picture, not every slider position
             p = os.path.join(ARTWORK, old)
             if old.startswith(art_id + "-") and old.endswith(".jpg") and p != out and os.path.isfile(p):
@@ -361,7 +407,7 @@ def follow_theme(key):
     tm = _theme_mod()
     s = load_state()
     cur = s.get("current")
-    if not cur or not tm or not tm.current_style().startswith("custom:") or "\\Artwork\\" not in tm.current_style():
+    if not cur or not item(cur) or not tm or not tm.current_style().startswith("custom:") or "\\Artwork\\" not in tm.current_style():
         return None
     fx = fx_for(cur, s)
     if fx["colour"] == "original":

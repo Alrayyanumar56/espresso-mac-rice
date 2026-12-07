@@ -17,7 +17,7 @@ try:  # physical pixels everywhere (cursor, UI Automation, window positions); mu
 except Exception:
     pass
 
-user32, shcore, kernel32 = ctypes.windll.user32, ctypes.windll.shcore, ctypes.windll.kernel32
+user32, shcore, kernel32 = ctypes.WinDLL("user32"), ctypes.windll.shcore, ctypes.windll.kernel32   # own user32: its argtypes stay here
 LOCAL, APPDATA = os.environ["LOCALAPPDATA"], os.environ["APPDATA"]
 NP_DIR = os.path.join(LOCAL, "Espresso", "nowplaying")
 TITLE = "Espresso Now Playing"

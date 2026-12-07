@@ -16,7 +16,7 @@ LOCAL = os.environ["LOCALAPPDATA"]
 CACHE = os.path.join(LOCAL, "Espresso", "studio-cache", "v24")   # new folder when theme colours change
 NO_WINDOW = 0x08000000
 
-APP_VERSION = "2.6.0"
+APP_VERSION = "2.6.1"
 INSTALL = os.environ.get("ESPRESSO_INSTALL") or os.path.join(LOCAL, "Espresso")   # override: tests only
 
 # ----------------------------------------------------------------- fast install
@@ -158,7 +158,7 @@ def use_artwork(art_id, fx=None, match=None):
     """Set an artwork picture as the wallpaper, with its effects (saved per picture). With 'match' on (the
     default), the whole theme follows the picture too: bar, dock, widgets and apps in its colours."""
     af = artfx_mod(); st = af.load_state()
-    af.item(art_id)                                   # unknown picture: stop here
+    it = af.need(art_id)                              # unknown picture: stop here, with a clear message
     if fx is not None:
         st["fx"][art_id] = {k: fx[k] for k in af.DEFAULT if k in fx}
     if match is not None:
@@ -170,20 +170,17 @@ def use_artwork(art_id, fx=None, match=None):
     out = af.render(art_id, af.fx_for(art_id, st), theme.THEMES[current_theme()], w, h)
     theme.write(theme.STYLE_STATE, "custom:" + out)
     theme.set_wallpaper(out)
-    it = af.item(art_id)
     print(f"  \u2713 Wallpaper: {it['title']} by {it['artist']}")
+    if theme.reshade():
+        print("  \u2713 Widgets: shadows adjusted to the picture")
 
 def art_theme(art_id, variant=0):
     """Make (or refresh) a theme from a picture's colours, with the picture as its wallpaper, and switch to it.
     variant picks one of artfx.theme_variants (0 = the signature mix)."""
     af = artfx_mod()
     from PIL import Image
-    it = af.item(art_id)
-    try:
-        img = af.base(art_id, 960, 540)            # the part that shows on a screen, not the whole square original
-    except Exception:
-        img = af.preview_base(art_id)
-    vs = af.theme_variants(img, it["title"])
+    it = af.need(art_id)
+    vs = af.theme_variants(af.look(art_id), it["title"])   # same colours the editor showed (no download needed)
     variant = max(0, min(int(variant), len(vs) - 1))
     name, _, t = vs[variant]
     t = dict(t, title=it["title"] if name == "Signature" else f"{it['title']} · {name}")
@@ -232,7 +229,7 @@ def run_job(title, fn):
         try:
             with contextlib.redirect_stdout(_Log()):
                 fn()
-        except Exception as e:
+        except (Exception, SystemExit) as e:          # SystemExit: theme.apply's "unknown theme"
             JOB["log"].append(f"Error: {e}")
         finally:
             JOB["busy"] = False
@@ -273,6 +270,8 @@ def thumb(key, style, w=480):
 def prewarm():
     """In the background: every preview, then each theme's own wallpaper at screen size, so switching is instant."""
     time.sleep(2)
+    try: artfx_mod().tidy_downloads()
+    except Exception: pass
     wm = walls_mod()
     try:
         for k in [k for k in theme.THEMES if not k.startswith("_")]:
@@ -453,10 +452,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 return self._send(500, {"error": str(e)})
         if u.path == "/artpalette":  # the theme a picture would make, as swatches
             af = artfx_mod(); art = re.sub(r"[^a-z0-9-]", "", q.get("id", ""))
-            try:
-                img = af.base(art, 960, 540)
-            except (Exception, SystemExit):
-                img = af.preview_base(art)
+            img = af.look(art)                     # instant: the editor never waits for the 8K download
             sw = lambda t: ["#" + theme.Tint(t).hex6(h) for h in ("1A120E", "4E3424", "A47B55", "C8A27A", "EADBC8")]
             vs = af.theme_variants(img)
             return self._send(200, {"swatches": sw(vs[0][2]), "variants": [{"name": n, "note": d, "swatches": sw(t)} for n, d, t in vs],
@@ -499,6 +495,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 theme.write(theme.STYLE_STATE, style)
                 out = theme.render_wallpaper(current_theme(), theme.style_for(current_theme())); theme.set_wallpaper(out)
                 print(f"  ✓ Wallpaper: {os.path.basename(out)}")
+                theme.reshade()
             return self._send(200, {"started": run_job("Changing wallpaper", job)})
         if u.path == "/api/custom":
             name = re.sub(r"[^\w.\-]+", "_", urllib.parse.unquote(self.headers.get("X-Name", "wallpaper.jpg")))
@@ -506,6 +503,7 @@ class H(http.server.BaseHTTPRequestHandler):
             d = os.path.join(HOME, "Pictures", "Wallpapers", "custom"); os.makedirs(d, exist_ok=True)
             p = os.path.join(d, name); open(p, "wb").write(data)
             theme.write(theme.STYLE_STATE, "custom:" + p); theme.set_wallpaper(p)
+            threading.Thread(target=theme.reshade, daemon=True).start()
             return self._send(200, {"path": p})
         if u.path == "/api/bar":
             import bar
@@ -534,6 +532,7 @@ class H(http.server.BaseHTTPRequestHandler):
             p = self._json()["path"]
             if os.path.dirname(os.path.abspath(p)) == os.path.join(HOME, "Pictures", "Wallpapers", "custom") and os.path.exists(p):
                 theme.write(theme.STYLE_STATE, "custom:" + p); theme.set_wallpaper(p)
+                threading.Thread(target=theme.reshade, daemon=True).start()
                 return self._send(200, {"ok": True})
             return self._send(403, {"error": "forbidden"})
         if u.path == "/api/setup":
@@ -636,9 +635,13 @@ def widget_action(body):
     """One change from the Widgets or Layouts page, then rebuild the widgets."""
     g = gen_mod(); s = wsettings(); a = body.get("action")
     if a == "layout":
-        keep = {k: s[k] for k in ("custom_layouts",) if k in s}
+        if body["name"] not in g.LAYOUTS and body["name"] not in g.LAYOUT_ALIASES and body["name"] not in s.get("custom_layouts", {}):
+            print("  · Unknown layout"); return
+        keep = {k: s[k] for k in ("custom_layouts", "photo") if k in s}
         s = {**keep, "layout": body["name"], "lyrics": {"header": (s.get("lyrics") or {}).get("header", True)}}
     elif a == "set":
+        if body.get("style") not in g.VERSIONS.get(body.get("widget"), {}):
+            print("  · Unknown widget style"); return
         s.setdefault(body["widget"], {})["style"] = body["style"]
     elif a == "show":
         s.setdefault("show", {})[body["widget"]] = bool(body["on"])
@@ -654,7 +657,8 @@ def widget_action(body):
         key = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "custom"
         s.setdefault("custom_layouts", {})[key] = {"title": name, "blurb": "Your own layout", "arrange": eff["arrange"],
                                                    **{w: eff[w] for w in g.VERSIONS}, "show": eff["show"]}
-        s = {"custom_layouts": s["custom_layouts"], "layout": key, "lyrics": {"header": eff["header"]}}
+        s = {"custom_layouts": s["custom_layouts"], "layout": key, "lyrics": {"header": eff["header"]},
+             **({"photo": s["photo"]} if s.get("photo") else {})}
     elif a == "delete":
         s.get("custom_layouts", {}).pop(body["name"], None)
         if s.get("layout") == body["name"]:
@@ -703,10 +707,16 @@ def save_rotate(cfg):
     os.makedirs(os.path.dirname(ROTATE), exist_ok=True)
     json.dump(cfg, open(ROTATE, "w", encoding="utf-8"))
 
+def showing_picture():
+    """A picture you chose is on screen (your own, or an artwork, alone or as its theme's wallpaper):
+    rotation leaves it alone."""
+    s = theme.current_style()
+    return s.startswith(("custom:", "art:")) or (s == "auto" and theme.THEMES[current_theme()].get("wall", "").startswith("art:"))
+
 def rotate(force=False):
     """Wallpaper rotation: the next generated style in the current theme's colours, hourly or daily."""
     cfg = rotate_cfg(); every = cfg.get("every", "off")
-    if not force and (every == "off" or theme.current_style().startswith("custom:")):
+    if not force and (every == "off" or showing_picture()):
         return
     gap = {"hour": 3600, "day": 86400}.get(every, 86400)
     if not force and time.time() - cfg.get("last", 0) < gap:
@@ -717,6 +727,7 @@ def rotate(force=False):
     out = wm.save_for(key, theme.THEMES[key], styles[i], w, h)
     theme.set_wallpaper(out, lock=False)
     cfg.update(i=i, last=time.time()); save_rotate(cfg)
+    theme.reshade(key)
     print(f"  ✓ {wm.STYLES[styles[i]][0]}")
 
 SCHEDULE = os.path.join(HOME, ".config", "espresso", "schedule.json")

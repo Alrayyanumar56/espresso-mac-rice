@@ -197,7 +197,10 @@ def do_accent(T, key, restart):
         winreg.SetValueEx(k, "ColorizationColor", 0, winreg.REG_DWORD, argb(accent))
         winreg.SetValueEx(k, "ColorizationAfterglow", 0, winreg.REG_DWORD, argb(accent))
     # telling every window takes seconds (each one gets a turn): do it without holding up the switch
-    threading.Thread(target=lambda: ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, "ImmersiveColorSet", 2, 1500, None)).start()
+    def tell():
+        u = ctypes.WinDLL("user32")
+        u.SendMessageTimeoutW(0xFFFF, 0x1A, 0, ctypes.c_wchar_p("ImmersiveColorSet"), 2, 1500, None)
+    threading.Thread(target=tell, daemon=True).start()
     return "#" + accent
 
 def current_style():
@@ -269,6 +272,7 @@ def set_wallpaper(path, lock=True):
         set_lockscreen(path)
 
 def set_lockscreen(path):
+    path = path.replace("'", "''")                   # inside a single-quoted PowerShell string
     ps(f"""Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $t1=([System.WindowsRuntimeSystemExtensions].GetMethods() | ? {{ $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' }})[0]
 $t2=([System.WindowsRuntimeSystemExtensions].GetMethods() | ? {{ $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' }})[0]
@@ -392,21 +396,63 @@ def do_rainmeter(T, key, restart):
         run_inprocess(read(gen), [gen, cfg] + (["--force-ini"] if fresh else []), env={"ESPRESSO_SKINS": skins})
     if fresh:
         write(marker, want)
+    bright = wall_is_bright()
+    write(BRIGHT_STATE, "1" if bright else "0")
     for dp, _, fs in os.walk(skins):
         for f in fs:
             if f.endswith((".ini", ".inc")):
                 p = os.path.join(dp, f)
-                write(p, T.text(open(p, encoding="utf-16").read(), "rainmeter"), "utf-16")
+                text = T.text(open(p, encoding="utf-16").read(), "rainmeter")
+                write(p, legible(text) if bright else text, "utf-16")
     if os.path.exists(rm):
         if not rainmeter_bang("!RefreshApp"):   # running: message it (starting Rainmeter.exe to pass a bang can
             spawn([rm])                         # leave a second Rainmeter with stale colours behind)
     return "widgets"
 
+BRIGHT_STATE = os.path.join(HOME, ".config", "espresso", "wall-bright")
+
+def current_wallpaper():
+    import ctypes
+    buf = ctypes.create_unicode_buffer(1024)
+    ctypes.WinDLL("user32").SystemParametersInfoW(0x73, 1024, buf, 0)     # SPI_GETDESKWALLPAPER
+    return buf.value
+
+def wall_is_bright(path=None):
+    """Is the wallpaper light where the widgets sit (the left and right thirds)? White widget text needs a
+    stronger shadow there to stay readable."""
+    try:
+        from PIL import Image
+        im = Image.open(path or current_wallpaper()).convert("L")
+        im.draft("L", (192, 108)); im = im.resize((96, 54))
+        px = list(im.getdata()); w = 96
+        sides = [v for i, v in enumerate(px) if i % w < 32 or i % w >= 64]
+        light = sum(v > 170 for v in sides) / len(sides)
+        return sum(sides) / len(sides) > 140 or light > 0.45
+    except Exception:
+        return False
+
+def legible(text):
+    """Widget text on a light wallpaper: deeper, wider shadows behind every line."""
+    text = re.sub(r"(InlineSetting\d*=Shadow \| [-\d.]+ \| [-\d.]+ \| )([\d.]+)( \| 0,0,0,)\d+",
+                  lambda m: f"{m[1]}{max(float(m[2]), 8):g}{m[3]}215", text)
+    return re.sub(r"FontEffectColor=0,0,0,\d+", "FontEffectColor=0,0,0,235", text)
+
+def reshade(key=None):
+    """After a wallpaper-only change: rebuild the widgets if the wallpaper went from dark to light or back."""
+    now = "1" if wall_is_bright() else "0"
+    was = read(BRIGHT_STATE).strip() if os.path.exists(BRIGHT_STATE) else "0"
+    if now != was:
+        key = key or (resolve(read(STATE)) if os.path.exists(STATE) else "espresso")
+        if key in THEMES:
+            do_rainmeter(Tint(THEMES[key]), key, True)
+            return True
+    return False
+
 def rainmeter_bang(cmd):
     """Send bangs to the running Rainmeter (WM_COPYDATA). False when it isn't running."""
     import ctypes
     from ctypes import wintypes as W
-    u = ctypes.windll.user32
+    u = ctypes.WinDLL("user32")              # own copy: argtypes set here must not leak into other callers
     u.FindWindowW.restype = W.HWND
     hwnd = u.FindWindowW("DummyRainWClass", None)
     if not hwnd:
