@@ -48,8 +48,9 @@ Launch Seelen once (so `%APPDATA%\com.seelen.seelen-ui` exists), then
 `powershell -File scripts/install-seelen-theme.ps1`. Settings shipped:
 window manager off (no tiling surprises), wallpaper manager off (it overrides the wallpaper),
 top bar `hideMode: Never` (reserves space so maximised windows' caption buttons aren't
-covered), dock `hideMode: OnOverlap` (mac auto-hide: maximised apps get full height, dock slides
-back when the cursor hits the bottom edge).
+covered), dock `hideMode: Always` (mac auto-hide: the dock shows only while the cursor rests on the
+bottom edge). Not `OnOverlap`: Seelen often misses window changes and leaves the dock stuck
+showing over maximised windows.
 
 ### 5. Terminal, shell, VS Code, Flow Launcher
 `python -I scripts/merge_configs.py all` — merges, never wipes. Flow needs one prior launch

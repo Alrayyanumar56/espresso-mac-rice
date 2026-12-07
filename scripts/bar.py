@@ -21,7 +21,7 @@ DEFAULT = {
     "clock": "center",      # center | right
     "position": "Bottom",   # Bottom | Left | Right
     "mode": "MinContent",   # MinContent (floating) | FullWidth
-    "hide": "OnOverlap",    # Never | OnOverlap | Always
+    "hide": "Always",       # Never | OnOverlap | Always (OnOverlap can get stuck showing over windows)
     "size": 40,             # icon size, px
     "spacing": 8,           # gap between icons, px
     "titles": False,        # window titles next to icons
