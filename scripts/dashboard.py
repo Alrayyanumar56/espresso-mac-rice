@@ -17,6 +17,9 @@ HOTKEY = (0x0002 | 0x0001, 0x44)      # Ctrl+Alt + D
 user32 = ctypes.WinDLL("user32")      # own copy: argtypes set here stay here
 kernel32 = ctypes.WinDLL("kernel32")
 dwm = ctypes.WinDLL("dwmapi")
+gdi32 = ctypes.WinDLL("gdi32")
+gdi32.CreateRectRgn.restype = W.HANDLE
+user32.SetWindowRgn.argtypes = [W.HWND, W.HANDLE, W.BOOL]
 user32.SetWindowPos.argtypes = [W.HWND, W.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, W.UINT]
 user32.FindWindowW.restype = W.HWND
 user32.GetForegroundWindow.restype = W.HWND
@@ -322,7 +325,22 @@ class Dash:
         w, h = round(DW * s), round(DH * s)
         x = l + (r - l - w) // 2
         y = (bar[3] if bar else t + round(36 * s)) + round(10 * s)
-        user32.SetWindowPos(self.hwnd, W.HWND(-1), x, y, w, h, 0x0040)   # topmost, SHOWWINDOW
+        user32.SetWindowPos(self.hwnd, W.HWND(-1), x, y - round(22 * s), w, h, 0x0010)   # topmost, a little above
+        return x, y, w, h
+
+    def glide(self, x, y, w, h, opening):
+        """Mac look: the frosted panel glides the last few pixels into place (or away), one step per refresh."""
+        import shell
+        dist, dur = round(22 * (h / DH)), (0.42 if opening else 0.2)
+        ease = shell.EMPHASIZED_IN if opening else shell.EMPHASIZED_OUT
+        t0 = time.perf_counter()
+        while True:
+            k = min(1.0, (time.perf_counter() - t0) / dur)
+            off = round(dist * (1 - ease(k))) if opening else round(dist * ease(k))
+            user32.SetWindowPos(self.hwnd, None, x, y - off, 0, 0, 0x0001 | 0x0004 | 0x0010)
+            if k >= 1:
+                break
+            shell.dwm.DwmFlush()
 
     def show(self, tab=""):
         with self.lock:
@@ -340,22 +358,52 @@ class Dash:
                 mon, pt, s, primary = self.monitor()
                 w, h = round(DW * s), round(DH * s)
                 self.drop = self.drop or shell.Drop(self.shell, self.hwnd)
-                self.win.show()
-                try:
-                    self.win.evaluate_js(js)
-                except Exception:
-                    pass
+                self.drop.prepare((mon, None, primary, s), w, h)     # in place and fully clipped before it appears
+                # show it straight away (the window library's show() waits for its UI thread) and let the page
+                # wake up while the panel is already growing: no pause between the click and the motion
+                t0 = time.perf_counter()
+                self.ensure_shown()                           # never really hidden after the first time (see park)
+                t1 = time.perf_counter()
+                self._wake(js)                                # wake the page while it's still clipped to nothing:
+                t2 = time.perf_counter()                      # its first busy frame mustn't land mid-motion
                 user32.SetForegroundWindow(self.hwnd)
+                shell.dwm.DwmFlush()
+                self.timing = (round((t1 - t0) * 1000), round((t2 - t1) * 1000))
                 self.drop.run(True, (mon, None, primary, s), w, h)
+                if os.environ.get("ESP_TRACE"):
+                    with open(os.path.join(os.environ["TEMP"], "drop-trace.txt"), "a") as f:
+                        f.write("show ms, wake ms: " + repr(self.timing) + chr(10))
             else:
-                user32.SetWindowRgn(self.hwnd, None, False)
-                self.place()
-                self.win.show()
+                x, y, w, h = self.place()
+                # the glass and the page need a moment for their first frame: until then it's shown clipped to
+                # one pixel (still drawing, so nothing pauses), otherwise a flat grey box flashes
+                import shell
+                user32.SetWindowRgn(self.hwnd, gdi32.CreateRectRgn(0, 0, 1, 1), False)
+                self.ensure_shown()
+                self._wake(js)
+                time.sleep(0.07)
+                for _ in range(2):
+                    shell.dwm.DwmFlush()
+                user32.SetWindowRgn(self.hwnd, None, True)           # whole again (round glass corners come back)
                 user32.SetForegroundWindow(self.hwnd)
-                try:
-                    self.win.evaluate_js(js)
-                except Exception:
-                    pass
+                self.glide(x, y, w, h, True)
+
+    def park(self):
+        """'Closed' = still shown but clipped to nothing (no area, no clicks; the page sleeps, so no CPU). Truly
+        hiding it makes Windows pause the page, and waking it again took 300-500 ms: a grey box, then content."""
+        user32.SetWindowRgn(self.hwnd, gdi32.CreateRectRgn(0, 0, 0, 0), True)
+        self.parked = True
+
+    def ensure_shown(self):
+        if not getattr(self, "parked", False) or not user32.IsWindowVisible(self.hwnd):
+            self.win.show()
+        self.parked = False
+
+    def _wake(self, js):
+        try:
+            self.win.evaluate_js(js)
+        except Exception:
+            pass
 
     def hide(self):
         with self.lock:
@@ -371,9 +419,10 @@ class Dash:
                 r = W.RECT(); user32.GetWindowRect(self.hwnd, ctypes.byref(r))
                 self.drop.run(False, (mon, None, primary, s), r.right - r.left, r.bottom - r.top, dur=0.2)
             else:
-                time.sleep(0.14)                   # let the fade-out play
+                r = W.RECT(); user32.GetWindowRect(self.hwnd, ctypes.byref(r))
+                self.glide(r.left, r.top, r.right - r.left, r.bottom - r.top, False)   # glides up as it fades
             if not self.visible:
-                self.win.hide()
+                self.park()
             self.hidden_at = time.time()
 
     def toggle(self, tab=""):
@@ -395,10 +444,10 @@ class Dash:
     def poll(self, pt, pressed):
         """Called by the media helper's cursor loop: opens the panel when the top bar's clock is clicked."""
         if not self.visible and time.time() - self.hidden_at > 1 and time.time() - getattr(self, "_guard", 0) > 1:
-            self._guard = time.time()          # the transparent-window trick can show the hidden panel, empty: hide it
-            h = self.hwnd or user32.FindWindowW(None, TITLE)
-            if h and user32.IsWindowVisible(h):
-                user32.ShowWindow(h, 0)
+            self._guard = time.time()          # the transparent-window trick shows the panel after it loads: park it
+            h = self.hwnd = self.hwnd or user32.FindWindowW(None, TITLE)
+            if h and user32.IsWindowVisible(h) and not getattr(self, "parked", False):
+                self.park()
         c = self.clock
         if not c:
             return False
@@ -430,7 +479,10 @@ class DashApi:
         th = sys.modules["theme"]
         key = th.read(th.STATE).strip() if os.path.exists(th.STATE) else "espresso"
         title = th.THEMES.get(key, {}).get("title", key)
-        return {"name": display_name(), "avatar": avatar(), "os": windows_name(), "theme": title}
+        c = getattr(self._d, "_info", None)
+        if not c or time.time() - c[0] > 600:            # the picture and names hardly change: look them up rarely
+            c = self._d._info = (time.time(), display_name(), avatar(), windows_name())
+        return {"name": c[1], "avatar": c[2], "os": c[3], "theme": title}
     def weather(self):
         return weather()
     def stats(self):
@@ -500,17 +552,18 @@ def create(webview, media, lyrics, card_api):
 HTML = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 :root{--ink:#0B0806;--deep:#1A120E;--panel:#2A1C15;--mid:#4E3424;--warm:#7A5238;--muted:#A47B55;--accent:#C8A27A;--soft:#E6CBA8;--cream:#EADBC8;--hi:#F6EDE2;
  --card:color-mix(in srgb,var(--hi) 7%,transparent);--card2:color-mix(in srgb,var(--hi) 11%,transparent);--line:color-mix(in srgb,var(--hi) 10%,transparent);
- --text:var(--hi);--dim:color-mix(in srgb,var(--cream) 62%,transparent);--ease:cubic-bezier(.32,.72,0,1);--spring:cubic-bezier(.34,1.4,.64,1)}
+ --text:var(--hi);--dim:color-mix(in srgb,var(--cream) 62%,transparent);--ease:cubic-bezier(.32,.72,0,1);--spring:cubic-bezier(.34,1.4,.64,1);
+ --emph:cubic-bezier(.2,0,0,1);--emph-out:cubic-bezier(.3,0,.8,.15)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden;background:transparent;color:var(--text);font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;
  -webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;cursor:default}
 #root{position:absolute;inset:0;padding:14px 18px 18px;background:linear-gradient(180deg,color-mix(in srgb,var(--deep) 62%,transparent),color-mix(in srgb,var(--ink) 74%,transparent));
  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--hi) 22%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--hi) 7%,transparent);
- transition:opacity .16s var(--ease),transform .32s var(--ease)}
-#root.out{opacity:0;transform:translateY(-10px) scale(.985)}
+ transition:opacity .3s var(--emph),transform .46s var(--emph)}
+#root.out{opacity:0;transform:translateY(-12px) scale(.975);transition:opacity .18s var(--emph-out),transform .24s var(--emph-out)}
 body.asleep #root{display:none}          /* closed: nothing is drawn or animated (no CPU while hidden) */
-body.shell #root{background:var(--paper);box-shadow:none;transition:opacity .2s var(--ease),transform .38s var(--ease)}
-body.shell #root.out{opacity:0;transform:translateY(-26px)}
+body.shell #root{background:var(--paper);box-shadow:none;transition:opacity .34s var(--emph),transform .5s var(--emph)}
+body.shell #root.out{opacity:0;transform:translateY(-34px);transition:opacity .2s var(--emph-out),transform .26s var(--emph-out)}
 body.shell .card{background:color-mix(in srgb,var(--hi) 5%,transparent);box-shadow:none}
 body.shell .card:hover{background:color-mix(in srgb,var(--hi) 8%,transparent)}
 body.shell #ink{box-shadow:none}
@@ -543,10 +596,15 @@ body.playing .cat .tail{animation-duration:.84s}
  cursor:pointer;transition:color .2s,background .2s}
 .tab svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tab:hover{background:var(--card);color:var(--text)}.tab.on{color:var(--text)}
-#ink{position:absolute;bottom:-3px;height:3px;border-radius:3px;background:var(--accent);transition:left .35s var(--spring),width .35s var(--spring);
+#ink{position:absolute;bottom:-3px;height:3px;border-radius:3px;background:var(--accent);transition:left .5s var(--emph),width .5s var(--emph);
  box-shadow:0 0 10px color-mix(in srgb,var(--accent) 60%,transparent)}
-.page{position:absolute;left:18px;right:18px;top:62px;bottom:18px;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .22s var(--ease),transform .3s var(--ease)}
+.page{position:absolute;left:18px;right:18px;top:62px;bottom:18px;opacity:0;pointer-events:none;transform:translateX(40px);
+ transition:opacity .28s var(--emph),transform .5s var(--emph)}
+.page.before{transform:translateX(-40px)}
 .page.on{opacity:1;transform:none;pointer-events:auto}
+/* each card rises in, one after another (--i is its place in the page) */
+.page>*{opacity:0;transform:translateY(14px) scale(.985);transition:opacity .2s var(--emph-out),transform .26s var(--emph-out),background .2s}
+body.open .page.on>*{opacity:1;transform:none;transition:opacity .34s var(--emph) calc(var(--i,0) * 30ms + 30ms),transform .5s var(--emph) calc(var(--i,0) * 30ms + 30ms),background .2s}
 .card{background:var(--card);border-radius:20px;box-shadow:inset 0 1px 0 color-mix(in srgb,var(--hi) 9%,transparent);padding:16px;position:relative;overflow:hidden;
  transition:background .2s}
 .card:hover{background:var(--card2)}
@@ -755,7 +813,10 @@ function every(fn,ms){fn();timers.push(setInterval(fn,ms))}
 function stop(){timers.forEach(clearInterval);timers=[]}
 async function colors(){try{const c=await api.colors();for(const k in c)document.documentElement.style.setProperty("--"+k,c[k])}catch(e){}}
 function moveInk(){const b=$(".tab.on"),r=b.getBoundingClientRect(),p=$("#tabs").getBoundingClientRect();$("#ink").style.left=(r.left-p.left+18)+"px";$("#ink").style.width=(r.width-36)+"px"}
-function go(p){page=p;$$(".tab").forEach(t=>t.classList.toggle("on",t.dataset.p===p));$$(".page").forEach(x=>x.classList.toggle("on",x.id===p));moveInk();restart()}
+const ORDER=["home","media","sys"];
+function go(p){page=p;const at=ORDER.indexOf(p);$$(".tab").forEach(t=>t.classList.toggle("on",t.dataset.p===p));
+ $$(".page").forEach(x=>{const i=ORDER.indexOf(x.id);x.classList.toggle("on",i===at);x.classList.toggle("before",i<at)});moveInk();restart()}
+$$(".page").forEach(pg=>[...pg.children].forEach((c,i)=>c.style.setProperty("--i",i)));
 $$(".tab").forEach(t=>t.onclick=()=>go(t.dataset.p));
 /* clock + calendar */
 function clock(){const d=new Date();$("#hh").textContent=String(d.getHours()).padStart(2,"0");$("#mm").textContent=String(d.getMinutes()).padStart(2,"0");
@@ -820,10 +881,13 @@ sb.addEventListener("pointerup",async e=>{if(!dragging)return;dragPos=at(e);st.p
 /* open / close */
 window.opening=(tab,attached)=>{api=api||(window.pywebview&&pywebview.api);if(!api)return;shown=true;clearTimeout(sleepT);document.body.classList.remove("asleep");
  document.body.classList.toggle("shell",!!attached);
- colors();calendar();info();if(tab)go(tab);restart();requestAnimationFrame(seekDraw);
- const r=$("#root");r.classList.add("out");requestAnimationFrame(()=>requestAnimationFrame(()=>{r.classList.remove("out");moveInk()}))};
+ colors();calendar();clock();if(tab)go(tab);requestAnimationFrame(seekDraw);
+ // fresh data once the panel has landed: during the motion it shows the last values, so nothing competes with it
+ clearTimeout(window.wakeT);window.wakeT=setTimeout(()=>{if(shown){info();restart()}},attached?470:260);
+ const r=$("#root");r.classList.add("out");document.body.classList.remove("open");
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{r.classList.remove("out");document.body.classList.add("open");moveInk()}))};
 let sleepT=0;
-window.closing=()=>{shown=false;stop();$("#root").classList.add("out");clearTimeout(sleepT);sleepT=setTimeout(()=>{if(!shown)document.body.classList.add("asleep")},400)};
+window.closing=()=>{shown=false;stop();$("#root").classList.add("out");document.body.classList.remove("open");clearTimeout(sleepT);sleepT=setTimeout(()=>{if(!shown)document.body.classList.add("asleep")},400)};
 window.addEventListener("keydown",e=>{if(e.key==="Escape")api&&api.hide();if(e.key==="Tab"){e.preventDefault();const o=["home","media","sys"];go(o[(o.indexOf(page)+(e.shiftKey?2:1))%3])}});
 window.addEventListener("blur",()=>{if(shown&&api)api.hide()});
 window.addEventListener("pywebviewready",()=>{api=pywebview.api;colors();moveInk();if(!shown)document.body.classList.add("asleep")});

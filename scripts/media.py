@@ -990,6 +990,10 @@ window.addEventListener("pywebviewready",()=>{api=pywebview.api;colors();poll();
 </script></body></html>"""
 
 def main():
+    # Chromium stops drawing a page whose window it thinks is covered, and notices late when it's uncovered: the
+    # dashboard would open as an empty box for half a second. Our pages sleep on their own when closed, so tell it not to.
+    os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (os.environ.get("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "") +
+                                                           " --disable-features=CalculateNativeWinOcclusion").strip()
     import webview
     def taskbar_check():            # Espresso's dock switched off: the Windows taskbar stays after sign-in
         for wait in (15, 30):
@@ -1025,9 +1029,13 @@ def main():
         pass
     def begin():
         time.sleep(1.5)
-        try:   # the transparent window trick can leave the hidden dashboard showing, empty: hide it again
+        try:   # the dashboard lives shown-but-clipped-to-nothing (it opens instantly that way: see Dash.park)
             if pop.dash and not pop.dash.visible:
-                pop.dash.win.hide()
+                d = pop.dash
+                d.hwnd = d.hwnd or user32.FindWindowW(None, dashboard.TITLE)
+                if d.hwnd:
+                    d.park()
+                    d.win.show()
         except Exception:
             pass
         pop.loop()

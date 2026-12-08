@@ -26,6 +26,9 @@ CFG = os.path.join(os.path.expanduser("~"), ".config", "espresso", "bar.json")
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 gdi32 = ctypes.WinDLL("gdi32")
 kernel32 = ctypes.WinDLL("kernel32")
+kernel32.GetCurrentThread.restype = W.HANDLE
+kernel32.SetThreadPriority.argtypes = [W.HANDLE, ctypes.c_int]
+kernel32.GetThreadPriority.argtypes = [W.HANDLE]
 WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, W.HWND, W.UINT, W.WPARAM, W.LPARAM)
 user32.DefWindowProcW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]; user32.DefWindowProcW.restype = ctypes.c_ssize_t
 user32.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
@@ -258,6 +261,7 @@ class Shell:
     def __init__(self, busy):
         self.busy, self.on, self.frames, self.pal, self.sig = busy, False, {}, None, None
         self.bars = {}                 # (monitor index, edge) -> app bar window
+        self.fading = False
         self.sidebar = None            # set by the media helper (a pywebview window)
         self.ready = threading.Event()
         self.q = []
@@ -308,10 +312,16 @@ class Shell:
                     game = self.busy()
                     if game != hidden_for_game:
                         hidden_for_game = game
-                        for h in self.frames.values():
-                            user32.ShowWindow(h, 0 if game else 8)       # SW_HIDE / SW_SHOWNA
-                        if self.sidebar:
-                            (self.sidebar.hide if game else self.sidebar.show)()
+                        if game:                                     # out of the way at once
+                            for h in self.frames.values():
+                                user32.ShowWindow(h, 0)
+                            if self.sidebar:
+                                self.sidebar.hide()
+                        else:                                        # back with the soft entrance
+                            for h in self.frames.values():
+                                user32.UpdateLayeredWindow(h, None, None, None, None, None, 0, ctypes.byref(BLEND(0, 0, 0, 1)), 2)
+                                user32.ShowWindow(h, 8)
+                            self.appear(True)
                     if not game:
                         self.refresh()
             except Exception:
@@ -357,7 +367,7 @@ class Shell:
             if not h:
                 h = self.frames[i] = layered_window(f"Espresso Frame {i}")
             img = frame_image(m, self.pal)
-            paint(h, img, m[0][0], m[0][1])
+            paint(h, img, m[0][0], m[0][1], alpha=0 if self.fading else 255)
             user32.SetWindowPos(h, W.HWND(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040)   # topmost, show, no move
         for i in list(self.frames):
             if i >= len(mons):
@@ -379,18 +389,49 @@ class Shell:
         except Exception:
             pass
 
+    def appear(self, show, dur=None):
+        """Fade the frames and slide the sidebar in from (or out to) the left edge, one step per screen refresh."""
+        dur = dur or (0.5 if show else 0.3)
+        sb = user32.FindWindowW(None, SIDEBAR_TITLE) if self.sidebar else None
+        m = next((m for m in monitors() if m[2]), None)
+        if sb and m:
+            (l, t, r, b), _, _, s = m
+            w = round(BAR_W * s)
+            if show:
+                user32.SetWindowPos(sb, W.HWND(-1), l - w, t, w, b - t, 0x0010)
+                self.sidebar.show()
+        ease = EMPHASIZED_IN if show else EMPHASIZED_OUT
+        start = time.perf_counter()
+        while True:
+            k = min(1.0, (time.perf_counter() - start) / dur)
+            e = ease(k) if show else 1 - ease(k)
+            for h in list(self.frames.values()):
+                user32.UpdateLayeredWindow(h, None, None, None, None, None, 0, ctypes.byref(BLEND(0, 0, round(255 * e), 1)), 2)
+            if sb and m:
+                user32.SetWindowPos(sb, None, l - w + round(w * e), t, 0, 0, 0x0001 | 0x0004 | 0x0010)
+            if k >= 1:
+                break
+            dwm.DwmFlush()
+        if sb and not show:
+            self.sidebar.hide()
+
     def start(self):
-        self.on, self.sig = True, None
+        self.on, self.sig, self.fading = True, None, True
         self.refresh()
         if self.sidebar:
-            self.sidebar.show()
             h = user32.FindWindowW(None, SIDEBAR_TITLE)
             if h:   # no taskbar button, no Alt+Tab
                 user32.SetWindowLongW(h, -20, (user32.GetWindowLongW(h, -20) | 0x80 | 0x08000000) & ~0x40000)
-            self.place_sidebar()
+        self.appear(True)
+        self.fading = False
+        self.place_sidebar()
 
     def stop(self):
         self.on = False
+        try:
+            self.appear(False)
+        except Exception:
+            pass
         for h in list(self.frames.values()):
             self.call(lambda h=h: user32.DestroyWindow(h))
         self.frames = {}
@@ -432,46 +473,96 @@ class Drop:
                 gdi32.DeleteObject(n)
         return rg
 
-    def run(self, opening, mon, w, h, dur=0.26):
+    def prepare(self, mon, w, h):
+        """Before the window is shown: put it in place with nothing visible, so no frame flashes at full size."""
+        x, y = self.rects(mon, w, h)
+        user32.SetWindowRgn(self.hwnd, gdi32.CreateRectRgn(0, 0, w, 1), False)
+        user32.SetWindowPos(self.hwnd, W.HWND(-1), x, y, w, h, 0x0010)
+
+    def run(self, opening, mon, w, h, dur=None):
+        """Grow (or shrink) the panel out of the frame. Each step waits for the screen's next refresh (DwmFlush),
+        so it moves exactly once per frame: no doubled or skipped frames, which is what reads as stutter."""
+        dur = dur or (0.46 if opening else 0.28)
         (ml, mt, mr, mb), _, _, s = mon
         pal = self.sh.pal or palette()
         r = round(RADIUS * s)
         self._pieces(pal, r)
         x, y = self.rects(mon, w, h)
         col = pal["paper"]
-        bl, br = aa_disc(r, col, "bl"), aa_disc(r, col, "br")
-        # concave joins either side, under the frame: paper with a quarter-circle bitten out of the far bottom corner
-        jl, jr = fillet(r, col, "tr"), fillet(r, col, "tl")
+        key = (r, col)
+        if getattr(self, "_drawn", None) != key:           # draw the four pieces once; after that they only move
+            self._drawn = key
+            bl_h, br_h, jl_h, jr_h = self.pieces
+            paint(bl_h, aa_disc(r, col, "bl"), x, y); paint(br_h, aa_disc(r, col, "br"), x + w - r, y)
+            # concave joins either side, under the frame: paper with a quarter-circle bitten out of the far corner
+            paint(jl_h, fillet(r, col, "tr"), x - r, y); paint(jr_h, fillet(r, col, "tl"), x + w, y)
         bl_h, br_h, jl_h, jr_h = self.pieces
+        MOVE, NOSZ = 0x0010 | 0x0004, 0x0001                  # NOACTIVATE|NOZORDER, NOSIZE
+        user32.SetWindowPos(jl_h, None, x - r, y, 0, 0, MOVE | NOSZ)
+        user32.SetWindowPos(jr_h, None, x + w, y, 0, 0, MOVE | NOSZ)
+        for hh in self.pieces:                                # above the panel, once
+            user32.SetWindowPos(hh, W.HWND(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)
+        ease = EMPHASIZED_IN if opening else EMPHASIZED_OUT
+        corners = None
         def place(vis):
+            nonlocal corners
             user32.SetWindowRgn(self.hwnd, self.region(w, h, vis, r), True)
-            if vis > r:
-                paint(bl_h, bl, x, y + vis - r); paint(br_h, br, x + w - r, y + vis - r)
+            show = vis > r
+            if show:
+                user32.SetWindowPos(bl_h, None, x, y + vis - r, 0, 0, MOVE | NOSZ)
+                user32.SetWindowPos(br_h, None, x + w - r, y + vis - r, 0, 0, MOVE | NOSZ)
+            if show != corners:
+                corners = show
                 for hh in (bl_h, br_h):
-                    user32.ShowWindow(hh, 8)
-            else:
-                for hh in (bl_h, br_h):
-                    user32.ShowWindow(hh, 0)
-        paint(jl_h, jl, x - r, y); paint(jr_h, jr, x + w, y)
-        start = time.time()
+                    user32.ShowWindow(hh, 8 if show else 0)
         if opening:
-            user32.SetWindowRgn(self.hwnd, self.region(w, h, 1, r), False)
-            user32.SetWindowPos(self.hwnd, W.HWND(-1), x, y, w, h, 0x0040 | 0x0010)
             for hh in (jl_h, jr_h):
                 user32.ShowWindow(hh, 8)
+        # for the length of the motion: this thread first in line, and Python hands it the lock sooner, so no
+        # other helper thread (lyrics, the dock watcher...) can make it miss a screen refresh
+        old_switch = sys.getswitchinterval(); sys.setswitchinterval(0.0005)
+        thread = kernel32.GetCurrentThread(); old_prio = kernel32.GetThreadPriority(thread)
+        kernel32.SetThreadPriority(thread, 2)                 # THREAD_PRIORITY_HIGHEST
+        start = time.perf_counter()
+        steps = []
         while True:
-            k = min(1.0, (time.time() - start) / dur)
-            e = 1 - (1 - k) ** 4 if opening else 1 - k ** 3                # ease out / ease in
+            k = min(1.0, (time.perf_counter() - start) / dur)
+            e = ease(k) if opening else 1 - ease(k)
             place(max(1, round(h * e)))
-            for hh in self.pieces:                                        # keep the joins above the panel
-                user32.SetWindowPos(hh, W.HWND(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)
+            steps.append((round((time.perf_counter() - start) * 1000), max(1, round(h * e))))
             if k >= 1:
                 break
-            time.sleep(1 / 120)
+            dwm.DwmFlush()                                    # wait for the next screen refresh
+        kernel32.SetThreadPriority(thread, old_prio); sys.setswitchinterval(old_switch)
+        self.last = steps                                     # (ms, visible px) per step, for checking smoothness
+        if os.environ.get("ESP_TRACE"):
+            with open(os.path.join(os.environ["TEMP"], "drop-trace.txt"), "a") as f:
+                f.write(repr((opening, bool(user32.IsWindowVisible(self.hwnd)), steps)) + "\n")
         if not opening:
             for hh in self.pieces:
                 user32.ShowWindow(hh, 0)
         return x, y
+
+def bezier(x1, y1, x2, y2):
+    """A CSS-style cubic-bezier easing function."""
+    def at(t, a, b):
+        return 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3
+    def f(x):
+        if x <= 0 or x >= 1:
+            return min(1.0, max(0.0, x))
+        lo, hi = 0.0, 1.0
+        for _ in range(28):                                   # solve x(t) = x
+            t = (lo + hi) / 2
+            if at(t, x1, x2) < x:
+                lo = t
+            else:
+                hi = t
+        return at((lo + hi) / 2, y1, y2)
+    return f
+
+EMPHASIZED_IN = bezier(0.2, 0.0, 0.0, 1.0)      # Material 3 "emphasized": a gentle start and a long, soft landing
+EMPHASIZED_OUT = bezier(0.3, 0.0, 0.8, 0.15)    # "emphasized accelerate": gentle start, quick exit
+dwm = ctypes.WinDLL("dwmapi")
 
 # ----------------------------------------------------------------- the sidebar page
 SIDEBAR_TITLE = "Espresso Sidebar"
