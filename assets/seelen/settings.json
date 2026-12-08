@@ -8,6 +8,7 @@
     "@seelen/weg": { "enabled": true, "hideMode": "Always", "delayToShow": 120, "delayToHide": 250 },
     "@seelen/apps-menu": { "enabled": false },
     "@seelen/task-switcher": { "enabled": false },
-    "@seelen/flyouts": { "enabled": false }
+    "@seelen/flyouts": { "enabled": false },
+    "@seelen/calendar-popup": { "enabled": false }
   }
 }

@@ -21,7 +21,7 @@ LOCAL = os.environ["LOCALAPPDATA"]
 CACHE = os.path.join(LOCAL, "Espresso", "studio-cache", "v24")   # new folder when theme colours change
 NO_WINDOW = 0x08000000
 
-APP_VERSION = "2.6.3"
+APP_VERSION = "2.7.0"
 INSTALL = os.environ.get("ESPRESSO_INSTALL") or os.path.join(LOCAL, "Espresso")   # override: tests only
 
 # ----------------------------------------------------------------- fast install
@@ -115,7 +115,7 @@ def install_fast():
         try:   # whatever happened, the helpers that were running come back
             run = exe if os.path.exists(exe) else sys.executable
             hs = helpers if "helpers" in locals() else []
-            for flag in (["--media"] if "--media" in hs else hs):      # --media brings the top bar and lighting with it
+            for flag in ([f for f in hs if f != "--topbar"] if "--media" in hs else hs):   # --media brings the top bar
                 _detached([run, flag])
         except Exception:
             pass
@@ -930,7 +930,7 @@ def main():
         return daemon("topbar_toggle.py")
     if args[:1] == ["--media"]:
         threading.Thread(target=rotate_loop, daemon=True).start()   # the media helper runs all day: it hosts rotation
-        for flag, script in (("--topbar", "topbar_toggle.py"), ("--rgb", "espresso_rgb.py")):   # ...and these two
+        for flag, script in (("--topbar", "topbar_toggle.py"),):   # ...and the top bar (lighting stays apart: iCUE)
             if os.path.exists(os.path.join(LOCAL, "Espresso", script)):
                 k32 = ctypes.WinDLL("kernel32", use_last_error=True); k32.CreateMutexW.restype = wintypes.HANDLE
                 lock = k32.CreateMutexW(None, False, "Local\\Espresso" + flag)

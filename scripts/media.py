@@ -866,14 +866,21 @@ class Popup:
     def loop(self):
         hover_since, last_in, was_down, n = None, 0, False, 0
         tick = Tick(self.chip)
+        top = False
         while True:
-            # 60 checks a second while the dock is out (smooth tick and card), 5 a second otherwise
-            time.sleep(1 / 60 if (self.chip.items or self.visible) else 0.2)
+            # 60 checks a second while the dock is out or the cursor is on the top bar, 5 a second otherwise
+            time.sleep(1 / 60 if (self.chip.items or self.visible or top) else 0.2)
             n += 1
             pt = cursor()
             tick.update(pt)
             down = bool(user32.GetAsyncKeyState(0x01) & 0x8000)
             pressed, was_down = down and not was_down, down
+            dash = getattr(self, "dash", None)
+            if dash:
+                try:
+                    top = dash.poll(pt, pressed)
+                except Exception:
+                    top = False
             hit = next(((r, b) for r, b in self.chip.chips if inside(pt, r)), None)
             if self.visible and n % 15 == 0:
                 self.topmost()
@@ -1001,4 +1008,9 @@ def main():
     pop.win = webview.create_window(TITLE, html=HTML, js_api=Api(media, pop), width=CARD_W, height=CARD_H, frameless=True,
                                     easy_drag=False, resizable=False, on_top=True, hidden=True, focus=False,
                                     background_color="#120C09", shadow=True)
+    try:   # the dashboard that drops down from the top bar's clock (same browser engine: little extra memory)
+        import dashboard
+        pop.dash = dashboard.create(webview, media, ly, Api(media, pop))
+    except Exception:
+        pop.dash = None
     webview.start(lambda: (time.sleep(1), pop.loop()), gui="edgechromium", private_mode=True)

@@ -170,7 +170,7 @@ def seelen_settings(c):
             "spaceBetweenItems": c["spacing"], "showWindowTitle": c["titles"]}
 
 
-UNUSED = ("@seelen/apps-menu", "@seelen/task-switcher", "@seelen/flyouts")   # its start menu, Alt+Tab, volume pop-ups
+UNUSED = ("@seelen/apps-menu", "@seelen/task-switcher", "@seelen/flyouts", "@seelen/calendar-popup")   # start menu, Alt+Tab, volume pop-ups, calendar (the Espresso Dashboard has one)
 
 
 def write_seelen(c):

@@ -35,12 +35,18 @@ class Rgb:
         self.sdk = CueSdk()
         self.state = None
         self.devices = []            # (device_id, [(led_id, x_norm)])
+        self._cb = self._on_state    # one callback object for the life of the process: iCUE keeps its pointer
+        self._asked = False
 
-    def _on_state(self, evt):        # kept as a bound method: callbacks must not be GC'd
+    def _on_state(self, evt):
         self.state = evt.state
 
     def connect(self):
-        self.sdk.connect(self._on_state)
+        # Ask iCUE once. Calling connect again (say while iCUE is still starting at sign-in) swapped the callback
+        # iCUE was about to call for a freed one, and the whole process died ("illegal instruction").
+        if not self._asked:
+            self.sdk.connect(self._cb)
+            self._asked = True
         for _ in range(100):
             if self.state == CorsairSessionState.CSS_Connected:
                 break
