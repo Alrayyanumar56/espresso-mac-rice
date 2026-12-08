@@ -382,6 +382,16 @@ class Dash:
         else:
             self.show(tab)
 
+    def open_tab(self, tab):
+        """A sidebar tab button: switch tabs when the panel is open, open it on that tab when it isn't."""
+        if self.visible:
+            try:
+                self.win.evaluate_js(f"go({json.dumps(tab)})")
+            except Exception:
+                pass
+        else:
+            self.show(tab)
+
     def poll(self, pt, pressed):
         """Called by the media helper's cursor loop: opens the panel when the top bar's clock is clicked."""
         if not self.visible and time.time() - self.hidden_at > 1 and time.time() - getattr(self, "_guard", 0) > 1:
@@ -498,6 +508,7 @@ html,body{height:100%;overflow:hidden;background:transparent;color:var(--text);f
  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--hi) 22%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--hi) 7%,transparent);
  transition:opacity .16s var(--ease),transform .32s var(--ease)}
 #root.out{opacity:0;transform:translateY(-10px) scale(.985)}
+body.asleep #root{display:none}          /* closed: nothing is drawn or animated (no CPU while hidden) */
 body.shell #root{background:var(--paper);box-shadow:none;transition:opacity .2s var(--ease),transform .38s var(--ease)}
 body.shell #root.out{opacity:0;transform:translateY(-26px)}
 body.shell .card{background:color-mix(in srgb,var(--hi) 5%,transparent);box-shadow:none}
@@ -806,11 +817,13 @@ sb.addEventListener("pointerdown",e=>{if(!st.can_seek)return;dragging=true;sb.cl
 sb.addEventListener("pointermove",e=>{if(dragging)dragPos=at(e)});
 sb.addEventListener("pointerup",async e=>{if(!dragging)return;dragPos=at(e);st.pos=dragPos;t0=performance.now();dragging=false;sb.classList.remove("drag");await api.seek(dragPos)});
 /* open / close */
-window.opening=(tab,attached)=>{api=api||(window.pywebview&&pywebview.api);if(!api)return;shown=true;document.body.classList.toggle("shell",!!attached);
+window.opening=(tab,attached)=>{api=api||(window.pywebview&&pywebview.api);if(!api)return;shown=true;clearTimeout(sleepT);document.body.classList.remove("asleep");
+ document.body.classList.toggle("shell",!!attached);
  colors();calendar();info();if(tab)go(tab);restart();requestAnimationFrame(seekDraw);
  const r=$("#root");r.classList.add("out");requestAnimationFrame(()=>requestAnimationFrame(()=>{r.classList.remove("out");moveInk()}))};
-window.closing=()=>{shown=false;stop();$("#root").classList.add("out")};
+let sleepT=0;
+window.closing=()=>{shown=false;stop();$("#root").classList.add("out");clearTimeout(sleepT);sleepT=setTimeout(()=>{if(!shown)document.body.classList.add("asleep")},400)};
 window.addEventListener("keydown",e=>{if(e.key==="Escape")api&&api.hide();if(e.key==="Tab"){e.preventDefault();const o=["home","media","sys"];go(o[(o.indexOf(page)+(e.shiftKey?2:1))%3])}});
 window.addEventListener("blur",()=>{if(shown&&api)api.hide()});
-window.addEventListener("pywebviewready",()=>{api=pywebview.api;colors();moveInk()});
+window.addEventListener("pywebviewready",()=>{api=pywebview.api;colors();moveInk();if(!shown)document.body.classList.add("asleep")});
 </script></body></html>"""

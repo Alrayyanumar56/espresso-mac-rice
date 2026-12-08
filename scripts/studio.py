@@ -537,7 +537,11 @@ class H(http.server.BaseHTTPRequestHandler):
             old = bar.load()
             def job():
                 bar.apply(cfg, tint)
-                if bar.load().get("glass") != old.get("glass"):      # glass tint is baked into the widget skins
+                new = bar.load()
+                if new.get("style") != old.get("style"):
+                    print("  ✓ " + ("Shell style: a frame round the screen and a sidebar" if new.get("style") == "shell" else "Mac style: top bar and dock"))
+                # glass tint is baked into the widget skins; the desktop style moves them (the shell's sidebar)
+                if new.get("glass") != old.get("glass") or new.get("style") != old.get("style"):
                     key = current_theme()
                     print("  ✓ " + theme.do_rainmeter(theme.Tint(theme.THEMES[key]), key, True) + " updated")
             return self._send(200, {"started": run_job("Updating the bar and dock", job)})

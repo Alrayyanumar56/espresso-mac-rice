@@ -494,7 +494,8 @@ class SidebarApi:
         return {k: hexc(v) for k, v in p.items() if isinstance(v, tuple)}
     def dashboard(self, tab=""):
         if self._d:
-            threading.Thread(target=self._d.toggle, args=(tab,), daemon=True).start()
+            fn = self._d.open_tab if tab else self._d.toggle
+            threading.Thread(target=fn, args=(tab,) if tab else (), daemon=True).start()
     def status(self):
         h = user32.GetForegroundWindow()
         t = ctypes.create_unicode_buffer(256); user32.GetWindowTextW(h, t, 256)
@@ -537,7 +538,8 @@ button svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8
 #clock small{display:block;font:600 10px "Segoe UI Variable Text";color:var(--dim);margin-top:3px;letter-spacing:.04em}
 #eq{display:flex;gap:2px;align-items:flex-end;height:14px;margin:6px 0 2px;opacity:0;transition:opacity .3s}
 body.playing #eq{opacity:1}
-#eq i{width:3px;border-radius:2px;background:var(--accent);height:30%;animation:eq 1s ease-in-out infinite alternate}
+#eq i{width:3px;border-radius:2px;background:var(--accent);height:30%}
+body.playing #eq i{animation:eq 1s ease-in-out infinite alternate}   /* only while music plays: idle costs nothing */
 #eq i:nth-child(2){animation-delay:-.4s}#eq i:nth-child(3){animation-delay:-.7s}#eq i:nth-child(4){animation-delay:-.2s}
 @keyframes eq{from{height:20%}to{height:100%}}
 #power{color:#B4473A}
