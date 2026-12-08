@@ -308,9 +308,11 @@ def autostart_entries():
     if os.path.exists(flow): e["Flow.Launcher"] = f'"{flow}"'
     ql = os.path.join(LOCAL, "Programs", "QuickLook", "QuickLook.exe")
     if os.path.exists(ql): e["QuickLook"] = f'"{ql}" /autorun'
-    if os.path.exists(os.path.join(ESP, "topbar_toggle.py")): e["EspressoTopbar"] = exe_cmd("--topbar")
-    if os.path.exists(os.path.join(ESP, "espresso_rgb.py")): e["EspressoRGB"] = exe_cmd("--rgb")
-    if os.path.exists(MEDIA_ON): e["EspressoMedia"] = exe_cmd("--media")
+    if os.path.exists(MEDIA_ON):   # the media helper also runs the top bar and lighting helpers (one process, not three)
+        e["EspressoMedia"] = exe_cmd("--media")
+    else:
+        if os.path.exists(os.path.join(ESP, "topbar_toggle.py")): e["EspressoTopbar"] = exe_cmd("--topbar")
+        if os.path.exists(os.path.join(ESP, "espresso_rgb.py")): e["EspressoRGB"] = exe_cmd("--rgb")
     return e
 
 TASK = "Espresso Startup"

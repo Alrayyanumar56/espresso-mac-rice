@@ -2117,7 +2117,7 @@ def main():
     if os.path.exists(INI) and not force:
         print("Rainmeter.ini exists; load the skins from Rainmeter Manage, or rerun with --force-ini")
     else:
-        lines = ["[Rainmeter]", "Logging=0", "DisableVersionCheck=1", ""]
+        lines = ["[Rainmeter]", "Logging=0", "DisableVersionCheck=1", "TrayIcon=0", ""]   # no tray icon: right-click a widget for Rainmeter's menu
         def slot(sec):
             # Active=N loads the Nth .ini in the skin's folder (Rainmeter sorts them case-insensitively). Music's
             # folder also holds cmd.ini (its button file), which sorts first: point at the real skin file.

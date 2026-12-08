@@ -114,7 +114,8 @@ def install_fast():
     finally:
         try:   # whatever happened, the helpers that were running come back
             run = exe if os.path.exists(exe) else sys.executable
-            for flag in (helpers if "helpers" in locals() else []):
+            hs = helpers if "helpers" in locals() else []
+            for flag in (["--media"] if "--media" in hs else hs):      # --media brings the top bar and lighting with it
                 _detached([run, flag])
         except Exception:
             pass
@@ -904,6 +905,12 @@ def heal_autostart(restart_helpers=False):
 
 _HELPER_LOCK = []   # held for the life of a helper process
 
+def _quiet(fn, *a):
+    try:
+        fn(*a)
+    except BaseException:
+        pass
+
 def main():
     args = sys.argv[1:]
     if args[:1] == ["--startup"]:                 # the logon task: start everything, then get out of the way
@@ -923,6 +930,13 @@ def main():
         return daemon("topbar_toggle.py")
     if args[:1] == ["--media"]:
         threading.Thread(target=rotate_loop, daemon=True).start()   # the media helper runs all day: it hosts rotation
+        for flag, script in (("--topbar", "topbar_toggle.py"), ("--rgb", "espresso_rgb.py")):   # ...and these two
+            if os.path.exists(os.path.join(LOCAL, "Espresso", script)):
+                k32 = ctypes.WinDLL("kernel32", use_last_error=True); k32.CreateMutexW.restype = wintypes.HANDLE
+                lock = k32.CreateMutexW(None, False, "Local\\Espresso" + flag)
+                if ctypes.get_last_error() != 183:          # not already running on its own
+                    _HELPER_LOCK.append(lock)
+                    threading.Thread(target=lambda s=script: _quiet(daemon, s), daemon=True).start()
         import media
         return media.main()
     if args[:1] == ["--theme"]:

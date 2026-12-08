@@ -342,6 +342,7 @@ def do_flow(T, key, restart):
     if running:
         subprocess.run(["taskkill", "/F", "/IM", "Flow.Launcher.exe"], capture_output=True, creationflags=NO_WINDOW); time.sleep(1.5)
     s = json.load(open(sp, encoding="utf-8-sig")); s["Theme"] = name
+    s["HideNotifyIcon"] = True               # Alt+Space opens it; no tray icon (type "settings" in it for its settings)
     write(sp, json.dumps(s, indent=2))
     if running or restart:
         exe = os.path.join(LOCAL, "FlowLauncher", "Flow.Launcher.exe")

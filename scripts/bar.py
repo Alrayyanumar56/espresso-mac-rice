@@ -170,6 +170,9 @@ def seelen_settings(c):
             "spaceBetweenItems": c["spacing"], "showWindowTitle": c["titles"]}
 
 
+UNUSED = ("@seelen/apps-menu", "@seelen/task-switcher", "@seelen/flyouts")   # its start menu, Alt+Tab, volume pop-ups
+
+
 def write_seelen(c):
     """Returns True when Seelen's dock settings changed (so it needs a restart)."""
     p = os.path.join(SEELEN, "settings.json")
@@ -179,8 +182,11 @@ def write_seelen(c):
     weg = d.setdefault("byWidget", {}).setdefault("@seelen/weg", {"enabled": True})
     tb = d["byWidget"].setdefault("@seelen/fancy-toolbar", {"enabled": True})
     want = {**seelen_settings(c), "enabled": c["dock"]}
-    if all(weg.get(k) == v for k, v in want.items()) and tb.get("enabled", True) == c["topbar"]:
+    lean = [w for w in UNUSED if w not in d["byWidget"]]
+    if all(weg.get(k) == v for k, v in want.items()) and tb.get("enabled", True) == c["topbar"] and not lean:
         return False
+    for w in lean:                       # parts of Seelen Espresso doesn't use: each one is a browser process in memory
+        d["byWidget"][w] = {"enabled": False}
     weg.update(want)
     tb["enabled"] = c["topbar"]
     tmp = p + ".tmp"

@@ -51,7 +51,7 @@ def flow():
     shutil.copy2(os.path.join(ASSETS, "flow", "Espresso.xaml"), tdir)
     s = json.load(open(sp, encoding="utf-8-sig")); backup(sp)
     s.update({"Theme": "Espresso", "Hotkey": "Alt + Space", "UseDropShadowEffect": True,
-              "QueryBoxFont": "Segoe UI Variable Display", "ResultFont": "Segoe UI Variable Text"})
+              "QueryBoxFont": "Segoe UI Variable Display", "ResultFont": "Segoe UI Variable Text", "HideNotifyIcon": True})
     json.dump(s, open(sp, "w", encoding="utf-8"), indent=2); print("flow:", sp, "(restart Flow Launcher)")
 
 PROFILE_BLOCK = r'''
