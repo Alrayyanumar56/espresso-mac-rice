@@ -565,6 +565,12 @@ user32.SetForegroundWindow.argtypes = [W.HWND]
 user32.IsWindowVisible.argtypes = [W.HWND]
 user32.GetWindowTextLengthW.argtypes = [W.HWND]
 
+def keys(*vks):
+    for v in vks:
+        user32.keybd_event(v, 0, 0, 0)
+    for v in reversed(vks):
+        user32.keybd_event(v, 0, 2, 0)
+
 def bring(hwnd):
     """Bring a window to the front (restoring it when minimised). A tap of Alt lets us take the foreground."""
     if user32.IsIconic(hwnd):
