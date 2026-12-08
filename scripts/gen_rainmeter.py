@@ -2089,6 +2089,9 @@ def main():
              "weather": WEATHER_SIZE[eff["weather"]], "month": MONTH_SIZE[eff["month"]],
              "music": MUSIC_SIZE[eff["music"]], "photo": PHOTO_SIZE[eff["photo"]]}
     pos = arrange(eff, sw, sh, sizes)
+    if _bar_cfg().get("style") == "shell":   # the shell's sidebar sits on the left and the top bar is gone
+        pos = {k: ((x + 44 if isinstance(x, int) and x < sw / 2 else x), max(30, y - 30) if isinstance(y, int) else y)
+               for k, (x, y) in pos.items()}
     cell = lambda w, xy: (str(round((sw - w) / 2)) if xy[0] == "c" else str(xy[0]), str(xy[1]))
     layout = {}
     layout["Espresso\\Clock"] = (cell(sizes["clock"][0], pos["clock"]), eff["show"]["clock"])

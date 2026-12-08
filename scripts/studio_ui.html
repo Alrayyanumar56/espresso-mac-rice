@@ -600,6 +600,9 @@ function renderWidgets(){const w=WG,e=w.effective,L=w.layouts.find(l=>l.key===w.
   const sec=el("div",{className:"wsec"+(on?"":" off")},el("div",{className:"hd"},el("b",{textContent:NAMES[k][0]}),el("small",{textContent:NAMES[k][1]}),sw),vers,extra);return sec}))}
 // ---------- bar & dock
 const BAR=[
+ ["Desktop style","Two looks: the Mac-style top bar and dock, or a soft frame round the screen with a sidebar (panels drop out of it)",[
+  ["style","Style","",[["mac","Mac: top bar + dock"],["shell","Shell: frame + sidebar"]]],
+  ["shelltone","Shell colours","The frame, sidebar and panels in the Shell style",[["light","Light"],["dark","Dark"],["auto","Match wallpaper"]]]]],
  ["Desktop","Espresso's bars, or the normal Windows ones (your widgets stay either way)",[
   ["topbar","Top bar","Espresso's glass menu bar along the top",null],
   ["dock","Dock","Espresso's magnifying dock. Off: the normal Windows taskbar comes back",null]]],

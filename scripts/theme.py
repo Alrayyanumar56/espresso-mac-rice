@@ -384,6 +384,10 @@ def do_rainmeter(T, key, restart):
         want += "|" + json.dumps([ws.get(k) for k in ("layout", "arrange", "show", "custom_layouts")] +
                                  [(ws.get(w) or {}).get("style") for w in ("clock", "system", "lyrics", "shelves", "weather", "month", "music", "photo")] +
                                  [(ws.get("photo") or {}).get("folder")], sort_keys=True)
+        try:   # the desktop style moves widgets too (the shell's sidebar takes the left edge)
+            want += "|" + json.load(open(os.path.join(HOME, ".config", "espresso", "bar.json"), encoding="utf-8")).get("style", "mac")
+        except (OSError, ValueError):
+            pass
     except (OSError, ValueError):
         pass
     fresh = not os.path.exists(marker) or read(marker).strip() != want

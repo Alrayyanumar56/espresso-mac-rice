@@ -14,6 +14,8 @@ SEELEN = os.path.join(os.environ.get("APPDATA", ""), "com.seelen.seelen-ui")
 NO_WINDOW = 0x08000000
 
 DEFAULT = {
+    "style": "mac",         # mac (top bar + dock) | shell (a frame round the screen, a sidebar, panels from the frame)
+    "shelltone": "light",   # the shell's colours: light (paper) | dark (roast) | auto (follows the wallpaper)
     "topbar": True,         # Espresso's top bar (off: no top bar)
     "dock": True,           # Espresso's dock (off: the normal Windows taskbar comes back)
     "user": "avatar",       # avatar | name | hidden      (the profile item at the top left)
@@ -36,7 +38,7 @@ DEFAULT = {
 }
 
 CHOICES = {
-    "user": ["avatar", "name", "hidden"], "app": ["off", "app", "title"], "clock": ["center", "right"],
+    "style": ["mac", "shell"], "shelltone": ["light", "dark", "auto"], "user": ["avatar", "name", "hidden"], "app": ["off", "app", "title"], "clock": ["center", "right"],
     "position": ["Bottom", "Left", "Right"], "mode": ["MinContent", "FullWidth"], "hide": ["Never", "OnOverlap", "Always"],
     "magnify": ["off", "subtle", "mac", "big"], "wblur": ["off", "blur", "acrylic"], "glass": ["clear", "balanced", "dark"], "media": ["glass", "art", "compact", "hidden"], "look": ["glass", "solid", "clear"],
 }
@@ -183,12 +185,13 @@ def write_seelen(c):
     tb = d["byWidget"].setdefault("@seelen/fancy-toolbar", {"enabled": True})
     want = {**seelen_settings(c), "enabled": c["dock"]}
     lean = [w for w in UNUSED if w not in d["byWidget"]]
-    if all(weg.get(k) == v for k, v in want.items()) and tb.get("enabled", True) == c["topbar"] and not lean:
+    top = c["topbar"] and c.get("style") != "shell"      # the shell's frame and sidebar replace the top bar
+    if all(weg.get(k) == v for k, v in want.items()) and tb.get("enabled", True) == top and not lean:
         return False
     for w in lean:                       # parts of Seelen Espresso doesn't use: each one is a browser process in memory
         d["byWidget"][w] = {"enabled": False}
     weg.update(want)
-    tb["enabled"] = c["topbar"]
+    tb["enabled"] = top
     tmp = p + ".tmp"
     json.dump(d, open(tmp, "w", encoding="utf-8"), indent=2)
     os.replace(tmp, p)

@@ -141,6 +141,64 @@ def avatar():
         pass
     return ""
 
+# ----------------------------------------------------------------- how loud it is (for the visualiser and the cat)
+class _GUID(ctypes.Structure):
+    _fields_ = [("a", ctypes.c_uint32), ("b", ctypes.c_uint16), ("c", ctypes.c_uint16), ("d", ctypes.c_ubyte * 8)]
+    def __init__(self, s):
+        import uuid
+        u = uuid.UUID(s); super().__init__(u.time_low, u.time_mid, u.time_hi_version, (ctypes.c_ubyte * 8)(*u.bytes[8:]))
+
+class Meter:
+    """The speakers' peak level (Windows' own meter, the one the volume flyout shows), sampled ~30 times a second
+    only while the dashboard is open."""
+    def __init__(self):
+        self.levels, self.want = [0.0] * 48, 0.0
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _open(self):
+        ole = ctypes.windll.ole32
+        ole.CoInitializeEx(None, 0)
+        enum = ctypes.c_void_p()
+        if ole.CoCreateInstance(ctypes.byref(_GUID("BCDE0395-E52F-467C-8E3D-C4579291692E")), None, 1,
+                                ctypes.byref(_GUID("A95664D2-9614-4F35-A746-DE8DB63617E6")), ctypes.byref(enum)):
+            return None
+        dev = ctypes.c_void_p()
+        f = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p))
+        vt = ctypes.cast(ctypes.cast(enum, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))
+        if f(vt[4])(enum, 0, 1, ctypes.byref(dev)):              # GetDefaultAudioEndpoint(eRender, eMultimedia)
+            return None
+        meter = ctypes.c_void_p()
+        g = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.POINTER(_GUID), ctypes.c_uint, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p))
+        vt = ctypes.cast(ctypes.cast(dev, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))
+        if g(vt[3])(dev, ctypes.byref(_GUID("C02216F6-8C67-4B5B-9D00-D008E73E0064")), 23, None, ctypes.byref(meter)):   # Activate
+            return None
+        return meter
+
+    def _run(self):
+        meter, opened = None, 0.0
+        peak = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.POINTER(ctypes.c_float))
+        while True:
+            if time.time() > self.want:                     # nobody looking: sleep
+                time.sleep(0.25); continue
+            if meter is None or time.time() - opened > 30:  # re-open now and then: the default speakers may change
+                try:
+                    meter, opened = self._open(), time.time()
+                except Exception:
+                    meter = None
+            v = ctypes.c_float(0)
+            try:
+                if meter:
+                    vt = ctypes.cast(ctypes.cast(meter, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))
+                    peak(vt[3])(meter, ctypes.byref(v))
+            except Exception:
+                meter = None
+            self.levels = self.levels[1:] + [round(min(1.0, v.value ** 0.7), 3)]
+            time.sleep(1 / 30)
+
+    def read(self):
+        self.want = time.time() + 1.5
+        return self.levels
+
 # ----------------------------------------------------------------- the top bar's clock (click it to open)
 class Clock:
     """Where the clock sits in each top bar (UI Automation), re-read now and then while the cursor is up there."""
@@ -194,8 +252,11 @@ class _MARGINS(ctypes.Structure):
 class Dash:
     def __init__(self, media, lyrics, colors):
         self.m, self.ly, self.colors = media, lyrics, colors
-        self.win, self.hwnd, self.visible, self.glass, self.shown_at, self.hidden_at = None, None, False, False, 0.0, 0.0
+        self.win, self.hwnd, self.visible, self.style, self.shown_at, self.hidden_at = None, None, False, None, 0.0, 0.0
+        self.shell, self.drop, self.lock = None, None, threading.RLock()
         self.stats = Stats()
+        self.meter = Meter()
+        threading.Thread(target=lambda: (time.sleep(20), weather()), daemon=True).start()   # ready before it's first opened
         self.clock = None
         try:
             self.clock = Clock()
@@ -209,28 +270,39 @@ class Dash:
         msg = W.MSG()
         while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
             if msg.message == 0x0312:            # WM_HOTKEY
-                self.toggle()
+                threading.Thread(target=self.toggle, daemon=True).start()
 
-    def make_glass(self):
-        """Windows 11's own frosted acrylic behind the page, with smooth rounded corners."""
-        if self.glass or not self.hwnd:
+    def shell_on(self):
+        try:
+            import shell
+            return shell.enabled() and self.shell is not None and self.shell.on
+        except Exception:
+            return False
+
+    def apply_style(self, attached):
+        """Mac look: Windows 11's frosted acrylic with rounded corners. Shell look: a solid paper panel with
+        square corners (it grows out of the frame; layered pieces round its bottom corners)."""
+        if self.style == attached or not self.hwnd:
             return
         try:
             from System.Drawing import Color
             from System import Action
             f = self.win.native
-            f.Invoke(Action(lambda: setattr(f, "BackColor", Color.Black)))   # black = let the glass show through
+            col = Color.FromArgb(*self.shell.pal["paper"]) if attached and self.shell and self.shell.pal else Color.Black
+            f.Invoke(Action(lambda: setattr(f, "BackColor", col)))   # black = let the glass show through
         except Exception:
             pass
-        dwm.DwmExtendFrameIntoClientArea(self.hwnd, ctypes.byref(_MARGINS(-1, -1, -1, -1)))
-        for attr, val in ((20, 1), (33, 2), (34, 0xFFFFFFFE), (38, 3)):   # dark, round corners, no rim, acrylic
+        m = _MARGINS(0, 0, 0, 0) if attached else _MARGINS(-1, -1, -1, -1)
+        dwm.DwmExtendFrameIntoClientArea(self.hwnd, ctypes.byref(m))
+        attrs = ((20, 0), (33, 1), (34, 0xFFFFFFFE), (38, 1)) if attached else ((20, 1), (33, 2), (34, 0xFFFFFFFE), (38, 3))
+        for attr, val in attrs:     # dark mode, corners (1 square / 2 round), no rim, backdrop (1 none / 3 acrylic)
             v = ctypes.c_uint(val)
             dwm.DwmSetWindowAttribute(self.hwnd, attr, ctypes.byref(v), 4)
         GWL_EXSTYLE = -20      # no taskbar button / Alt+Tab entry
         user32.SetWindowLongW(self.hwnd, GWL_EXSTYLE, (user32.GetWindowLongW(self.hwnd, GWL_EXSTYLE) | 0x80) & ~0x40000)
-        self.glass = True
+        self.style = attached
 
-    def place(self):
+    def monitor(self):
         pt = W.POINT(); user32.GetCursorPos(ctypes.byref(pt))
         class MI(ctypes.Structure):
             _fields_ = [("cbSize", W.DWORD), ("rcMonitor", W.RECT), ("rcWork", W.RECT), ("dwFlags", W.DWORD)]
@@ -242,45 +314,81 @@ class Dash:
         except Exception:
             s = 1.0
         r = mi.rcMonitor
-        bar = next((b for _, b in (self.clock.bars if self.clock else []) if b[0] <= pt.x < b[2]), None)
+        return (r.left, r.top, r.right, r.bottom), pt, s, bool(mi.dwFlags & 1)
+
+    def place(self):
+        (l, t, r, b), pt, s, _ = self.monitor()
+        bar = next((bb for _, bb in (self.clock.bars if self.clock else []) if bb[0] <= pt.x < bb[2]), None)
         w, h = round(DW * s), round(DH * s)
-        x = r.left + (r.right - r.left - w) // 2
-        y = (bar[3] if bar else r.top + round(36 * s)) + round(10 * s)
+        x = l + (r - l - w) // 2
+        y = (bar[3] if bar else t + round(36 * s)) + round(10 * s)
         user32.SetWindowPos(self.hwnd, W.HWND(-1), x, y, w, h, 0x0040)   # topmost, SHOWWINDOW
 
-    def show(self):
-        if not self.hwnd:
-            self.hwnd = user32.FindWindowW(None, TITLE)
-        if not self.hwnd:
-            return
-        self.make_glass()
-        self.place()
-        self.win.show()
-        self.shown_at = time.time()
-        user32.SetForegroundWindow(self.hwnd)
-        self.visible = True
-        try:
-            self.win.evaluate_js("window.opening && opening()")
-        except Exception:
-            pass
+    def show(self, tab=""):
+        with self.lock:
+            if not self.hwnd:
+                self.hwnd = user32.FindWindowW(None, TITLE)
+            if not self.hwnd:
+                return
+            attached = self.shell_on()
+            self.apply_style(attached)
+            self.visible = True
+            self.shown_at = time.time()
+            js = f"window.opening && opening({json.dumps(tab)}, {'true' if attached else 'false'})"
+            if attached:
+                import shell
+                mon, pt, s, primary = self.monitor()
+                w, h = round(DW * s), round(DH * s)
+                self.drop = self.drop or shell.Drop(self.shell, self.hwnd)
+                self.win.show()
+                try:
+                    self.win.evaluate_js(js)
+                except Exception:
+                    pass
+                user32.SetForegroundWindow(self.hwnd)
+                self.drop.run(True, (mon, None, primary, s), w, h)
+            else:
+                user32.SetWindowRgn(self.hwnd, None, False)
+                self.place()
+                self.win.show()
+                user32.SetForegroundWindow(self.hwnd)
+                try:
+                    self.win.evaluate_js(js)
+                except Exception:
+                    pass
 
     def hide(self):
-        if not self.visible:
-            return
-        self.visible, self.hidden_at = False, time.time()
-        try:
-            self.win.evaluate_js("window.closing && closing()")
-        except Exception:
-            pass
-        time.sleep(0.14)                       # let the fade-out play
-        if not self.visible:
-            self.win.hide()
+        with self.lock:
+            if not self.visible:
+                return
+            self.visible, self.hidden_at = False, time.time()
+            try:
+                self.win.evaluate_js("window.closing && closing()")
+            except Exception:
+                pass
+            if self.style and self.drop:
+                mon, pt, s, primary = self.monitor()
+                r = W.RECT(); user32.GetWindowRect(self.hwnd, ctypes.byref(r))
+                self.drop.run(False, (mon, None, primary, s), r.right - r.left, r.bottom - r.top, dur=0.2)
+            else:
+                time.sleep(0.14)                   # let the fade-out play
+            if not self.visible:
+                self.win.hide()
+            self.hidden_at = time.time()
 
-    def toggle(self):
-        (self.hide if self.visible else self.show)()
+    def toggle(self, tab=""):
+        if self.visible:
+            self.hide()
+        else:
+            self.show(tab)
 
     def poll(self, pt, pressed):
         """Called by the media helper's cursor loop: opens the panel when the top bar's clock is clicked."""
+        if not self.visible and time.time() - self.hidden_at > 1 and time.time() - getattr(self, "_guard", 0) > 1:
+            self._guard = time.time()          # the transparent-window trick can show the hidden panel, empty: hide it
+            h = self.hwnd or user32.FindWindowW(None, TITLE)
+            if h and user32.IsWindowVisible(h):
+                user32.ShowWindow(h, 0)
         c = self.clock
         if not c:
             return False
@@ -302,6 +410,11 @@ class DashApi:
         if time.time() - self._d.shown_at > 0.3:          # ignore the focus flicker right as it opens
             threading.Thread(target=self._d.hide, daemon=True).start()
     def colors(self):
+        if self._d.shell_on():
+            import shell
+            p = {k: shell.hexc(v) for k, v in (self._d.shell.pal or shell.palette()).items() if isinstance(v, tuple)}
+            return {"hi": p["ink"], "soft": p["accent"], "cream": p["dim"], "ink": p["paper"], "deep": p["paper"], "mid": p["card2"],
+                    "muted": p["accent2"], "warm": p["accent2"], "accent": p["accent"], "panel": p["card"], "paper": p["paper"]}
         return self._d.colors()
     def info(self):
         th = sys.modules["theme"]
@@ -312,6 +425,8 @@ class DashApi:
         return weather()
     def stats(self):
         return self._d.stats.snapshot()
+    def level(self):
+        return self._d.meter.read()
     def state(self):
         return self._c.state()
     def art(self):
@@ -347,6 +462,13 @@ class DashApi:
             os.startfile("ms-settings:")
         elif what == "taskmgr":
             subprocess.Popen(["taskmgr.exe"])
+        elif what == "sleep":
+            self.hide(); time.sleep(0.5)
+            ctypes.windll.powrprof.SetSuspendState(0, 0, 0)
+            return
+        elif what in ("restart", "shutdown", "signout"):    # the page asks for a second click first
+            flag = {"restart": "/r", "shutdown": "/s", "signout": "/l"}[what]
+            subprocess.Popen(["shutdown", flag] + ([] if what == "signout" else ["/t", "0"]), creationflags=0x08000000)
         self.hide()
 
 def palette():
@@ -376,6 +498,34 @@ html,body{height:100%;overflow:hidden;background:transparent;color:var(--text);f
  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--hi) 22%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--hi) 7%,transparent);
  transition:opacity .16s var(--ease),transform .32s var(--ease)}
 #root.out{opacity:0;transform:translateY(-10px) scale(.985)}
+body.shell #root{background:var(--paper);box-shadow:none;transition:opacity .2s var(--ease),transform .38s var(--ease)}
+body.shell #root.out{opacity:0;transform:translateY(-26px)}
+body.shell .card{background:color-mix(in srgb,var(--hi) 5%,transparent);box-shadow:none}
+body.shell .card:hover{background:color-mix(in srgb,var(--hi) 8%,transparent)}
+body.shell #ink{box-shadow:none}
+body.shell #av{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+body.shell #disc{box-shadow:0 0 0 4px color-mix(in srgb,var(--hi) 6%,transparent),0 12px 26px -12px #0006}
+body.shell #bigart{box-shadow:0 18px 40px -18px #0007}
+body.shell #lyr{background:color-mix(in srgb,var(--hi) 5%,transparent)}
+body.shell #cup{display:none}body:not(.shell) .cat{display:none}
+.cat{width:118px;height:84px;margin-top:auto}
+.cat .head{transform-origin:60px 70px;animation:breathe 3.2s ease-in-out infinite}
+body.playing .cat .head{animation:bob .42s ease-in-out infinite alternate;translate:0 calc(var(--beat,0) * -5px)}
+body.playing .cat .pawl,body.playing .cat .pawr{translate:0 calc(var(--beat,0) * -4px)}
+.cat .pawl,.cat .pawr{transform-origin:center;transition:transform .1s}
+body.playing .cat .pawl{animation:tap .42s ease-in-out infinite alternate}
+body.playing .cat .pawr{animation:tap .42s ease-in-out infinite alternate-reverse}
+.cat .tail{transform-origin:96px 66px;animation:tail 2.4s ease-in-out infinite}
+body.playing .cat .tail{animation-duration:.84s}
+.cat .eyes{transform-origin:60px 44px;animation:blink 4.6s infinite}
+.cat .notes{opacity:0}body.playing .cat .notes{opacity:1}
+.cat .notes path{fill:var(--accent);animation:note 1.7s ease-out infinite}.cat .notes path:nth-child(2){animation-delay:.85s}
+@keyframes breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(1.2px)}}
+@keyframes bob{from{transform:translateY(0) rotate(-3deg)}to{transform:translateY(-2px) rotate(3deg)}}
+@keyframes tap{from{transform:translateY(0)}to{transform:translateY(-6px)}}
+@keyframes tail{0%,100%{transform:rotate(0)}50%{transform:rotate(-14deg)}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes note{0%{opacity:0;transform:translate(0,6px)}25%{opacity:1}100%{opacity:0;transform:translate(8px,-16px)}}
 /* tabs */
 #tabs{display:flex;justify-content:center;gap:6px;position:relative;margin-bottom:12px}
 .tab{all:unset;display:flex;align-items:center;gap:8px;padding:8px 18px 9px;border-radius:12px;color:var(--dim);font:600 13px "Segoe UI Variable Text";
@@ -404,7 +554,7 @@ html,body{height:100%;overflow:hidden;background:transparent;color:var(--text);f
 .row svg{width:16px;height:16px;flex:none;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #hello{font:600 19px "Segoe UI Variable Display";color:var(--soft)}
 #mus{grid-row:1/3;grid-column:4;display:flex;flex-direction:column;align-items:center;text-align:center;padding:18px 16px 12px}
-.noart{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff55' stroke-width='1.4' stroke-linecap='round'><path d='M9 18V5l12-2v13'/><circle cx='6' cy='18' r='3'/><circle cx='18' cy='16' r='3'/></svg>")!important;background-size:38%!important;background-repeat:no-repeat;background-position:center}
+.noart{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff55' stroke-width='1.4' stroke-linecap='round'><path d='M9 18V5l12-2v13'/><circle cx='6' cy='18' r='3'/><circle cx='18' cy='16' r='3'/></svg>")!important;background-size:38%!important;background-repeat:no-repeat!important;background-position:center!important}
 #disc{width:142px;height:142px;border-radius:50%;background:var(--mid) center/cover;flex:none;position:relative;
  box-shadow:0 0 0 4px color-mix(in srgb,var(--hi) 8%,transparent),0 14px 30px -10px #000;animation:spin 24s linear infinite;animation-play-state:paused;cursor:pointer}
 #disc::after{content:"";position:absolute;inset:46.5%;border-radius:50%;background:var(--deep);box-shadow:0 0 0 3px color-mix(in srgb,var(--hi) 20%,transparent)}
@@ -442,8 +592,18 @@ body.playing #cup .body{animation:bop .52s ease-in-out infinite alternate}
 .bar svg{width:16px;height:16px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .bar small{font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums}
 /* media page */
-#media{display:grid;grid-template-columns:300px 1fr;gap:16px}
-#bigart{width:300px;height:300px;border-radius:22px;background:var(--mid) center/cover;box-shadow:0 22px 50px -16px #000;cursor:pointer}
+#media{display:grid;grid-template-columns:300px 1fr 190px;gap:18px;align-items:start}
+#ringwrap{position:relative;width:300px;height:300px;display:grid;place-items:center}
+#ring{position:absolute;inset:0;width:300px;height:300px}
+#bigart{width:196px;height:196px;border-radius:50%;background:var(--mid) center/cover;box-shadow:0 18px 40px -14px #000;cursor:pointer;
+ animation:spin 30s linear infinite;animation-play-state:paused;position:relative}
+body.playing #bigart{animation-play-state:running}
+#mcat{display:flex;flex-direction:column;align-items:center;justify-content:center;height:300px}
+#mcat .cat{width:180px;height:130px;margin:0}
+#chip{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:6px 12px;border-radius:20px;background:color-mix(in srgb,var(--accent) 16%,transparent);
+ font:600 12px "Segoe UI Variable Text";color:var(--accent);width:max-content;cursor:pointer}
+#chip:empty{display:none}
+#chip i{width:7px;height:7px;border-radius:50%;background:var(--accent)}
 #mside{display:flex;flex-direction:column;min-width:0}
 #mt2{font:600 24px "Segoe UI Variable Display";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #ma2{font-size:14px;color:var(--dim);margin-top:4px}
@@ -453,7 +613,7 @@ body.playing #cup .body{animation:bop .52s ease-in-out infinite alternate}
 #sbar .k{position:absolute;top:50%;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;background:var(--hi);box-shadow:0 2px 6px #0008;opacity:0;transition:opacity .15s}
 #sbar:hover .k,#sbar.drag .k{opacity:1}
 #media .ctl{justify-content:flex-start;margin-top:12px}
-#lyr{flex:1;margin-top:16px;border-radius:18px;background:var(--card);padding:14px 20px;overflow:hidden;position:relative;
+#lyr{height:150px;flex:none;margin-top:14px;border-radius:18px;background:var(--card);padding:14px 20px;overflow:hidden;position:relative;
  -webkit-mask-image:linear-gradient(180deg,transparent,#000 22%,#000 78%,transparent)}
 #lyrin{transition:transform .45s var(--ease)}
 #lyrin p{font:600 17px "Segoe UI Variable Display";color:color-mix(in srgb,var(--cream) 34%,transparent);padding:5px 0;transition:color .3s,transform .3s;transform-origin:0 50%}
@@ -470,7 +630,9 @@ body.playing #cup .body{animation:bop .52s ease-in-out infinite alternate}
 .drv small{text-align:right;color:var(--dim);font-size:11.5px}.drv .tr{grid-column:1/3;margin-top:0}
 .drv .tr{height:7px;border-radius:7px;background:color-mix(in srgb,var(--hi) 9%,transparent);margin-top:6px;overflow:hidden}
 .drv .tr i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,var(--warm),var(--accent))}
-#acts{grid-column:1/3;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;background:none;padding:0;box-shadow:none}
+#acts{grid-column:1/3;display:grid;grid-template-columns:repeat(7,1fr);gap:8px;background:none;padding:0;box-shadow:none}
+#acts button.warn svg{stroke:#C0503F}#acts button.sure{background:#C0503F;color:#fff}#acts button.sure svg{stroke:#fff}
+body.shell #acts button{background:color-mix(in srgb,var(--hi) 5%,transparent)}body.shell #acts button:hover{background:color-mix(in srgb,var(--hi) 9%,transparent)}
 #acts:hover{background:none}
 #acts button{all:unset;cursor:pointer;border-radius:18px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
  font:600 12.5px "Segoe UI Variable Text";color:var(--dim);transition:background .15s,color .15s,transform .12s}
@@ -498,6 +660,18 @@ body.playing #cup .body{animation:bop .52s ease-in-out infinite alternate}
    <div class="ctl"><button id="pv"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
     <button class="pp" id="pp"><svg viewBox="0 0 24 24"><path class="ppi" d="M7 4.5v15l13-7.5z"/></svg></button>
     <button id="nx"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button></div>
+<svg class="cat" viewBox="0 0 120 86">
+    <g class="notes"><path d="M97 22v-9l7-2v8a2.5 2.5 0 1 1-1.4-2.2V13.6l-4.2 1.2v8.6a2.5 2.5 0 1 1-1.4-2.2z"/><path d="M14 30v-8l6-1.6v7a2.3 2.3 0 1 1-1.3-2V22l-3.4.9v7.5a2.3 2.3 0 1 1-1.3-2z"/></g>
+    <path class="tail" d="M92 66c12 0 18-8 16-18" stroke="var(--hi)" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M28 82c-2-14 6-26 32-26s34 12 32 26z" fill="#fff" stroke="var(--hi)" stroke-width="2.6" stroke-linejoin="round"/>
+    <g class="head"><path d="M30 60c-4-12-2-26 4-34l-1-14 12 9c5-2 10-2 15-2s10 0 15 2l12-9-1 14c6 8 8 22 4 34-6 6-18 9-30 9s-24-3-30-9z" fill="#fff" stroke="var(--hi)" stroke-width="2.6" stroke-linejoin="round"/>
+     <path d="M37 22l-1-7 6 5M83 22l1-7-6 5" fill="var(--accent2)" opacity=".55"/>
+     <g class="eyes"><path d="M44 44q4-4 8 0M68 44q4-4 8 0" stroke="var(--hi)" stroke-width="2.6" fill="none" stroke-linecap="round"/></g>
+     <path d="M57 51q3 3 6 0" stroke="var(--hi)" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M59 48.5h2" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round"/>
+     <ellipse cx="41" cy="52" rx="4.5" ry="2.6" fill="#F4A6A6" opacity=".7"/><ellipse cx="79" cy="52" rx="4.5" ry="2.6" fill="#F4A6A6" opacity=".7"/></g>
+    <g class="pawl"><ellipse cx="44" cy="76" rx="8" ry="6" fill="#fff" stroke="var(--hi)" stroke-width="2.4"/></g>
+    <g class="pawr"><ellipse cx="76" cy="76" rx="8" ry="6" fill="#fff" stroke="var(--hi)" stroke-width="2.4"/></g>
+   </svg>
    <svg id="cup" viewBox="0 0 92 74"><g class="steam"><path d="M34 20c-4-5 4-8 0-14"/><path d="M46 20c-4-5 4-8 0-14"/><path d="M58 20c-4-5 4-8 0-14"/></g>
     <g class="body"><path d="M22 28h48v18a18 18 0 0 1-18 18H40a18 18 0 0 1-18-18z" fill="var(--soft)"/><path d="M70 33h4a7 7 0 0 1 0 14h-4" fill="none" stroke="var(--soft)" stroke-width="4"/>
     <ellipse cx="46" cy="29" rx="23" ry="4" fill="var(--warm)"/><circle cx="38" cy="44" r="2.4" fill="var(--ink)"/><circle cx="54" cy="44" r="2.4" fill="var(--ink)"/>
@@ -513,13 +687,26 @@ body.playing #cup .body{animation:bop .52s ease-in-out infinite alternate}
  </div>
 
  <div class="page" id="media">
-  <div id="bigart" class="noart"></div>
+  <div id="ringwrap"><canvas id="ring" width="600" height="600"></canvas><div id="bigart" class="noart"></div></div>
   <div id="mside"><div id="mt2">Nothing playing</div><div id="ma2">Play something in Spotify, a browser or any player</div>
    <div id="seek"><span id="cur">0:00</span><div id="sbar"><div class="f"></div><div class="k"></div></div><span id="dur">0:00</span></div>
    <div class="ctl"><button id="pv2"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
     <button class="pp" id="pp2"><svg viewBox="0 0 24 24"><path class="ppi" d="M7 4.5v15l13-7.5z"/></svg></button>
     <button id="nx2"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button></div>
+   <div id="chip"></div>
    <div id="lyr"><div id="lyrin"></div><div id="lyrnote"></div></div></div>
+  <div id="mcat"><svg class="cat big" viewBox="0 0 120 86">
+    <g class="notes"><path d="M97 22v-9l7-2v8a2.5 2.5 0 1 1-1.4-2.2V13.6l-4.2 1.2v8.6a2.5 2.5 0 1 1-1.4-2.2z"/><path d="M14 30v-8l6-1.6v7a2.3 2.3 0 1 1-1.3-2V22l-3.4.9v7.5a2.3 2.3 0 1 1-1.3-2z"/></g>
+    <path class="tail" d="M92 66c12 0 18-8 16-18" stroke="var(--hi)" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M28 82c-2-14 6-26 32-26s34 12 32 26z" fill="#fff" stroke="var(--hi)" stroke-width="2.6" stroke-linejoin="round"/>
+    <g class="head"><path d="M30 60c-4-12-2-26 4-34l-1-14 12 9c5-2 10-2 15-2s10 0 15 2l12-9-1 14c6 8 8 22 4 34-6 6-18 9-30 9s-24-3-30-9z" fill="#fff" stroke="var(--hi)" stroke-width="2.6" stroke-linejoin="round"/>
+     <path d="M37 22l-1-7 6 5M83 22l1-7-6 5" fill="var(--accent2)" opacity=".55"/>
+     <g class="eyes"><path d="M44 44q4-4 8 0M68 44q4-4 8 0" stroke="var(--hi)" stroke-width="2.6" fill="none" stroke-linecap="round"/></g>
+     <path d="M57 51q3 3 6 0" stroke="var(--hi)" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M59 48.5h2" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round"/>
+     <ellipse cx="41" cy="52" rx="4.5" ry="2.6" fill="#F4A6A6" opacity=".7"/><ellipse cx="79" cy="52" rx="4.5" ry="2.6" fill="#F4A6A6" opacity=".7"/></g>
+    <g class="pawl"><ellipse cx="44" cy="76" rx="8" ry="6" fill="#fff" stroke="var(--hi)" stroke-width="2.4"/></g>
+    <g class="pawr"><ellipse cx="76" cy="76" rx="8" ry="6" fill="#fff" stroke="var(--hi)" stroke-width="2.4"/></g>
+   </svg></div>
  </div>
 
  <div class="page" id="sys">
@@ -531,6 +718,9 @@ body.playing #cup .body{animation:bop .52s ease-in-out infinite alternate}
    <button data-a="taskmgr"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Task Manager</button>
    <button data-a="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
    <button data-a="lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Lock</button>
+   <button data-a="sleep"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>Sleep</button>
+   <button data-a="restart" class="warn" data-sure="Click again"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Restart</button>
+   <button data-a="shutdown" class="warn" data-sure="Click again"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>Shut down</button>
   </div>
  </div>
 </div>
@@ -581,25 +771,43 @@ async function stats(){try{const s=await api.stats();const d=s.disks[0]||{pct:0}
 async function media(){try{const s=await api.state();st=s;t0=performance.now();document.body.classList.toggle("playing",!!(s.active&&s.playing));
  const t=s.active?(s.title||"Unknown"):"Nothing playing",a=s.active?(s.artist||" "):"Play something";$("#mt").textContent=$("#mt2").textContent=t;$("#ma").textContent=$("#ma2").textContent=a;
  $$(".ppi").forEach(p=>p.setAttribute("d",s.playing?PAUSE:PLAY));$("#dur").textContent=s.dur?fmt(s.dur):"0:00";
+ $("#chip").innerHTML=s.active&&APP(s.app)?`<i></i>${APP(s.app)}`:"";
  if(s.key!==artKey){artKey=s.key;const u=s.active?await api.art():null,bg=u?`url("${u}")`:"none";$("#disc").style.backgroundImage=bg;$("#bigart").style.backgroundImage=bg;$("#disc").classList.toggle("noart",!u);$("#bigart").classList.toggle("noart",!u)}}catch(e){}}
-function seekDraw(){if(!shown)return;const p=pos(),f=st.dur?p/st.dur*100:0;$("#sbar .f").style.width=f+"%";$("#sbar .k").style.left=f+"%";$("#cur").textContent=fmt(p);requestAnimationFrame(seekDraw)}
+let lv=new Array(48).fill(0),beat=0,ph=0;
+async function level(){try{lv=await api.level()}catch(e){}}
+function ring(){const c=$("#ring"),x=c.getContext("2d"),W=c.width,R=118,N=72,cs=getComputedStyle(document.documentElement);x.clearRect(0,0,W,W);
+ const col=cs.getPropertyValue("--accent").trim()||"#C8A27A";x.strokeStyle=col;x.lineCap="round";x.lineWidth=7;ph+=0.035;
+ const now=lv[lv.length-1]||0;beat+=((st.playing?now:0)-beat)*0.35;document.documentElement.style.setProperty("--beat",beat.toFixed(3));
+ for(let i=0;i<N;i++){const a=i/N*Math.PI*2-Math.PI/2,k=Math.abs(((i/N)*2)%2-1),
+  hist=lv[Math.floor((1-k)*(lv.length-1))]||0,wob=.55+.45*Math.sin(ph*3+i*1.7)*Math.sin(ph*1.3+i*.37);
+  const len=st.playing?10+hist*96*wob+beat*20:9;          // canvas units (the canvas is drawn at 2x)
+  x.globalAlpha=.35+.65*Math.min(1,len/70);const r0=214,c0=W/2;
+  x.beginPath();x.moveTo(c0+Math.cos(a)*r0,c0+Math.sin(a)*r0);x.lineTo(c0+Math.cos(a)*(r0+len),c0+Math.sin(a)*(r0+len));x.stroke()}
+ x.globalAlpha=1}
+const APP=a=>{a=(a||"").toLowerCase();return /spotify/.test(a)?"Spotify":/chrome/.test(a)?"Chrome":/msedge|edge/.test(a)?"Edge":/firefox/.test(a)?"Firefox":
+ /music|zune/.test(a)?"Media Player":/vlc/.test(a)?"VLC":a?a.split(/[\.!]/).filter(Boolean)[0]:""};
+function seekDraw(){if(!shown)return;if(page==="media")ring();else{const now=lv[lv.length-1]||0;beat+=((st.playing?now:0)-beat)*0.35;document.documentElement.style.setProperty("--beat",beat.toFixed(3))}const p=pos(),f=st.dur?p/st.dur*100:0;$("#sbar .f").style.width=f+"%";$("#sbar .k").style.left=f+"%";$("#cur").textContent=fmt(p);requestAnimationFrame(seekDraw)}
 async function lyrics(){try{const L=await api.lyrics();const inn=$("#lyrin");
  if(!L.lines.length){inn.innerHTML="";inn.style.transform="";$("#lyrnote").textContent=L.note||"";lyrKey=null;return}
  $("#lyrnote").textContent="";const key=L.lines.join("|");if(key!==lyrKey){lyrKey=key;inn.innerHTML=L.lines.map(x=>`<p>${x.replace(/</g,"&lt;")}</p>`).join("")}
  const ps=inn.children;[...ps].forEach((p,i)=>p.classList.toggle("cur",i===L.idx));const c=ps[Math.max(0,L.idx)];
  if(c){const box=$("#lyr").clientHeight;inn.style.transform=`translateY(${box/2-c.offsetTop-c.offsetHeight/2}px)`}}catch(e){}}
-function restart(){stop();if(!shown)return;every(clock,1000);every(stats,1000);every(media,700);every(wx,4000);if(page==="media")every(lyrics,250)}
+function restart(){stop();if(!shown)return;every(clock,1000);every(stats,1000);every(media,700);every(wx,4000);every(level,50);if(page==="media")every(lyrics,250)}
 /* controls */
 const pp=async()=>{st.playing=!st.playing;st.pos=pos();t0=performance.now();$$(".ppi").forEach(p=>p.setAttribute("d",st.playing?PAUSE:PLAY));document.body.classList.toggle("playing",st.playing);await api.toggle()};
 $("#pp").onclick=$("#pp2").onclick=pp;$("#nx").onclick=$("#nx2").onclick=()=>api.next();$("#pv").onclick=$("#pv2").onclick=()=>api.prev();
-$("#disc").onclick=$("#mt").onclick=$("#bigart").onclick=()=>api.open();
-$$("#acts button").forEach(b=>b.onclick=()=>api.action(b.dataset.a));
+$("#disc").onclick=$("#mt").onclick=$("#bigart").onclick=$("#chip").onclick=()=>api.open();
+$$("#acts button").forEach(b=>{const label=b.lastChild.textContent;b.onclick=()=>{
+ if(b.dataset.sure&&!b.classList.contains("sure")){b.classList.add("sure");b.lastChild.textContent=b.dataset.sure;
+  setTimeout(()=>{b.classList.remove("sure");b.lastChild.textContent=label},3000);return}
+ api.action(b.dataset.a)}});
 const sb=$("#sbar");function at(e){const r=sb.getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*(st.dur||0)}
 sb.addEventListener("pointerdown",e=>{if(!st.can_seek)return;dragging=true;sb.classList.add("drag");sb.setPointerCapture(e.pointerId);dragPos=at(e)});
 sb.addEventListener("pointermove",e=>{if(dragging)dragPos=at(e)});
 sb.addEventListener("pointerup",async e=>{if(!dragging)return;dragPos=at(e);st.pos=dragPos;t0=performance.now();dragging=false;sb.classList.remove("drag");await api.seek(dragPos)});
 /* open / close */
-window.opening=()=>{api=api||(window.pywebview&&pywebview.api);if(!api)return;shown=true;colors();calendar();info();restart();requestAnimationFrame(seekDraw);
+window.opening=(tab,attached)=>{api=api||(window.pywebview&&pywebview.api);if(!api)return;shown=true;document.body.classList.toggle("shell",!!attached);
+ colors();calendar();info();if(tab)go(tab);restart();requestAnimationFrame(seekDraw);
  const r=$("#root");r.classList.add("out");requestAnimationFrame(()=>requestAnimationFrame(()=>{r.classList.remove("out");moveInk()}))};
 window.closing=()=>{shown=false;stop();$("#root").classList.add("out")};
 window.addEventListener("keydown",e=>{if(e.key==="Escape")api&&api.hide();if(e.key==="Tab"){e.preventDefault();const o=["home","media","sys"];go(o[(o.indexOf(page)+(e.shiftKey?2:1))%3])}});

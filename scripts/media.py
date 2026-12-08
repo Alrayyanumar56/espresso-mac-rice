@@ -1013,4 +1013,22 @@ def main():
         pop.dash = dashboard.create(webview, media, ly, Api(media, pop))
     except Exception:
         pop.dash = None
-    webview.start(lambda: (time.sleep(1), pop.loop()), gui="edgechromium", private_mode=True)
+    try:   # the Shell desktop style: frame, sidebar and panels that drop out of the frame (shown only when chosen)
+        import shell
+        sh = shell.Shell(busy)
+        sh.sidebar = webview.create_window(shell.SIDEBAR_TITLE, html=shell.SIDEBAR_HTML, js_api=shell.SidebarApi(sh, pop.dash, media),
+                                           width=shell.BAR_W, height=800, min_size=(20, 100), frameless=True, easy_drag=False, resizable=False,
+                                           on_top=True, hidden=True, focus=False, background_color="#FBF6F0", shadow=False)
+        if pop.dash:
+            pop.dash.shell = sh
+    except Exception:
+        pass
+    def begin():
+        time.sleep(1.5)
+        try:   # the transparent window trick can leave the hidden dashboard showing, empty: hide it again
+            if pop.dash and not pop.dash.visible:
+                pop.dash.win.hide()
+        except Exception:
+            pass
+        pop.loop()
+    webview.start(begin, gui="edgechromium", private_mode=True)
