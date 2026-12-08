@@ -166,6 +166,19 @@ the latest Espresso.exe from the GitHub release and opens it. Build command is i
 whenever bundled files change. If you're Claude helping a user who has the app, prefer telling them which Setup step
 to tick over re-running scripts by hand.
 
+### 15. Dashboard + Shell desktop style (2.7)
+- `scripts/dashboard.py`: the Dashboard panel (pywebview window in the media helper; Ctrl+Alt+D, the top bar's clock
+  via UI Automation, or the sidebar). Mac look = DWM acrylic backdrop (DwmExtendFrameIntoClientArea -1 + form
+  BackColor black + DWMWA_SYSTEMBACKDROP_TYPE 3). `Meter` reads the speakers' peak (IAudioMeterInformation via raw COM).
+  The closed page sets `body.asleep` (display:none) so hidden animations cost no CPU.
+- `scripts/shell.py`: bar.json `style: shell`. Frame = click-through layered window per monitor painted with PIL +
+  UpdateLayeredWindow (per-pixel alpha, 4x-supersampled corners). Space is reserved with four **app bars** per screen
+  (SPI_SETWORKAREA does nothing while Explorer manages the work area). Seelen's top bar is switched off in shell.
+  Panels "drop out of the frame": a window region clips the panel while it slides, its bottom corners and the curved
+  joins are tiny layered windows (`Drop`). Sidebar = pywebview window over the frame's left strip (min_size must be
+  passed: pywebview defaults to 200 px wide).
+- pywebview `transparent=True` shows the hidden window after it navigates: the media helper hides it again.
+
 ## ⚠️ Never write mouse/keyboard firmware settings
 The Redragon M601 HID write (assets/rgb/redragon_m601.py) **corrupted the mouse's button mapping** on a
 real PC (left click became a macro → clicks turned into drags), likely from repeated writes on every

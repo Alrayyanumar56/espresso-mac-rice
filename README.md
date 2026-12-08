@@ -124,6 +124,20 @@ Lyrics (Floating, Stage, Card, Karaoke, Side) · Photo frame (Frame, Portrait, P
 Weather (Big, Card, Glance) · Calendar (Month, Week) · App panels (Compact, Labelled, Row).
 Save your own layouts, and export or import them.
 
+## 🪟 Two desktop styles and the Dashboard
+
+- **Mac** (the default): a glass top bar and a magnifying dock.
+- **Shell**: a soft frame runs round every screen with rounded inner corners, a slim sidebar sits in its left edge
+  (your open apps, the app in front, quick settings, the clock and power), and panels drop out of the frame itself.
+  Light, dark, or matching your wallpaper. Switch in Studio → Bar & dock → Desktop style.
+
+**The Dashboard** opens from the top bar's clock, the sidebar, or **Ctrl+Alt+D**:
+- **Home:** weather, you and your PC, a big clock, this month, CPU / memory / disk, and the music player with a little cat that bops along.
+- **Media:** the song with a seek bar, a ring that moves with the real volume, and synced lyrics.
+- **System:** live CPU and memory graphs, your drives, and Studio / Task Manager / Settings / Lock / Sleep / Restart / Shut down.
+
+It uses almost no CPU while it's closed.
+
 ## 🎵 Now Playing and synced lyrics
 
 Works with anything in Windows' media controls: Spotify, YouTube Music or YouTube in a browser, Apple Music and more.

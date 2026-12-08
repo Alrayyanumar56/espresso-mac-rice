@@ -486,6 +486,87 @@ def app_name(hwnd):
     exe = os.path.splitext(os.path.basename(buf.value))[0]
     return NAMES.get(exe.lower(), exe[:1].upper() + exe[1:])
 
+# ----------------------------------------------------------------- open apps (the sidebar's app icons)
+_icons = {}
+
+def exe_path(hwnd):
+    pid = W.DWORD(); user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    h = kernel32.OpenProcess(0x1000, False, pid.value)
+    if not h:
+        return ""
+    buf = ctypes.create_unicode_buffer(520); n = W.DWORD(520)
+    kernel32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)); kernel32.CloseHandle(h)
+    return buf.value
+
+def icon_url(path, size=48):
+    """An app's icon as a PNG data URL (cached per exe)."""
+    if path in _icons:
+        return _icons[path]
+    url = ""
+    try:
+        import base64, io
+        hicon = W.HICON(); iid = W.UINT()
+        if user32.PrivateExtractIconsW(path, 0, size, size, ctypes.byref(hicon), ctypes.byref(iid), 1, 0) and hicon:
+            screen = user32.GetDC(None); dc = gdi32.CreateCompatibleDC(screen)
+            bi = BIH(ctypes.sizeof(BIH), size, -size, 1, 32, 0, 0, 0, 0, 0, 0); bits = ctypes.c_void_p()
+            bmp = gdi32.CreateDIBSection(dc, ctypes.byref(bi), 0, ctypes.byref(bits), None, 0); old = gdi32.SelectObject(dc, bmp)
+            user32.DrawIconEx(dc, 0, 0, hicon, size, size, 0, None, 3)
+            raw = ctypes.string_at(bits, size * size * 4)
+            gdi32.SelectObject(dc, old); gdi32.DeleteObject(bmp); gdi32.DeleteDC(dc); user32.ReleaseDC(None, screen); user32.DestroyIcon(hicon)
+            im = Image.frombuffer("RGBA", (size, size), raw, "raw", "BGRA", 0, 1)
+            if im.getchannel("A").getextrema()[1] == 0:          # an old icon without alpha: treat black as see-through
+                im.putalpha(255)
+            b = io.BytesIO(); im.save(b, "PNG"); url = "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
+    except Exception:
+        url = ""
+    _icons[path] = url
+    return url
+
+SKIP = ("espresso.exe", "textinputhost.exe", "shellexperiencehost.exe", "searchhost.exe", "startmenuexperiencehost.exe",
+        "lockapp.exe", "seelen-ui.exe", "rainmeter.exe", "flow.launcher.exe", "systemsettings.exe")
+
+def open_apps(limit=9):
+    """The apps with a normal window open, once each, oldest first: [(exe path, hwnd)]."""
+    out, seen = [], set()
+    cloaked = ctypes.c_int()
+    @ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+    def cb(h, _):
+        if not user32.IsWindowVisible(h) or user32.GetWindow(h, 4):          # visible, no owner
+            return True
+        ex = user32.GetWindowLongW(h, -20)
+        if ex & 0x80 and not ex & 0x40000:                                   # tool windows (unless APPWINDOW)
+            return True
+        if user32.GetWindowTextLengthW(h) == 0:
+            return True
+        ctypes.windll.dwmapi.DwmGetWindowAttribute(h, 14, ctypes.byref(cloaked), 4)
+        if cloaked.value:                                                    # hidden UWP / other desktop
+            return True
+        p = exe_path(h)
+        base = os.path.basename(p).lower()
+        if not p or base in SKIP or p in seen:
+            return True
+        seen.add(p); out.append((p, h))
+        return True
+    user32.EnumWindows(cb, 0)
+    return out[:limit]
+
+user32.GetWindow.restype = W.HWND
+user32.GetWindow.argtypes = [W.HWND, W.UINT]
+user32.DrawIconEx.argtypes = [W.HDC, ctypes.c_int, ctypes.c_int, W.HICON, ctypes.c_int, ctypes.c_int, W.UINT, W.HBRUSH, W.UINT]
+user32.PrivateExtractIconsW.argtypes = [W.LPCWSTR, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.POINTER(W.HICON), ctypes.POINTER(W.UINT), W.UINT, W.UINT]
+user32.DestroyIcon.argtypes = [W.HICON]
+user32.IsIconic.argtypes = [W.HWND]
+user32.SetForegroundWindow.argtypes = [W.HWND]
+user32.IsWindowVisible.argtypes = [W.HWND]
+user32.GetWindowTextLengthW.argtypes = [W.HWND]
+
+def bring(hwnd):
+    """Bring a window to the front (restoring it when minimised). A tap of Alt lets us take the foreground."""
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, 9)
+    user32.keybd_event(0x12, 0, 0, 0); user32.keybd_event(0x12, 0, 2, 0)
+    user32.SetForegroundWindow(hwnd)
+
 class SidebarApi:
     def __init__(self, shell, dash, media):
         self._s, self._d, self._m = shell, dash, media
@@ -509,6 +590,15 @@ class SidebarApi:
             name, title = "Desktop", "Desktop"
         st = self._m.now() if self._m else {}
         return {"title": title or "Desktop", "app": name, "playing": bool(st.get("playing")), "music": st.get("title", "") if st.get("active") else ""}
+    def apps(self):
+        fg = exe_path(user32.GetForegroundWindow())
+        return [{"id": p, "hwnd": int(h), "icon": icon_url(p), "name": NAMES.get(os.path.splitext(os.path.basename(p))[0].lower(),
+                 os.path.splitext(os.path.basename(p))[0]), "active": p == fg} for p, h in open_apps()]
+    def focus(self, hwnd):
+        try:
+            bring(W.HWND(int(hwnd)))
+        except Exception:
+            pass
     def keys(self, combo):
         """Open a Windows panel: 'a' quick settings, 'n' notifications."""
         vk = {"a": 0x41, "n": 0x4E}.get(combo)
@@ -531,6 +621,13 @@ button svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8
 #logo:hover{background:var(--accent2)}
 .grp{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;border-radius:16px;background:var(--card);width:42px}
 .grp button:hover{background:var(--card2)}
+#apps{display:flex;flex-direction:column;align-items:center;gap:5px;margin-top:12px}
+#apps button{width:38px;height:38px;border-radius:12px;position:relative;animation:pop .35s cubic-bezier(.34,1.4,.64,1)}
+#apps img{width:26px;height:26px;transition:transform .2s cubic-bezier(.34,1.4,.64,1)}
+#apps button:hover img{transform:scale(1.12)}
+#apps button.on{background:var(--card)}
+#apps button.on::before{content:"";position:absolute;left:-7px;top:9px;bottom:9px;width:4px;border-radius:4px;background:var(--accent)}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 #title{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:10px 0}
 #title span{writing-mode:vertical-rl;transform:rotate(180deg);font:600 12.5px "Segoe UI Variable Text";letter-spacing:.04em;color:var(--dim);white-space:nowrap;
  max-height:100%;overflow:hidden;text-overflow:ellipsis;transition:opacity .25s}
@@ -550,6 +647,7 @@ body.playing #eq i{animation:eq 1s ease-in-out infinite alternate}   /* only whi
   <button data-tab="media" title="Music"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
   <button data-tab="sys" title="System"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
  </div>
+ <div id="apps"></div>
  <div id="title"><span id="tt">Desktop</span></div>
  <div id="eq"><i></i><i></i><i></i><i></i></div>
  <div class="grp">
@@ -568,5 +666,10 @@ async function status(){try{const s=await api.status();const t=(s.app||s.title||
 $("#logo").onclick=()=>api.dashboard("");$("#clock").onclick=()=>api.dashboard("home");$("#power").onclick=()=>api.dashboard("sys");
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>api.dashboard(b.dataset.tab));
 $("#qs").onclick=()=>api.keys("a");$("#nt").onclick=()=>api.keys("n");
-window.addEventListener("pywebviewready",()=>{api=pywebview.api;colors();clock();status();setInterval(clock,5000);setInterval(status,1500)});
+let appsKey="";
+async function apps(){try{const a=await api.apps();const key=a.map(x=>x.id+(x.active?"*":"")).join("|");if(key===appsKey)return;appsKey=key;
+ const box=$("#apps"),old=new Map([...box.children].map(b=>[b.dataset.id,b]));box.replaceChildren(...a.map(x=>{let b=old.get(x.id);
+  if(!b){b=document.createElement("button");b.dataset.id=x.id;b.innerHTML=x.icon?`<img src="${x.icon}">`:`<b>${(x.name||"?")[0]}</b>`}
+  b.title=x.name;b.dataset.hwnd=x.hwnd;b.classList.toggle("on",x.active);b.onclick=()=>api.focus(b.dataset.hwnd);return b}))}catch(e){}}
+window.addEventListener("pywebviewready",()=>{api=pywebview.api;colors();clock();status();apps();setInterval(clock,5000);setInterval(status,1500);setInterval(apps,1500)});
 </script></body></html>"""

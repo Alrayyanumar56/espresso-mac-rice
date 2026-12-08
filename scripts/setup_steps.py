@@ -346,8 +346,15 @@ def launch_all():
     import shlex
     env = {k: v for k, v in os.environ.items() if not k.startswith(("_MEI", "_PYI"))}
     env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    try:   # already running (startup ran twice, or you started it): skip, QuickLook would complain in a dialog
+        running = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, creationflags=NO_WINDOW, timeout=20).stdout.lower()
+    except Exception:
+        running = ""
     for name, cmd in autostart_entries().items():
         exe, arg = _split(cmd)
+        base = os.path.basename(exe).lower()
+        if base != "espresso.exe" and f'"{base}"' in running:     # Espresso's own helpers check for themselves
+            continue
         argv = [exe] + [a.strip('"') for a in shlex.split(arg, posix=False)]
         for flags in (0x01000000, 0):        # break away from the task's job when allowed, so ending it can't take them down
             try:
