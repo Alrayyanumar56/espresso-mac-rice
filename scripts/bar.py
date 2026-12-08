@@ -250,7 +250,8 @@ def apply(cfg, tint=None):
         if not c["dock"]:
             time.sleep(6)                 # Seelen hides the taskbar as it starts: bring it back after that
             native_taskbar(True)
-        print("  ✓ " + ("Espresso dock on" if c["dock"] else "Windows taskbar on") + (", top bar on" if c["topbar"] else ", top bar off"))
+        top = c["topbar"] and c.get("style") != "shell"
+        print("  ✓ " + ("Espresso dock on" if c["dock"] else "Windows taskbar on") + (", top bar on" if top else ", top bar off"))
         return "restarted"
     print("  ✓ Updated")
     return "live"
