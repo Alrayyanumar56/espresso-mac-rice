@@ -99,7 +99,7 @@ def palette():
         return {"paper": paper, "card": _mix(paper, hi, 0.06), "card2": _mix(paper, hi, 0.1), "ink": hi,
                 "dim": _mix(hi, paper, 0.42), "accent": accent, "accent2": muted, "mid": _mix(paper, hi, 0.12), "hi": hi,
                 "cream": cream, "dark": True}
-    paper = _mix(hi, (255, 255, 255), 0.45)              # very light, slightly warm
+    paper = _mix(hi, (255, 255, 255), 0.22)              # light, with a clear hint of the theme (like warm paper)
     return {"paper": paper, "card": _mix(paper, cream, 0.55), "card2": _mix(paper, cream, 0.9), "ink": ink,
             "dim": _mix(ink, paper, 0.42), "accent": warm, "accent2": muted, "mid": mid, "hi": hi, "cream": cream, "dark": False}
 
