@@ -30,14 +30,15 @@ DEFAULT = {
     "look": "glass",        # glass | solid | clear            (the dock's background)
     "dots": True,           # open-app dots under icons
     "sound": True,          # a soft tick when the cursor moves onto another dock icon (media.py plays it)
-    "blur": "off",          # off | blur | acrylic         (real blur behind glass widgets: square edges, GPU cost)
+    "wblur": "off",         # off | blur | acrylic   (real blur behind glass widgets: rough corners, GPU cost). Was
+                            # "blur" (default on) until 2.6.3: renamed so every saved setup starts with it off
     "glass": "balanced",    # clear | balanced | dark       (how see-through widget glass is)
 }
 
 CHOICES = {
     "user": ["avatar", "name", "hidden"], "app": ["off", "app", "title"], "clock": ["center", "right"],
     "position": ["Bottom", "Left", "Right"], "mode": ["MinContent", "FullWidth"], "hide": ["Never", "OnOverlap", "Always"],
-    "magnify": ["off", "subtle", "mac", "big"], "blur": ["off", "blur", "acrylic"], "glass": ["clear", "balanced", "dark"], "media": ["glass", "art", "compact", "hidden"], "look": ["glass", "solid", "clear"],
+    "magnify": ["off", "subtle", "mac", "big"], "wblur": ["off", "blur", "acrylic"], "glass": ["clear", "balanced", "dark"], "media": ["glass", "art", "compact", "hidden"], "look": ["glass", "solid", "clear"],
 }
 RANGES = {"size": (28, 72), "spacing": (2, 20)}
 SEELEN_KEYS = ("position", "mode", "hide", "size", "spacing", "titles", "topbar", "dock")

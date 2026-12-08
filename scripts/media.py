@@ -598,7 +598,7 @@ class Glass:
 
     def mode(self):
         try:
-            v = json.load(open(os.path.join(os.path.expanduser("~"), ".config", "espresso", "bar.json"), encoding="utf-8")).get("blur", "off")
+            v = json.load(open(os.path.join(os.path.expanduser("~"), ".config", "espresso", "bar.json"), encoding="utf-8")).get("wblur", "off")
         except Exception:
             v = "off"
         return v if v in ("off", "blur", "acrylic") else "off"
