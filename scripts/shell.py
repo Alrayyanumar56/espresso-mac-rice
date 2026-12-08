@@ -334,16 +334,21 @@ class Shell:
             self.place_sidebar()
         mons = monitors()
         if any(m[1] != inner(m) for m in mons):     # someone (Explorer, Seelen) took the space back: reserve it again
-            self.call(lambda: self._reserve(mons))
+            again = time.time() - getattr(self, "_redo", 0) > 60     # after an Explorer restart the old app bars are gone
+            if again:
+                self._redo = time.time()
+            self.call(lambda: self._reserve(mons, again))
 
-    def _reserve(self, mons):
+    def _reserve(self, mons, again=False):
         for i, m in enumerate(mons):
             for edge, rect in edges(m):
                 h = self.bars.get((i, edge))
                 fresh = h is None
                 if fresh:
                     h = self.bars[(i, edge)] = layered_window(f"Espresso Frame Edge {i}.{edge}")
-                appbar(h, edge, rect, new=fresh)
+                elif again:                  # register from scratch (Explorer forgets app bars when it restarts)
+                    appbar_remove(h)
+                appbar(h, edge, rect, new=fresh or again)
 
     def _paint_all(self):
         mons = monitors()
