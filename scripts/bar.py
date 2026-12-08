@@ -126,6 +126,12 @@ def weg_css(c):
     elif c["look"] == "clear":
         css.append(".taskbar { background: rgb(20 14 11 / 0.10) !important; box-shadow: inset 0 0 0 1px rgb(255 240 220 / 0.10) !important; }\n"
                    ".taskbar::after { opacity: 0; }")
+    if c.get("style") == "shell" and c.get("shelltone", "light") == "light":   # the dock matches the shell's paper
+        css.append(".taskbar { background: linear-gradient(180deg, rgb(250 244 236 / 0.94), rgb(242 233 222 / 0.94)) !important;\n"
+                   "  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 0 0 0.5px rgb(120 82 56 / 0.18), 0 12px 30px -12px rgb(40 26 18 / 0.35) !important; }\n"
+                   ".weg-item-overlay .weg-item-open-sign { background-color: rgb(122 82 56 / 0.55) !important; }\n"
+                   ".horizontal .weg-item-overlay .weg-item-open-sign.weg-item-open-sign-focused { background-color: rgb(122 82 56) !important; box-shadow: none !important; }\n"
+                   ".weg-separator { background-color: rgb(122 82 56 / 0.25) !important; }")
     if not c["dots"]:
         css.append(".weg-item-overlay .weg-item-open-sign { opacity: 0 !important; }")
     chip = ".weg-item.media-session-container"

@@ -603,7 +603,8 @@ body.playing #cup .body{animation:bop .52s ease-in-out infinite alternate}
 .bar svg{width:16px;height:16px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .bar small{font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums}
 /* media page */
-#media{display:grid;grid-template-columns:300px 1fr 190px;gap:18px;align-items:start}
+#media{display:grid;grid-template-columns:300px 1fr 190px;grid-template-rows:100%;gap:18px;align-items:stretch}
+#media #mside{height:100%;min-height:0;padding-bottom:6px}
 #ringwrap{position:relative;width:300px;height:300px;display:grid;place-items:center}
 #ring{position:absolute;inset:0;width:300px;height:300px}
 #bigart{width:196px;height:196px;border-radius:50%;background:var(--mid) center/cover;box-shadow:0 18px 40px -14px #000;cursor:pointer;
@@ -624,7 +625,7 @@ body.playing #bigart{animation-play-state:running}
 #sbar .k{position:absolute;top:50%;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;background:var(--hi);box-shadow:0 2px 6px #0008;opacity:0;transition:opacity .15s}
 #sbar:hover .k,#sbar.drag .k{opacity:1}
 #media .ctl{justify-content:flex-start;margin-top:12px}
-#lyr{height:150px;flex:none;margin-top:14px;border-radius:18px;background:var(--card);padding:14px 20px;overflow:hidden;position:relative;
+#lyr{flex:1;min-height:150px;margin-top:14px;border-radius:18px;background:var(--card);padding:14px 20px;overflow:hidden;position:relative;
  -webkit-mask-image:linear-gradient(180deg,transparent,#000 22%,#000 78%,transparent)}
 #lyrin{transition:transform .45s var(--ease)}
 #lyrin p{font:600 17px "Segoe UI Variable Display";color:color-mix(in srgb,var(--cream) 34%,transparent);padding:5px 0;transition:color .3s,transform .3s;transform-origin:0 50%}
