@@ -1032,6 +1032,7 @@ def main():
         try:   # the dashboard lives shown-but-clipped-to-nothing (it opens instantly that way: see Dash.park)
             if pop.dash and not pop.dash.visible:
                 d = pop.dash
+                dashboard.keep_backdrop()      # before anything else can switch on Mica (see there)
                 d.hwnd = d.hwnd or user32.FindWindowW(None, dashboard.TITLE)
                 if d.hwnd:
                     d.park()

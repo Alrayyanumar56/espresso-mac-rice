@@ -37,9 +37,20 @@ class _MEM(ctypes.Structure):
                 ("avirt", ctypes.c_ulonglong), ("aext", ctypes.c_ulonglong)]
 
 class Stats:
-    """CPU, memory and drives, sampled only while someone looks (the panel asks once a second)."""
+    """CPU, memory and drives. CPU and memory are sampled every 2 s in the background (two cheap system calls)
+    so the System tab's graphs already show the last two minutes when it's opened."""
     def __init__(self):
-        self.prev, self.cpu_hist, self.ram_hist = None, [], []
+        self.prev, self.cpu_hist, self.ram_hist, self.last = None, [], [], (0.0, 0)
+        threading.Thread(target=self._sample, daemon=True).start()
+
+    def _sample(self):
+        while True:
+            m = _MEM(); m.len = ctypes.sizeof(_MEM); kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+            cpu = self.cpu()
+            self.last = (cpu, m.load)
+            for hist, val in ((self.cpu_hist, cpu), (self.ram_hist, m.load)):
+                hist.append(round(val, 1)); del hist[:-60]
+            time.sleep(2)
 
     def cpu(self):
         idle, kern, usr = _FT(), _FT(), _FT()
@@ -56,9 +67,7 @@ class Stats:
 
     def snapshot(self):
         m = _MEM(); m.len = ctypes.sizeof(_MEM); kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
-        cpu = self.cpu()
-        for hist, val in ((self.cpu_hist, cpu), (self.ram_hist, m.load)):
-            hist.append(round(val, 1)); del hist[:-60]
+        cpu = self.last[0]
         return {"cpu": round(cpu), "ram": m.load, "ram_used": (m.total - m.avail) / 2**30, "ram_total": m.total / 2**30,
                 "cpu_hist": self.cpu_hist, "ram_hist": self.ram_hist, "disks": disks(),
                 "uptime": kernel32.GetTickCount64() // 1000 if hasattr(kernel32, "GetTickCount64") else 0}
@@ -257,9 +266,10 @@ class Dash:
         self.m, self.ly, self.colors = media, lyrics, colors
         self.win, self.hwnd, self.visible, self.style, self.shown_at, self.hidden_at = None, None, False, None, 0.0, 0.0
         self.shell, self.drop, self.lock = None, None, threading.RLock()
+        self.warmed_at = time.time() - 1800 + 8     # first warm-up 8 s after start (the page has loaded by then)
         self.stats = Stats()
         self.meter = Meter()
-        threading.Thread(target=lambda: (time.sleep(20), weather()), daemon=True).start()   # ready before it's first opened
+        threading.Thread(target=lambda: (time.sleep(3), weather()), daemon=True).start()   # ready before it's first opened
         self.clock = None
         try:
             self.clock = Clock()
@@ -285,14 +295,20 @@ class Dash:
     def apply_style(self, attached):
         """Mac look: Windows 11's frosted acrylic with rounded corners. Shell look: a solid paper panel with
         square corners (it grows out of the frame; layered pieces round its bottom corners)."""
-        if self.style == attached or not self.hwnd:
+        if not self.hwnd:
             return
+        # the frame attributes are re-applied on every open: Windows resets the backdrop to its default (solid
+        # grey while inactive) after the screens sleep or the theme changes, so caching them left a grey panel
         try:
+            if self.style == attached:
+                raise StopIteration
             from System.Drawing import Color
             from System import Action
             f = self.win.native
             col = Color.FromArgb(*self.shell.pal["paper"]) if attached and self.shell and self.shell.pal else Color.Black
             f.Invoke(Action(lambda: setattr(f, "BackColor", col)))   # black = let the glass show through
+        except StopIteration:
+            pass
         except Exception:
             pass
         m = _MARGINS(0, 0, 0, 0) if attached else _MARGINS(-1, -1, -1, -1)
@@ -392,7 +408,48 @@ class Dash:
         """'Closed' = still shown but clipped to nothing (no area, no clicks; the page sleeps, so no CPU). Truly
         hiding it makes Windows pause the page, and waking it again took 300-500 ms: a grey box, then content."""
         user32.SetWindowRgn(self.hwnd, gdi32.CreateRectRgn(0, 0, 0, 0), True)
+        no_backdrop(self.hwnd)          # a system backdrop ignores the clip: it would still paint a grey box
         self.parked = True
+
+    def warm(self):
+        """Let the page draw once while closed, clipped to a single (corner) pixel. A page that has never been on
+        screen, or sat parked for a long time, needs ~1.2 s for its first frame: the panel would slide in empty."""
+        with self.lock:
+            if self.visible or not self.hwnd:
+                return
+            try:
+                if self.shell and self.shell.busy():          # never during a game
+                    return
+            except Exception:
+                pass
+            self.warmed_at, self.warming = time.time(), True
+            attached = self.shell_on()
+            self.apply_style(attached)
+            if attached:
+                import shell
+                mon, pt, s, primary = self.monitor()
+                self.drop = self.drop or shell.Drop(self.shell, self.hwnd)
+                self.drop.prepare((mon, None, primary, s), round(DW * s), round(DH * s))
+            else:
+                self.place()
+            user32.SetWindowRgn(self.hwnd, gdi32.CreateRectRgn(0, 0, 1, 1), True)
+            self.ensure_shown()
+            self._wake(f"window.opening && opening('', {'true' if attached else 'false'})")
+        time.sleep(1.6)
+        with self.lock:
+            self.warming = False
+            if self.visible:                                  # opened meanwhile: leave it be
+                return
+            self._wake("window.closing && closing()")
+            self.park()
+
+    def unclipped(self):
+        """True when the parked panel has area again (the window lost its empty region)."""
+        rg = gdi32.CreateRectRgn(0, 0, 0, 0)
+        try:
+            return user32.GetWindowRgn(self.hwnd, rg) != 1      # 1 = NULLREGION: still clipped to nothing
+        finally:
+            gdi32.DeleteObject(rg)
 
     def ensure_shown(self):
         if not getattr(self, "parked", False) or not user32.IsWindowVisible(self.hwnd):
@@ -443,11 +500,15 @@ class Dash:
 
     def poll(self, pt, pressed):
         """Called by the media helper's cursor loop: opens the panel when the top bar's clock is clicked."""
-        if not self.visible and time.time() - self.hidden_at > 1 and time.time() - getattr(self, "_guard", 0) > 1:
+        if not self.visible and not getattr(self, "warming", False) and time.time() - self.hidden_at > 1                 and time.time() - getattr(self, "_guard", 0) > 1:
             self._guard = time.time()          # the transparent-window trick shows the panel after it loads: park it
             h = self.hwnd = self.hwnd or user32.FindWindowW(None, TITLE)
-            if h and user32.IsWindowVisible(h) and not getattr(self, "parked", False):
-                self.park()
+            if h and user32.IsWindowVisible(h) and (not getattr(self, "parked", False) or self.unclipped()):
+                self.park()         # also when Windows dropped the clip (screens waking, DPI changes): no grey box
+                self.warmed_at = 0  # and draw it again before it's next opened
+            if h and time.time() - getattr(self, "warmed_at", 0) > 1800:
+                self.warmed_at = time.time()
+                threading.Thread(target=self.warm, daemon=True).start()
         c = self.clock
         if not c:
             return False
@@ -460,6 +521,27 @@ class Dash:
             else:
                 threading.Thread(target=self.show, daemon=True).start()
         return near
+
+def no_backdrop(hwnd):
+    """No glass/Mica behind the window and no frame extended into it: nothing is drawn outside its region."""
+    m = _MARGINS(0, 0, 0, 0)
+    dwm.DwmExtendFrameIntoClientArea(hwnd, ctypes.byref(m))
+    v = ctypes.c_uint(1)                                    # DWMSBT_NONE
+    dwm.DwmSetWindowAttribute(hwnd, 38, ctypes.byref(v), 4)
+
+def keep_backdrop():
+    """pywebview gives every window the Mica backdrop whenever any Windows setting changes in dark mode (the
+    rice changes the wallpaper, accent and theme all the time). Mica ignores window regions, so the parked,
+    clipped-to-nothing panel turned into a grey box over everything. Espresso's windows set their own."""
+    try:
+        from webview.platforms import winforms as wf
+        F = wf.BrowserView.BrowserForm
+        if not getattr(F, "_espresso_backdrop", False):
+            F.update_title_bar_theme = lambda self: None
+            F._espresso_backdrop = True
+        return True
+    except Exception:
+        return False
 
 class DashApi:
     """What the panel's page can ask for (pywebview js_api)."""
@@ -661,15 +743,17 @@ body.playing #cup .body{animation:bop .52s ease-in-out infinite alternate}
 .bar svg{width:16px;height:16px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .bar small{font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums}
 /* media page */
-#media{display:grid;grid-template-columns:300px 1fr 190px;grid-template-rows:100%;gap:18px;align-items:stretch}
+#media{display:grid;grid-template-columns:300px 1fr;grid-template-rows:100%;gap:24px;align-items:stretch}
 #media #mside{height:100%;min-height:0;padding-bottom:6px}
 #ringwrap{position:relative;width:300px;height:300px;display:grid;place-items:center}
 #ring{position:absolute;inset:0;width:300px;height:300px}
 #bigart{width:196px;height:196px;border-radius:50%;background:var(--mid) center/cover;box-shadow:0 18px 40px -14px #000;cursor:pointer;
  animation:spin 30s linear infinite;animation-play-state:paused;position:relative}
 body.playing #bigart{animation-play-state:running}
-#mcat{display:flex;flex-direction:column;align-items:center;justify-content:center;height:300px}
-#mcat .cat{width:180px;height:130px;margin:0}
+/* the cat sits up beside the song's title (shell look); the lyrics get the whole width below */
+#mcat{position:absolute;top:-4px;right:6px;width:170px;height:124px;pointer-events:none}
+#mcat .cat{width:170px;height:124px;margin:0}
+body.shell #mt2,body.shell #ma2,body.shell #seek{margin-right:190px}
 #chip{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:6px 12px;border-radius:20px;background:color-mix(in srgb,var(--accent) 16%,transparent);
  font:600 12px "Segoe UI Variable Text";color:var(--accent);width:max-content;cursor:pointer}
 #chip:empty{display:none}
@@ -890,5 +974,7 @@ let sleepT=0;
 window.closing=()=>{shown=false;stop();$("#root").classList.add("out");document.body.classList.remove("open");clearTimeout(sleepT);sleepT=setTimeout(()=>{if(!shown)document.body.classList.add("asleep")},400)};
 window.addEventListener("keydown",e=>{if(e.key==="Escape")api&&api.hide();if(e.key==="Tab"){e.preventDefault();const o=["home","media","sys"];go(o[(o.indexOf(page)+(e.shiftKey?2:1))%3])}});
 window.addEventListener("blur",()=>{if(shown&&api)api.hide()});
-window.addEventListener("pywebviewready",()=>{api=pywebview.api;colors();moveInk();if(!shown)document.body.classList.add("asleep")});
+window.addEventListener("pywebviewready",()=>{api=pywebview.api;colors();moveInk();if(!shown)document.body.classList.add("asleep");
+ // fill every card in the background before the first open, so it never opens on placeholders ("Hello", "--°")
+ const pre=()=>{info();wx();stats();media()};setTimeout(pre,5000);setTimeout(()=>{wx();info()},30000)});
 </script></body></html>"""
