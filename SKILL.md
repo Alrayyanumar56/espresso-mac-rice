@@ -177,7 +177,20 @@ to tick over re-running scripts by hand.
   Panels "drop out of the frame": a window region clips the panel while it slides, its bottom corners and the curved
   joins are tiny layered windows (`Drop`). Sidebar = pywebview window over the frame's left strip (min_size must be
   passed: pywebview defaults to 200 px wide).
-- pywebview `transparent=True` shows the hidden window after it navigates: the media helper hides it again.
+- Closed panels (dashboard, right panel) are **parked off screen, shown**, never hidden or clipped in place: a hidden
+  window pauses its page (300-500 ms grey box on open), and a shown window clipped to nothing still paints any
+  Mica/acrylic backdrop Windows gives it (pywebview sets Mica on every setting change in dark mode) as a grey box.
+  A guard re-parks them if anything moves, hides or minimises them (Win+D minimises them too).
+- `scripts/panel.py` (2.8): the right-hand panel (hover the frame's right edge, or the volume changes): volume and
+  brightness sliders, power, notifications, background apps. Slides horizontally (window moves, region clips at the
+  frame edge, layered pieces round its left corners). Top-edge hover opens the dashboard (`Dash.hover`).
+- `scripts/sysctl.py` (2.8): volume (IAudioEndpointVolume, raw COM), brightness (DDC/CI via dxva2), night light (the
+  CloudStore bluelightreduction blob), Bluetooth (WinRT Radios; bundle needs winrt-Windows.Devices.Radios), network,
+  workspaces via **IVirtualDesktopManagerInternal (24H2 IID 53F5CA0B...)** on one worker thread (Ctrl+Win+D injection
+  is ignored on some PCs and the registry desktop list is only written at sign-out), background apps (user processes
+  with no visible window but a window of their own, i.e. a tray icon).
+- Media follows only Spotify and YouTube Music (browser tabs count when they report an album: YouTube never does).
+- Seelen's dock/top bar are hidden while a full-screen window is in front (`media.DockGuard`).
 
 ## ⚠️ Never write mouse/keyboard firmware settings
 The Redragon M601 HID write (assets/rgb/redragon_m601.py) **corrupted the mouse's button mapping** on a

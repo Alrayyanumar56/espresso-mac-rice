@@ -127,9 +127,15 @@ Save your own layouts, and export or import them.
 ## 🪟 Two desktop styles and the Dashboard
 
 - **Mac** (the default): a glass top bar and a magnifying dock.
-- **Shell**: a soft frame runs round every screen with rounded inner corners, a slim sidebar sits in its left edge
-  (your open apps, the app in front, quick settings, the clock and power), and panels drop out of the frame itself.
-  Light, dark, or matching your wallpaper. Switch in Studio → Bar & dock → Desktop style.
+- **Shell**: a soft frame runs round every screen with rounded inner corners, and panels slide out of the frame itself.
+  Light, dark, or matching your wallpaper. Pick it at the top of Studio's first page (Desktop look).
+  - **Sidebar** (left edge): workspaces (Windows' virtual desktops: click to switch, scroll, **+** for a new one),
+    the dashboard tabs, your open apps, the app in front, and one-click icons for the network, Bluetooth,
+    eye comfort (night light), volume (scroll to change, right-click to mute) and background apps, then the clock and power.
+  - **Rest the mouse on the top edge**: the Dashboard slides down. Move away and it goes back.
+  - **Rest the mouse on the right edge**: tall volume and screen-brightness sliders, Lock / Sign out / Sleep /
+    Restart / Shut down, notifications, and a **Background** tab listing the apps running behind tray icons,
+    each with a Quit button. Changing the volume with your keys shows the sliders for a moment.
 
 **The Dashboard** opens from the top bar's clock, the sidebar, or **Ctrl+Alt+D**:
 - **Home:** weather, you and your PC, a big clock, this month, CPU / memory / disk, and the music player with a little cat that bops along.
@@ -140,7 +146,8 @@ It uses almost no CPU while it's closed.
 
 ## 🎵 Now Playing and synced lyrics
 
-Works with anything in Windows' media controls: Spotify, YouTube Music or YouTube in a browser, Apple Music and more.
+Follows your music players only: Spotify, and YouTube Music (its app, or music.youtube.com in a browser).
+YouTube videos, voice notes and other sounds are ignored.
 
 - **Dock chip:** hover to seek, skip and pause; click to bring the player forward.
 - **Now Playing widget:** cover art, song and artist, previous/play/next, and a progress bar you can click to jump to any point. Click the cover or title to open the player. Comes as a big card or a slim pill.

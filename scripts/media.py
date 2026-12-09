@@ -41,13 +41,16 @@ def busy():
     """True while a full-screen app (a game, a video) is in front. Everything here then backs off, so games get
     the CPU. Checked at most every 2 seconds."""
     now = time.time()
-    if now - _busy[0] < 2:
+    if now - _busy[0] < 0.4:
         return _busy[1]
     _busy[0], v = now, False
     try:
         h = user32.GetForegroundWindow()
         c = ctypes.create_unicode_buffer(64)
-        if h and user32.GetClassNameW(h, c, 64) and c.value not in ("Progman", "WorkerW", "Shell_TrayWnd"):
+        cloak = ctypes.c_int()
+        if h:
+            ctypes.windll.dwmapi.DwmGetWindowAttribute(h, 14, ctypes.byref(cloak), 4)
+        if h and user32.IsWindowVisible(h) and not cloak.value and user32.GetClassNameW(h, c, 64)                 and c.value not in ("Progman", "WorkerW", "Shell_TrayWnd", "Windows.UI.Core.CoreWindow"):
             r = W.RECT(); user32.GetWindowRect(h, ctypes.byref(r))
             m = monitor_rect(((r.left + r.right) // 2, (r.top + r.bottom) // 2))
             covers = r.left <= m[0] and r.top <= m[1] and r.right >= m[2] and r.bottom >= m[3]
@@ -60,7 +63,52 @@ def busy():
     _busy[1] = v
     return v
 
+class DockGuard:
+    """Seelen's dock and top bar stay on top of full-screen apps (a video, a game, F11 in a browser). Whenever the
+    window in front fills its screen, they're hidden on that screen, and brought back the moment it doesn't."""
+    TITLES = ("Dock/Taskbar", "Fancy Toolbar")
+
+    def __init__(self):
+        self.hidden = {}                    # hwnd -> True for the windows we hid
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def seelen(self):
+        out = []
+        @ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+        def cb(h, _):
+            t = ctypes.create_unicode_buffer(64); user32.GetWindowTextW(h, t, 64)
+            if t.value in self.TITLES:
+                c = ctypes.create_unicode_buffer(32); user32.GetClassNameW(h, c, 32)
+                if c.value == "Tauri Window":
+                    out.append(h)
+            return True
+        user32.EnumWindows(cb, 0)
+        return out
+
+    def _run(self):
+        while True:
+            time.sleep(0.25)
+            try:
+                full = busy()
+                mon = None
+                if full:
+                    h = user32.GetForegroundWindow(); r = W.RECT(); user32.GetWindowRect(h, ctypes.byref(r))
+                    mon = monitor_rect(((r.left + r.right) // 2, (r.top + r.bottom) // 2))
+                for h in self.seelen():
+                    r = W.RECT(); user32.GetWindowRect(h, ctypes.byref(r))
+                    on_it = mon and r.left < mon[2] and r.right > mon[0] and r.top < mon[3] and r.bottom > mon[1]
+                    if on_it and user32.IsWindowVisible(h):
+                        user32.ShowWindow(h, 0); self.hidden[h] = True
+                    elif not on_it and self.hidden.pop(h, None):
+                        user32.ShowWindow(h, 8)             # SW_SHOWNA: back without taking focus
+                for h in list(self.hidden):
+                    if not user32.IsWindow(h):
+                        self.hidden.pop(h, None)
+            except Exception:
+                pass
+
 # ----------------------------------------------------------------- media session (Windows GSMTC)
+BROWSERS = ("chrome", "msedge", "edge", "firefox", "brave", "opera", "vivaldi", "arc")
 class Media:
     def __init__(self):
         from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as M
@@ -108,19 +156,40 @@ class Media:
             if self.sel not in playing or (max(self.started.get(a, 0) for a in playing) > self.started.get(self.sel, 0) + 0.01
                                            and self.started.get(self.sel, 0) < now - 1.5):
                 self.sel = max(playing, key=lambda a: self.started.get(a, 0))
+        elif not by_app:
+            self.sel = None
         elif self.sel not in by_app:
             cur = self.mgr.get_current_session()
-            self.sel = (cur.source_app_user_model_id or "") if cur else next(iter(by_app))
+            cid = (cur.source_app_user_model_id or "") if cur else None
+            self.sel = cid if cid in by_app else next(iter(by_app))
         return by_app.get(self.sel)
 
     def session(self):
         try:
-            return {s.source_app_user_model_id or "": s for s in self.mgr.get_sessions()}.get(self.sel) or self.mgr.get_current_session()
+            return {s.source_app_user_model_id or "": s for s in self.mgr.get_sessions()}.get(self.sel) if self.sel else None
         except Exception:
             return None
 
+    async def _music(self):
+        """Only music players count: Spotify and YouTube Music (its app, or music.youtube.com in a browser). Not
+        YouTube videos, WhatsApp voice notes or anything else that plays sound. A browser tab is YouTube Music
+        when it reports an album (YouTube itself never does)."""
+        out = []
+        for s in self.mgr.get_sessions():
+            a = (s.source_app_user_model_id or "").lower()
+            if "spotify" in a or "cinhimbnkkaeohfgghhklpknlkffjgod" in a or ("youtube" in a and "music" in a) or "th-ch" in a:
+                out.append(s)
+            elif any(b in a for b in BROWSERS):
+                try:
+                    p = await asyncio.wait_for(s.try_get_media_properties_async(), 2)
+                    if (p.album_title or "").strip():
+                        out.append(s)
+                except Exception:
+                    pass
+        return out
+
     async def _refresh(self):
-        s = self.pick(list(self.mgr.get_sessions()))
+        s = self.pick(await self._music())
         if not s:
             self.state = {"active": False}; return
         p = await asyncio.wait_for(s.try_get_media_properties_async(), 3)   # a busy player can stall this call
@@ -262,21 +331,49 @@ def tidy(title, artist):
         artist, title = [x.strip() for x in title.split(" - ", 1)]
     return title, artist
 
+def bare(title):
+    """The song's name without versions and guests: 'Song - 2015 Remaster', 'Song (feat. X)', 'Song - Live'."""
+    t = re.sub(r"\s*[\(\[][^\)\]]*(feat\.?|ft\.|with |remaster|version|edit|mix|live|mono|stereo)[^\)\]]*[\)\]]", "", title, flags=re.I)
+    t = re.sub(r"\s+-\s+.*(remaster|version|edit|mix|live|mono|stereo|from ).*$", "", t, flags=re.I)
+    return t.strip()
+
 def fetch_lyrics(st):
-    """[(seconds, line)] when synced lyrics exist, None when there are none."""
+    """[(seconds, line)] when synced lyrics exist, None when there are none, "offline" when lrclib couldn't be
+    reached (that's not remembered: it's tried again)."""
     title, artist = tidy(st["title"], st["artist"])
     if not title:
         return None
     ua = {"User-Agent": "Espresso (github.com/Alrayyanumar56/espresso-mac-rice)"}
     def get(url):
         return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=ua), timeout=10))
-    first = artist.split(",")[0].strip()
-    cands = []
-    for q in (dict(track_name=title, artist_name=first), dict(q=f"{first} {title}".strip())):
+    first = artist.split(",")[0].split(" & ")[0].strip()
+    cands, reached = [], False
+    dur = round(st.get("dur") or 0)
+    if st.get("album") and dur:                    # the exact record first (title, artist, album and length)
         try:
-            cands += get("https://lrclib.net/api/search?" + urllib.parse.urlencode(q))
+            r = get("https://lrclib.net/api/get?" + urllib.parse.urlencode(dict(track_name=title, artist_name=first,
+                                                                                album_name=st["album"], duration=dur)))
+            reached = True
+            if r and r.get("syncedLyrics"):
+                cands.append(r)
+        except urllib.error.HTTPError:
+            reached = True                          # 404: not that exact record
         except Exception:
             pass
+    short = bare(title)
+    for q in (dict(track_name=title, artist_name=first), dict(q=f"{first} {title}".strip()),
+              dict(track_name=short, artist_name=first) if short != title else None):
+        if not q:
+            continue
+        try:
+            cands += get("https://lrclib.net/api/search?" + urllib.parse.urlencode(q))
+            reached = True
+        except Exception:
+            pass
+        if pick_synced(cands, st.get("dur") or 0):
+            break
+    if not reached:
+        return "offline"
     return pick_synced(cands, st.get("dur") or 0)
 
 def pick_synced(cands, dur):
@@ -452,8 +549,16 @@ class Lyrics:
             self.lines = self.cache.get(st["key"], "loading")
             if st["key"] not in self.cache:
                 def load(k=st["key"], s=st):
-                    self.cache[k] = fetch_lyrics(s)
-                    if self.key == k: self.lines = self.cache[k]
+                    for wait in (0, 5, 15, 40):        # offline (or lrclib busy): try again a few times
+                        time.sleep(wait)
+                        got = fetch_lyrics(s)
+                        if got != "offline":
+                            break
+                    if got == "offline":
+                        got = None; self.cache.pop(k, None)      # not remembered: tried again next time it plays
+                    else:
+                        self.cache[k] = got
+                    if self.key == k: self.lines = got
                 threading.Thread(target=load, daemon=True).start()
         self.header(st)
         self.show(True)
@@ -881,6 +986,12 @@ class Popup:
                     top = dash.poll(pt, pressed)
                 except Exception:
                     top = False
+            side = getattr(self, "side", None)
+            if side:
+                try:
+                    top = side.poll(pt) or top
+                except Exception:
+                    pass
             hit = next(((r, b) for r, b in self.chip.chips if inside(pt, r)), None)
             if self.visible and n % 15 == 0:
                 self.topmost()
@@ -993,7 +1104,9 @@ def main():
     # Chromium stops drawing a page whose window it thinks is covered, and notices late when it's uncovered: the
     # dashboard would open as an empty box for half a second. Our pages sleep on their own when closed, so tell it not to.
     os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (os.environ.get("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "") +
-                                                           " --disable-features=CalculateNativeWinOcclusion").strip()
+                                                           " --disable-features=CalculateNativeWinOcclusion"
+                                                           " --disable-background-timer-throttling --disable-renderer-backgrounding"
+                                                           " --disable-backgrounding-occluded-windows").strip()
     import webview
     def taskbar_check():            # Espresso's dock switched off: the Windows taskbar stays after sign-in
         for wait in (15, 30):
@@ -1003,6 +1116,7 @@ def main():
             except Exception:
                 pass
     threading.Thread(target=taskbar_check, daemon=True).start()
+    DockGuard()
     media = Media()
     ly = Lyrics(media)
     Music(media, ly)
@@ -1020,7 +1134,17 @@ def main():
     try:   # the Shell desktop style: frame, sidebar and panels that drop out of the frame (shown only when chosen)
         import shell
         sh = shell.Shell(busy)
-        sh.sidebar = webview.create_window(shell.SIDEBAR_TITLE, html=shell.SIDEBAR_HTML, js_api=shell.SidebarApi(sh, pop.dash, media),
+        side = None
+        try:   # the right-hand panel: volume and brightness, power, background apps
+            import panel
+            side = panel.Side(sh, busy)
+            side.win = webview.create_window(panel.TITLE, html=panel.HTML, js_api=panel.PanelApi(side, pop.dash),
+                                             width=panel.PW, height=panel.PH, min_size=(20, 100), frameless=True, easy_drag=False,
+                                             resizable=False, on_top=True, hidden=True, focus=True, background_color="#FBF6F0", shadow=False)
+            pop.side = side
+        except Exception:
+            side = None
+        sh.sidebar = webview.create_window(shell.SIDEBAR_TITLE, html=shell.SIDEBAR_HTML, js_api=shell.SidebarApi(sh, pop.dash, media, side),
                                            width=shell.BAR_W, height=800, min_size=(20, 100), frameless=True, easy_drag=False, resizable=False,
                                            on_top=True, hidden=True, focus=False, background_color="#FBF6F0", shadow=False)
         if pop.dash:
@@ -1035,8 +1159,15 @@ def main():
                 dashboard.keep_backdrop()      # before anything else can switch on Mica (see there)
                 d.hwnd = d.hwnd or user32.FindWindowW(None, dashboard.TITLE)
                 if d.hwnd:
-                    d.win.show()           # let it load once, then hide it (closed = hidden)
+                    d.win.show()           # shown once and parked off screen: it stays awake and opens instantly
                     d.park()
+        except Exception:
+            pass
+        try:
+            side = getattr(pop, "side", None)
+            if side and side.find():
+                side.win.show()
+                side.park()
         except Exception:
             pass
         pop.loop()

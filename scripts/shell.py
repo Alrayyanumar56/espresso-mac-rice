@@ -322,11 +322,12 @@ class Shell:
                                 user32.UpdateLayeredWindow(h, None, None, None, None, None, 0, ctypes.byref(BLEND(0, 0, 0, 1)), 2)
                                 user32.ShowWindow(h, 8)
                             self.appear(True)
-                    if not game:
+                    if not game and time.time() - getattr(self, "_refreshed", 0) > 2:
+                        self._refreshed = time.time()
                         self.refresh()
             except Exception:
                 pass
-            time.sleep(2)
+            time.sleep(0.4)                # full screen in front: out of the way within half a second
 
     def signature(self):
         try:
@@ -670,8 +671,8 @@ def bring(hwnd):
     user32.SetForegroundWindow(hwnd)
 
 class SidebarApi:
-    def __init__(self, shell, dash, media):
-        self._s, self._d, self._m = shell, dash, media
+    def __init__(self, shell, dash, media, side=None):
+        self._s, self._d, self._m, self._side = shell, dash, media, side
     def colors(self):
         p = self._s.pal or palette()
         return {k: hexc(v) for k, v in p.items() if isinstance(v, tuple)}
@@ -688,7 +689,7 @@ class SidebarApi:
         except Exception:
             name = ""
         c = ctypes.create_unicode_buffer(64); user32.GetClassNameW(h, c, 64)
-        if c.value in ("Progman", "WorkerW", "Shell_TrayWnd") or "Espresso Sidebar" in title or "Espresso Dashboard" in title:
+        if c.value in ("Progman", "WorkerW", "Shell_TrayWnd") or title.startswith("Espresso "):
             name, title = "Desktop", "Desktop"
         st = self._m.now() if self._m else {}
         return {"title": title or "Desktop", "app": name, "playing": bool(st.get("playing")), "music": st.get("title", "") if st.get("active") else ""}
@@ -701,49 +702,92 @@ class SidebarApi:
             bring(W.HWND(int(hwnd)))
         except Exception:
             pass
-    def keys(self, combo):
-        """Open a Windows panel: 'a' quick settings, 'n' notifications."""
-        vk = {"a": 0x41, "n": 0x4E}.get(combo)
-        if vk:
-            for k, up in ((0x5B, 0), (vk, 0), (vk, 2), (0x5B, 2)):
-                user32.keybd_event(k, 0, up, 0)
+    # the status icons: each one does its thing in one click
+    def system(self):
+        import sysctl
+        v = sysctl.volume()
+        return {"net": sysctl.network(), "bt": sysctl.bluetooth(), "night": sysctl.night_light(),
+                "vol": v["level"], "muted": v["muted"], "ws": sysctl.workspaces()}
+    def bluetooth(self, on):
+        import sysctl
+        threading.Thread(target=sysctl.set_bluetooth, args=(bool(on),), daemon=True).start()
+    def night(self, on):
+        import sysctl
+        sysctl.set_night_light(bool(on))
+    def volume(self, step):
+        import sysctl
+        v = sysctl.volume()
+        if step == "mute":
+            sysctl.set_volume(muted=not v["muted"])
+        else:
+            sysctl.set_volume(max(0, min(100, v["level"] + int(step))))
+    def network(self):
+        os.startfile("ms-settings:network")
+    def workspace(self, i):
+        import sysctl
+        threading.Thread(target=sysctl.go_workspace, args=(i,), daemon=True).start()
+    def new_workspace(self):
+        import sysctl
+        sysctl.new_workspace()
+    def side(self, view):
+        if self._side:
+            self._side.toggle(view)
 
 def sidebar_html():
     return SIDEBAR_HTML
 
 SIDEBAR_HTML = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-:root{--paper:#FBF6F0;--card:#F1E6DA;--card2:#E9DACA;--ink:#1A120E;--dim:#8A7A70;--accent:#7A5238;--accent2:#A47B55}
+:root{--paper:#FBF6F0;--card:#F1E6DA;--card2:#E9DACA;--ink:#1A120E;--dim:#8A7A70;--accent:#7A5238;--accent2:#A47B55;
+ --emph:cubic-bezier(.2,0,0,1);--tone:color-mix(in srgb,var(--accent) 14%,var(--paper));--tone2:color-mix(in srgb,var(--accent) 24%,var(--paper))}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;user-select:none;-webkit-user-select:none}
-#bar{height:100%;display:flex;flex-direction:column;align-items:center;padding:12px 0 12px}
-button{all:unset;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;cursor:pointer;color:var(--ink);transition:background .18s,transform .15s cubic-bezier(.34,1.4,.64,1)}
-button:hover{background:var(--card)}button:active{transform:scale(.88)}
+#bar{height:100%;display:flex;flex-direction:column;align-items:center;padding:10px 0 12px}
+button{all:unset;display:grid;place-items:center;width:36px;height:36px;border-radius:12px;cursor:pointer;color:var(--ink);position:relative;
+ transition:background .25s var(--emph),border-radius .3s var(--emph),transform .15s var(--emph),color .2s}
+button:hover{background:var(--tone)}button:active{transform:scale(.88)}
 button svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#logo{width:38px;height:38px;border-radius:13px;background:var(--accent);color:var(--paper);margin-bottom:10px}
-#logo:hover{background:var(--accent2)}
-.grp{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;border-radius:16px;background:var(--card);width:42px}
-.grp button:hover{background:var(--card2)}
+#logo{width:38px;height:38px;border-radius:14px;background:var(--accent);color:var(--paper);margin-bottom:10px}
+#logo:hover{border-radius:19px;background:var(--accent2)}
+/* workspaces: a pill per desktop, the current one long (like caelestia) */
+#ws{display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 0;border-radius:18px;background:var(--tone);width:38px}
+#ws i{display:block;width:10px;height:10px;border-radius:5px;background:color-mix(in srgb,var(--ink) 30%,transparent);cursor:pointer;
+ transition:height .35s var(--emph),background .25s}
+#ws i:hover{background:color-mix(in srgb,var(--ink) 55%,transparent)}
+#ws i.on{height:26px;background:var(--accent)}
+#ws b{display:grid;place-items:center;width:20px;height:0;overflow:hidden;font:700 14px "Segoe UI Variable Display";color:var(--dim);cursor:pointer;
+ opacity:0;margin-top:-5px;transition:opacity .2s,height .3s var(--emph),margin .3s var(--emph)}
+#ws:hover b{opacity:1;height:16px;margin-top:0}
+.grp{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;border-radius:18px;background:var(--tone);width:42px;margin-top:10px}
+.grp button:hover{background:var(--tone2)}
 #apps{display:flex;flex-direction:column;align-items:center;gap:5px;margin-top:12px}
-#apps button{width:38px;height:38px;border-radius:12px;position:relative;animation:pop .35s cubic-bezier(.34,1.4,.64,1)}
-#apps img{width:26px;height:26px;transition:transform .2s cubic-bezier(.34,1.4,.64,1)}
+#apps button{width:38px;height:38px;animation:pop .4s var(--emph)}
+#apps img{width:26px;height:26px;transition:transform .25s var(--emph)}
 #apps button:hover img{transform:scale(1.12)}
-#apps button.on{background:var(--card)}
-#apps button.on::before{content:"";position:absolute;left:-7px;top:9px;bottom:9px;width:4px;border-radius:4px;background:var(--accent)}
+#apps button.on{background:var(--tone)}
+#apps button.on::before{content:"";position:absolute;left:-7px;top:10px;bottom:10px;width:4px;border-radius:4px;background:var(--accent)}
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 #title{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:10px 0}
 #title span{writing-mode:vertical-rl;transform:rotate(180deg);font:600 12.5px "Segoe UI Variable Text";letter-spacing:.04em;color:var(--dim);white-space:nowrap;
  max-height:100%;overflow:hidden;text-overflow:ellipsis;transition:opacity .25s}
-#clock{font:600 14px "Segoe UI Variable Display";text-align:center;line-height:1.15;margin:10px 0 8px;font-variant-numeric:tabular-nums;cursor:pointer}
-#clock small{display:block;font:600 10px "Segoe UI Variable Text";color:var(--dim);margin-top:3px;letter-spacing:.04em}
-#eq{display:flex;gap:2px;align-items:flex-end;height:14px;margin:6px 0 2px;opacity:0;transition:opacity .3s}
+#eq{display:flex;gap:2px;align-items:flex-end;height:14px;margin:4px 0 2px;opacity:0;transition:opacity .3s}
 body.playing #eq{opacity:1}
 #eq i{width:3px;border-radius:2px;background:var(--accent);height:30%}
-body.playing #eq i{animation:eq 1s ease-in-out infinite alternate}   /* only while music plays: idle costs nothing */
+body.playing #eq i{animation:eq 1s ease-in-out infinite alternate}
 #eq i:nth-child(2){animation-delay:-.4s}#eq i:nth-child(3){animation-delay:-.7s}#eq i:nth-child(4){animation-delay:-.2s}
 @keyframes eq{from{height:20%}to{height:100%}}
+/* the status icons: filled tonal when on */
+#sys button{width:36px;height:34px}
+#sys button.on{background:var(--accent);color:var(--paper);border-radius:17px}
+#sys button.on:hover{background:var(--accent2)}
+#sys button.off{color:var(--dim)}
+#vol small{position:absolute;bottom:1px;right:2px;font:700 8.5px "Segoe UI Variable Text";color:var(--dim)}
+#clock{font:600 14px "Segoe UI Variable Display";text-align:center;line-height:1.15;margin:12px 0 8px;font-variant-numeric:tabular-nums;cursor:pointer}
+#clock small{display:block;font:600 10px "Segoe UI Variable Text";color:var(--dim);margin-top:3px;letter-spacing:.04em}
 #power{color:#B4473A}
+#tip{position:fixed;left:50px;display:none}
 </style></head><body><div id="bar">
  <button id="logo" title="Dashboard"><svg viewBox="0 0 24 24"><path d="M4 11h13v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 12h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 4c0 2 2 2 2 4M12 4c0 2 2 2 2 4"/></svg></button>
+ <div id="ws" title="Workspaces (scroll to switch)"></div>
  <div class="grp">
   <button data-tab="home" title="Home"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg></button>
   <button data-tab="media" title="Music"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
@@ -752,26 +796,54 @@ body.playing #eq i{animation:eq 1s ease-in-out infinite alternate}   /* only whi
  <div id="apps"></div>
  <div id="title"><span id="tt">Desktop</span></div>
  <div id="eq"><i></i><i></i><i></i><i></i></div>
- <div class="grp">
-  <button id="qs" title="Quick settings"><svg viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0"/><circle cx="12" cy="19.5" r="1"/></svg></button>
-  <button id="nt" title="Notifications"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
+ <div class="grp" id="sys">
+  <button id="net" title="Network"><svg viewBox="0 0 24 24"><rect x="4" y="14" width="16" height="6" rx="2"/><path d="M8 14v-3h8v3M12 11V5"/></svg></button>
+  <button id="bt" title="Bluetooth"><svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg></button>
+  <button id="night" title="Eye comfort (night light)"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button id="vol" title="Volume: click for sliders, scroll to change, right-click to mute"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path id="vw" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><small id="vn"></small></button>
+  <button id="tray" title="Apps running in the background"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
  </div>
  <div id="clock"><span id="hh">00</span><br><span id="mm">00</span><small id="dd"></small></div>
  <button id="power" title="Power"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button>
 </div><script>
 const $=s=>document.querySelector(s);let api=null;
+const WIFI='<svg viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0"/><circle cx="12" cy="19.5" r="1"/></svg>';
+const WIRED='<svg viewBox="0 0 24 24"><rect x="4" y="14" width="16" height="6" rx="2"/><path d="M8 14v-3h8v3M12 11V5"/></svg>';
+const NONET='<svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0"/><path d="M3 3l18 18"/></svg>';
 async function colors(){try{const c=await api.colors();for(const k in c)document.documentElement.style.setProperty("--"+k,c[k])}catch(e){}}
-function clock(){const d=new Date();$("#hh").textContent=String(d.getHours()).padStart(2,"0");$("#mm").textContent=String(d.getMinutes()).padStart(2,"0");
- $("#dd").textContent=d.toLocaleDateString(undefined,{weekday:"short"}).toUpperCase()+" "+d.getDate()}
+// the clock reads the time itself every second and catches up the moment the page wakes, so it never stalls
+function clock(){const d=new Date();const h=String(d.getHours()).padStart(2,"0"),m=String(d.getMinutes()).padStart(2,"0");
+ if($("#hh").textContent!==h)$("#hh").textContent=h;if($("#mm").textContent!==m)$("#mm").textContent=m;
+ const dd=d.toLocaleDateString(undefined,{weekday:"short"}).toUpperCase()+" "+d.getDate();if($("#dd").textContent!==dd)$("#dd").textContent=dd}
 async function status(){try{const s=await api.status();const t=(s.app||s.title||"Desktop");if($("#tt").textContent!==t){$("#tt").style.opacity=0;setTimeout(()=>{$("#tt").textContent=t;$("#tt").style.opacity=1},200)}
  document.body.classList.toggle("playing",s.playing)}catch(e){}}
-$("#logo").onclick=()=>api.dashboard("");$("#clock").onclick=()=>api.dashboard("home");$("#power").onclick=()=>api.dashboard("sys");
+let wsKey="",netKind="";
+async function system(){try{const s=await api.system();
+ if(s.net.kind!==netKind){netKind=s.net.kind;$("#net").innerHTML=s.net.kind==="wifi"?WIFI:s.net.kind==="wired"?WIRED:NONET}
+ $("#net").title=s.net.kind==="none"?"Offline":"Connected: "+s.net.name;
+ $("#bt").classList.toggle("on",s.bt===true);$("#bt").classList.toggle("off",s.bt===null);$("#bt").title=s.bt===null?"No Bluetooth":"Bluetooth "+(s.bt?"on":"off");
+ $("#night").classList.toggle("on",s.night===true);
+ $("#vn").textContent=s.muted?"":s.vol;$("#vw").style.display=s.muted||s.vol===0?"none":"";$("#vol").classList.toggle("off",s.muted);
+ const k=s.ws.count+":"+s.ws.current;if(k!==wsKey){wsKey=k;const box=$("#ws");box.replaceChildren(...Array.from({length:s.ws.count},(_,i)=>{const e=document.createElement("i");
+   e.classList.toggle("on",i===s.ws.current);e.title="Workspace "+(i+1);e.onclick=()=>{api.workspace(i);setTimeout(system,350)};return e}));
+  const plus=document.createElement("b");plus.textContent="+";plus.title="New workspace";plus.onclick=()=>{api.new_workspace();setTimeout(system,500)};box.append(plus)}
+ }catch(e){}}
+$("#ws").addEventListener("wheel",e=>{const on=[...$("#ws").querySelectorAll("i")].findIndex(x=>x.classList.contains("on"));api.workspace(on+(e.deltaY>0?1:-1));setTimeout(system,350)},{passive:true});
+$("#logo").onclick=()=>api.dashboard("");$("#clock").onclick=()=>api.dashboard("home");$("#power").onclick=()=>api.side("controls");
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>api.dashboard(b.dataset.tab));
-$("#qs").onclick=()=>api.keys("a");$("#nt").onclick=()=>api.keys("n");
+$("#net").onclick=()=>api.network();
+$("#bt").onclick=()=>{if($("#bt").classList.contains("off"))return;const on=!$("#bt").classList.contains("on");$("#bt").classList.toggle("on",on);api.bluetooth(on)};
+$("#night").onclick=()=>{const on=!$("#night").classList.contains("on");$("#night").classList.toggle("on",on);api.night(on)};
+$("#vol").onclick=()=>api.side("controls");
+$("#vol").oncontextmenu=e=>{e.preventDefault();api.volume("mute");setTimeout(system,120)};
+$("#vol").addEventListener("wheel",e=>{api.volume(e.deltaY<0?2:-2);setTimeout(system,80)},{passive:true});
+$("#tray").onclick=()=>api.side("apps");
 let appsKey="";
 async function apps(){try{const a=await api.apps();const key=a.map(x=>x.id+(x.active?"*":"")).join("|");if(key===appsKey)return;appsKey=key;
  const box=$("#apps"),old=new Map([...box.children].map(b=>[b.dataset.id,b]));box.replaceChildren(...a.map(x=>{let b=old.get(x.id);
   if(!b){b=document.createElement("button");b.dataset.id=x.id;b.innerHTML=x.icon?`<img src="${x.icon}">`:`<b>${(x.name||"?")[0]}</b>`}
   b.title=x.name;b.dataset.hwnd=x.hwnd;b.classList.toggle("on",x.active);b.onclick=()=>api.focus(b.dataset.hwnd);return b}))}catch(e){}}
-window.addEventListener("pywebviewready",()=>{api=pywebview.api;colors();clock();status();apps();setInterval(clock,5000);setInterval(status,1500);setInterval(apps,1500)});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){clock();status();system()}});
+window.addEventListener("pywebviewready",()=>{api=pywebview.api;colors();clock();status();apps();system();
+ setInterval(clock,1000);setInterval(status,1500);setInterval(apps,1500);setInterval(system,2000)});
 </script></body></html>"""

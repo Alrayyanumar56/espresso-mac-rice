@@ -266,7 +266,7 @@ class Dash:
         self.m, self.ly, self.colors = media, lyrics, colors
         self.win, self.hwnd, self.visible, self.style, self.shown_at, self.hidden_at = None, None, False, None, 0.0, 0.0
         self.shell, self.drop, self.lock = None, None, threading.RLock()
-        self.warmed_at = float("inf")               # no hidden warm-ups: a shown closed panel can paint a box
+        self.warmed_at = time.time() - 1800 + 8     # first warm-up 8 s after start, then every 30 min (off screen)
         self.stats = Stats()
         self.meter = Meter()
         threading.Thread(target=lambda: (time.sleep(3), weather()), daemon=True).start()   # ready before it's first opened
@@ -390,11 +390,12 @@ class Dash:
                     with open(os.path.join(os.environ["TEMP"], "drop-trace.txt"), "a") as f:
                         f.write("show ms, wake ms: " + repr(self.timing) + chr(10))
             else:
-                x, y, w, h = self.place()
                 # the glass and the page need a moment for their first frame: until then it's shown clipped to
-                # one pixel (still drawing, so nothing pauses), otherwise a flat grey box flashes
+                # one pixel (still drawing, so nothing pauses), otherwise a flat grey box flashes. Clipped first,
+                # then moved on screen.
                 import shell
                 user32.SetWindowRgn(self.hwnd, gdi32.CreateRectRgn(0, 0, 1, 1), False)
+                x, y, w, h = self.place()
                 self.ensure_shown()
                 self._wake(js)
                 time.sleep(0.07)
@@ -405,46 +406,31 @@ class Dash:
                 self.glide(x, y, w, h, True)
 
     def park(self):
-        """'Closed' = still shown but clipped to nothing (no area, no clicks; the page sleeps, so no CPU). Truly
-        hiding it makes Windows pause the page, and waking it again took 300-500 ms: a grey box, then content."""
-        user32.SetWindowRgn(self.hwnd, gdi32.CreateRectRgn(0, 0, 0, 0), True)
+        """'Closed' = still shown, but far off every screen. A hidden window makes Windows pause its page (waking it
+        took 300-500 ms: a grey box, then content), and a window clipped to nothing on screen still showed any glass
+        or Mica backdrop Windows gave it as a grey box. Off screen it keeps drawing and nobody can see anything."""
+        user32.SetWindowRgn(self.hwnd, None, True)
         no_backdrop(self.hwnd)
-        # really hidden: a shown window keeps whatever glass/Mica Windows last gave it, and that paints a grey or
-        # frosted box even when the window is clipped to nothing
-        user32.ShowWindow(self.hwnd, 0)
+        vx = user32.GetSystemMetrics(76)                          # SM_XVIRTUALSCREEN: left of all screens
+        user32.SetWindowPos(self.hwnd, None, vx - 6000, -6000, 0, 0, 0x0001 | 0x0004 | 0x0010)
         self.parked = True
 
+    def offscreen(self):
+        r = W.RECT(); user32.GetWindowRect(self.hwnd, ctypes.byref(r))
+        return r.right < user32.GetSystemMetrics(76) or r.bottom < user32.GetSystemMetrics(77)
+
     def warm(self):
-        """Let the page draw once while closed, clipped to a single (corner) pixel. A page that has never been on
-        screen, or sat parked for a long time, needs ~1.2 s for its first frame: the panel would slide in empty."""
+        """Let the page draw itself once while it's parked off screen, so the first open isn't an empty panel."""
         with self.lock:
-            if self.visible or not self.hwnd:
+            if self.visible or not getattr(self, "parked", False):
                 return
-            try:
-                if self.shell and self.shell.busy():          # never during a game
-                    return
-            except Exception:
-                pass
             self.warmed_at, self.warming = time.time(), True
-            attached = self.shell_on()
-            self.apply_style(attached)
-            if attached:
-                import shell
-                mon, pt, s, primary = self.monitor()
-                self.drop = self.drop or shell.Drop(self.shell, self.hwnd)
-                self.drop.prepare((mon, None, primary, s), round(DW * s), round(DH * s))
-            else:
-                self.place()
-            user32.SetWindowRgn(self.hwnd, gdi32.CreateRectRgn(0, 0, 1, 1), True)
-            self.ensure_shown()
-            self._wake(f"window.opening && opening('', {'true' if attached else 'false'})")
+            self._wake(f"window.opening && opening('', {'true' if self.shell_on() else 'false'})")
         time.sleep(1.6)
         with self.lock:
             self.warming = False
-            if self.visible:                                  # opened meanwhile: leave it be
-                return
-            self._wake("window.closing && closing()")
-            self.park()
+            if not self.visible:
+                self._wake("window.closing && closing()")
 
     def unclipped(self):
         """True when the parked panel has area again (the window lost its empty region)."""
@@ -485,7 +471,46 @@ class Dash:
                 self.park()
             self.hidden_at = time.time()
 
+    def hover(self, pt):
+        """Shell look: rest the mouse on the frame's top edge above where the panel lives and it slides down;
+        move away from it and it goes back up. Returns True while the cursor is near the top (faster polling)."""
+        if not self.shell_on() or (self.shell and self.shell.busy()):
+            return False
+        import shell
+        now = time.time()
+        if now - getattr(self, "_mons_at", 0) > 2:
+            self._mons, self._mons_at = shell.monitors(), now
+        mon = next((m for m in self._mons if m[0][0] <= pt[0] < m[0][2] and m[0][1] <= pt[1] < m[0][3]), None)
+        if not mon:
+            return False
+        il, it, ir, ib = shell.inner(mon)
+        s = mon[3]
+        w, h = round(DW * s), round(DH * s)
+        x0 = il + (ir - il - w) // 2
+        if not self.visible:
+            if mon[0][1] <= pt[1] <= it + 1 and x0 <= pt[0] < x0 + w:
+                self._edge_since = getattr(self, "_edge_since", None) or now
+                if now - self._edge_since > 0.1 and now - self.hidden_at > 0.4 and now - getattr(self, "_hover_fired", 0) > 1:
+                    self._hover_fired, self.by_hover, self._left_since = now, True, None
+                    threading.Thread(target=self.show, daemon=True).start()
+            else:
+                self._edge_since = None
+            return pt[1] < it + round(60 * s)
+        if getattr(self, "by_hover", False):
+            pad = round(10 * s)
+            inside = x0 - pad <= pt[0] < x0 + w + pad and mon[0][1] <= pt[1] < it + h + pad
+            if inside:
+                self._left_since = None
+            else:
+                self._left_since = getattr(self, "_left_since", None) or now
+                if now - self._left_since > 0.3:
+                    self.by_hover, self._left_since = False, None
+                    threading.Thread(target=self.hide, daemon=True).start()
+            return True
+        return False
+
     def toggle(self, tab=""):
+        self.by_hover = False
         if self.visible:
             self.hide()
         else:
@@ -493,6 +518,7 @@ class Dash:
 
     def open_tab(self, tab):
         """A sidebar tab button: switch tabs when the panel is open, open it on that tab when it isn't."""
+        self.by_hover = False
         if self.visible:
             try:
                 self.win.evaluate_js(f"go({json.dumps(tab)})")
@@ -506,23 +532,28 @@ class Dash:
         if not self.visible and not getattr(self, "warming", False) and time.time() - self.hidden_at > 1                 and time.time() - getattr(self, "_guard", 0) > 1:
             self._guard = time.time()          # the transparent-window trick shows the panel after it loads: park it
             h = self.hwnd = self.hwnd or user32.FindWindowW(None, TITLE)
-            if h and user32.IsWindowVisible(h):      # closed = hidden, whatever showed it
-                self.park()         # also when Windows dropped the clip (screens waking, DPI changes): no grey box
-
-            elif h and getattr(self, "parked", False) and backdrop_on(h):
-                # something turned a system backdrop back on (pywebview does on theme changes): it paints a grey
-                # or frosted box even though the window is clipped to nothing, and only a hide/show clears it
+            if h and user32.IsIconic(h):             # "show desktop" (Win+D) minimised it: it would never open again
+                user32.ShowWindow(h, 4); self.park()
+            elif h and not user32.IsWindowVisible(h):  # something hid it: shown again (off screen), so it stays awake
+                self.win.show(); self.park()
+            elif h and (not getattr(self, "parked", False) or not self.offscreen()):
+                self.park()                          # on screen while closed (screens waking, DPI changes...): away
+            elif h and backdrop_on(h):
                 no_backdrop(h)
-                user32.ShowWindow(h, 0)
             if h and time.time() - getattr(self, "warmed_at", 0) > 1800:
                 self.warmed_at = time.time()
                 threading.Thread(target=self.warm, daemon=True).start()
+        hover = False
+        try:
+            hover = self.hover(pt)
+        except Exception:
+            pass
         c = self.clock
         if not c:
-            return False
+            return hover
         if not c.bars or c.in_bar(pt):
             c.refresh(pt)
-        near = c.in_bar(pt)
+        near = c.in_bar(pt) or hover
         if near and pressed and c.hit(pt):
             if self.visible or time.time() - self.hidden_at < 0.5:   # the click itself blurred and closed it
                 threading.Thread(target=self.hide, daemon=True).start()
