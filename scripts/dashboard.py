@@ -266,7 +266,7 @@ class Dash:
         self.m, self.ly, self.colors = media, lyrics, colors
         self.win, self.hwnd, self.visible, self.style, self.shown_at, self.hidden_at = None, None, False, None, 0.0, 0.0
         self.shell, self.drop, self.lock = None, None, threading.RLock()
-        self.warmed_at = time.time() - 1800 + 8     # first warm-up 8 s after start (the page has loaded by then)
+        self.warmed_at = float("inf")               # no hidden warm-ups: a shown closed panel can paint a box
         self.stats = Stats()
         self.meter = Meter()
         threading.Thread(target=lambda: (time.sleep(3), weather()), daemon=True).start()   # ready before it's first opened
@@ -408,7 +408,10 @@ class Dash:
         """'Closed' = still shown but clipped to nothing (no area, no clicks; the page sleeps, so no CPU). Truly
         hiding it makes Windows pause the page, and waking it again took 300-500 ms: a grey box, then content."""
         user32.SetWindowRgn(self.hwnd, gdi32.CreateRectRgn(0, 0, 0, 0), True)
-        no_backdrop(self.hwnd)          # a system backdrop ignores the clip: it would still paint a grey box
+        no_backdrop(self.hwnd)
+        # really hidden: a shown window keeps whatever glass/Mica Windows last gave it, and that paints a grey or
+        # frosted box even when the window is clipped to nothing
+        user32.ShowWindow(self.hwnd, 0)
         self.parked = True
 
     def warm(self):
@@ -503,9 +506,14 @@ class Dash:
         if not self.visible and not getattr(self, "warming", False) and time.time() - self.hidden_at > 1                 and time.time() - getattr(self, "_guard", 0) > 1:
             self._guard = time.time()          # the transparent-window trick shows the panel after it loads: park it
             h = self.hwnd = self.hwnd or user32.FindWindowW(None, TITLE)
-            if h and user32.IsWindowVisible(h) and (not getattr(self, "parked", False) or self.unclipped()):
+            if h and user32.IsWindowVisible(h):      # closed = hidden, whatever showed it
                 self.park()         # also when Windows dropped the clip (screens waking, DPI changes): no grey box
-                self.warmed_at = 0  # and draw it again before it's next opened
+
+            elif h and getattr(self, "parked", False) and backdrop_on(h):
+                # something turned a system backdrop back on (pywebview does on theme changes): it paints a grey
+                # or frosted box even though the window is clipped to nothing, and only a hide/show clears it
+                no_backdrop(h)
+                user32.ShowWindow(h, 0)
             if h and time.time() - getattr(self, "warmed_at", 0) > 1800:
                 self.warmed_at = time.time()
                 threading.Thread(target=self.warm, daemon=True).start()
@@ -528,6 +536,11 @@ def no_backdrop(hwnd):
     dwm.DwmExtendFrameIntoClientArea(hwnd, ctypes.byref(m))
     v = ctypes.c_uint(1)                                    # DWMSBT_NONE
     dwm.DwmSetWindowAttribute(hwnd, 38, ctypes.byref(v), 4)
+
+def backdrop_on(hwnd):
+    v = ctypes.c_uint(1)
+    dwm.DwmGetWindowAttribute(hwnd, 38, ctypes.byref(v), 4)
+    return v.value != 1
 
 def keep_backdrop():
     """pywebview gives every window the Mica backdrop whenever any Windows setting changes in dark mode (the

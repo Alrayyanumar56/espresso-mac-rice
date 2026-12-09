@@ -1035,8 +1035,8 @@ def main():
                 dashboard.keep_backdrop()      # before anything else can switch on Mica (see there)
                 d.hwnd = d.hwnd or user32.FindWindowW(None, dashboard.TITLE)
                 if d.hwnd:
+                    d.win.show()           # let it load once, then hide it (closed = hidden)
                     d.park()
-                    d.win.show()
         except Exception:
             pass
         pop.loop()
