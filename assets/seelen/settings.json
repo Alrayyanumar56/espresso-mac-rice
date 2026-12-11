@@ -5,7 +5,7 @@
     "@seelen/window-manager": { "enabled": false },
     "@seelen/wallpaper-manager": { "enabled": false },
     "@seelen/fancy-toolbar": { "enabled": true, "hideMode": "Never" },
-    "@seelen/weg": { "enabled": true, "hideMode": "Always", "delayToShow": 120, "delayToHide": 250 },
+    "@seelen/weg": { "enabled": true, "hideMode": "OnOverlap", "delayToShow": 120, "delayToHide": 250 },
     "@seelen/apps-menu": { "enabled": false },
     "@seelen/task-switcher": { "enabled": false },
     "@seelen/flyouts": { "enabled": false },

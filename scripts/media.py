@@ -1116,8 +1116,7 @@ def main():
             except Exception:
                 pass
     threading.Thread(target=taskbar_check, daemon=True).start()
-    DockGuard()
-    media = Media()
+    media = Media()       # (Seelen's own "hide on overlap" hides the dock under full-screen apps: no guard needed)
     ly = Lyrics(media)
     Music(media, ly)
     Glass(os.path.dirname(os.path.dirname(ly.skin)))
